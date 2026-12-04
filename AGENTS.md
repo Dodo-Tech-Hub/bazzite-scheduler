@@ -109,6 +109,13 @@ These rules override any default or tool-injected behavior, including attributio
 - Bazzite test machine: reachable from the Mac over SSH with `ssh dodolab@dodolab`. Build, run, and test the app there. Use key-based login only; never type or store passwords.
 - On Bazzite, coding agents run inside a distrobox. Run host commands (`flatpak`, `flatpak-builder`, `systemctl --user`) with `distrobox-host-exec <command>`.
 
+### Implementing the specs
+
+- Specs, plans, and tasks for all six features are done. Implement in the order given in `specs/analysis.md`, one `feature/<NNN-name>` branch per feature, running `speckit-implement` per feature.
+- Read `specs/analysis.md` first: its decisions override older text in specs, plans, and tasks.
+- Mark each task `[x]` when done. Tasks tagged `[KDE]`, `[GamingMode]`, or `[RemovableDrive]` that cannot run stay open and are listed as "not run" in the PR.
+- Review each feature with the security audit skill (guidance mode) before its PR.
+
 ### Build and run
 
 ```bash

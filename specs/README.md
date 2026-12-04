@@ -24,6 +24,8 @@ flowchart LR
     E --> D[006 desktop-integration]
 ```
 
+Implementation order, shared-file ownership, and the final cross-feature decisions are in [analysis.md](analysis.md). It overrides older text in any spec, plan, or task file.
+
 ## Shared decisions
 
 Every spec MUST follow these. A spec that needs to change one says so in its own Clarifications section and the change is copied here.
