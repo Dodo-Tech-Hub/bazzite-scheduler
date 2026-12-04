@@ -9,7 +9,7 @@ Bazzite Scheduler: a desktop app for [Bazzite](https://bazzite.gg) (Fedora Atomi
 
 ## Tech stack
 
-Python 3 with PyGObject, GTK 4 and libadwaita, packaged as a Flatpak (GNOME runtime). Schedules and triggers run through systemd user units (timers, path units). Tests with pytest, lint and format with Ruff. Exact versions are set in the plan of the first feature and in `pyproject.toml`.
+Python 3.14 (standard library only for the engine; no third-party runtime packages) with PyGObject 3.58, GTK 4.24, and libadwaita 1.10 for the UI, all from the Flatpak runtime `org.gnome.Platform//51` (SDK `org.gnome.Sdk//51`). Package `bazzite_scheduler` in `src/`, built from `pyproject.toml` (setuptools) and the Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml`. Schedules and triggers run through systemd user units (timers, path units). Development tools are managed with `uv` (`uv.lock` committed): pytest for tests, Ruff for lint and format, mypy `--strict` for types. Decisions and reasons: `specs/001-workflow-core/research.md`.
 
 ## Local tools
 
@@ -112,10 +112,18 @@ These rules override any default or tool-injected behavior, including attributio
 ### Build and run
 
 ```bash
-[BUILD_COMMAND]      # set by the plan of the first feature, for example flatpak-builder
-[TEST_COMMAND]       # for example .venv/bin/pytest
-[RUN_COMMAND]        # for example flatpak run <app-id>
+# Build and install the Flatpak (on Bazzite; prefix with distrobox-host-exec inside the distrobox)
+flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml
+# Test, lint, format check, and type check (macOS or the Bazzite distrobox)
+uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
+# Run: from source, or the installed Flatpak
+uv run bazzite-scheduler list
+flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler list
 ```
+
+- Use `uv run` (inexact sync) so Spec Kit stays installed in `.venv`; plain `uv sync` removes it unless given `--inexact`.
+- One-time on Bazzite: `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`.
+- The engine's hidden test actions (Emit Text, Run Test Command) are available only with `BAZZITE_SCHEDULER_TEST_ACTIONS=1` (for the Flatpak: `flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 ...`).
 
 ### Platform constraints that shape the design
 

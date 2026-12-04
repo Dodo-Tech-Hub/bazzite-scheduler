@@ -30,6 +30,9 @@ Waking the computer from sleep to run a schedule is out of scope (`specs/README.
 - Q: How does the app stop a run that runs in another process? → A: With `bazzite-scheduler stop <workflow-id>` (001 FR-071), so the run ends "stopped" and its record is completed (FR-048).
 - Q: How is a run that passes the timeout recorded? → A: As failed with reason "Timed out" (001 FR-037), not as stopped. It sends the failure notification.
 - Q: Do autosaved edits take effect at the next timer run? → A: Yes. The timer always runs the saved workflow file; there is no Apply button; a run in progress keeps the version it started with (003 FR-061). Schedule settings still reach the system units on save (FR-014, FR-032).
+- Q: (Owner decision at plan reconciliation) What happens on the day clocks go forward and the scheduled time does not exist? → A: That day's run is skipped. This is how systemd timers behave; the app's help text and the schedule header say so. When clocks go back and the time happens twice, the run happens once (FR-046).
+- Q: (Owner decision) A long run overlaps several scheduled times. How many skipped records are written? → A: One. systemd collapses the missed times into one start after the run, which is recorded as one skipped run with reason "Already running" (FR-021).
+- Q: (Owner decision) With autosave, what does "saving is blocked" mean for an invalid schedule? → A: The invalid schedule is not saved; the file keeps the last valid schedule. The rest of the workflow still autosaves. The schedule header shows the error until the schedule is fixed (FR-010, FR-014).
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -61,8 +64,8 @@ A user who does not know cron or systemd picks how often a workflow runs from si
 **Acceptance Scenarios**:
 
 1. **Given** the schedule header, **When** the user picks "Weekly" and ticks Monday and Friday at 18:30, **Then** the summary reads "Every Monday and Friday at 18:30" and the next runs listed fall on those days.
-2. **Given** "Weekly" with no day ticked, **When** the user tries to save, **Then** saving is blocked with the message "Pick at least one day."
-3. **Given** "Once" with a date and time in the past, **When** the user tries to save, **Then** saving is blocked with the message "Pick a time in the future."
+2. **Given** "Weekly" with no day ticked, **When** the change is autosaved, **Then** the schedule is not saved (the last valid one stays in effect) and the header shows "Pick at least one day."
+3. **Given** "Once" with a date and time in the past, **When** the change is autosaved, **Then** the schedule is not saved and the header shows "Pick a time in the future."
 4. **Given** "Monthly on day 31", **When** the user picks it, **Then** a note says "Months with fewer days are skipped. Pick 'Last day' to run every month."
 5. **Given** "After the computer starts" with a 5 minute delay, **When** the user saves, **Then** the summary reads "5 minutes after the computer starts".
 
@@ -133,8 +136,8 @@ An expert user wants a schedule the plain kinds cannot express, for example "wee
 **Acceptance Scenarios**:
 
 1. **Given** "Advanced", **When** the user types `Mon..Fri 08:00`, **Then** the header shows "Valid", a summary such as "Monday to Friday at 08:00", and the next 5 run times.
-2. **Given** "Advanced", **When** the user types an invalid expression, **Then** the header shows "This expression is not valid" with the reason, and saving is blocked.
-3. **Given** a valid expression that never occurs again, **When** the user tries to save, **Then** saving is blocked with "This schedule never runs again."
+2. **Given** "Advanced", **When** the user types an invalid expression, **Then** the header shows "This expression is not valid" with the reason, and the schedule is not saved.
+3. **Given** a valid expression that never occurs again, **When** the change is autosaved, **Then** the schedule is not saved and the header shows "This schedule never runs again."
 
 ---
 
@@ -149,7 +152,7 @@ On a handheld, the user wants heavy workflows to skip when on battery. A slow wo
 **Acceptance Scenarios**:
 
 1. **Given** "Only run when plugged in" on and the device on battery, **When** the scheduled time arrives, **Then** the run is skipped, a run record with result "skipped" and reason "On battery" is written, and it is not caught up later.
-2. **Given** "If still running: Skip the new run" and a run still going, **When** the next trigger arrives, **Then** no second run starts and a run record with result "skipped" and reason "Already running" is written.
+2. **Given** "If still running: Skip the new run" and a run still going, **When** the next trigger arrives, **Then** no second run starts and a run record with result "skipped" and reason "Already running" is written; if several scheduled times pass during the run, one such record is written.
 3. **Given** "If still running: Run after the current one" and a run still going, **When** two more triggers arrive, **Then** exactly one more run starts after the current one ends.
 4. **Given** the user is in Gaming Mode, **When** a schedule fires, **Then** the workflow runs, and actions that need a person follow the "If nobody can answer" setting (`specs/README.md`, Headless runs).
 
@@ -171,7 +174,7 @@ On a handheld, the user wants heavy workflows to skip when on battery. A slow wo
 - A workflow file is edited outside the app so its schedule changed: the units are out of date; the app reports it and Repair updates them, unless the file is untrusted.
 - The app is uninstalled without "Remove all schedules": the leftover units fail to start at their next time and do nothing else; the README documents how to remove them by hand.
 - The workflow type is changed from Scheduled to Manual and saved: its units are removed.
-- Unsaved schedule changes: nothing on the system changes until save; the header shows "Schedule changes apply when you save."
+- Invalid schedule changes: nothing on the system changes while the schedule is invalid; the last valid schedule stays in effect and the header shows the error until it is fixed (FR-014).
 - The schedule is on but the workflow has warnings that fail the run (003, kind mismatch): saving is allowed, the header warns "This workflow will fail when it runs."
 - Many workflows scheduled at the same time: each runs independently; random delay is the user's tool to spread them.
 
@@ -260,14 +263,14 @@ sequenceDiagram
 
 - **FR-008**: The Advanced kind MUST accept a systemd calendar expression and validate it with the same rules the system scheduler uses, so what the user sees is what runs.
 - **FR-009**: For a valid expression the header MUST show a plain-language summary (when one can be produced) and the next 5 run times; when no plain summary can be produced, it MUST show the next 5 run times only.
-- **FR-010**: Saving MUST be blocked for an invalid expression (with the reason) and for any schedule that never runs again.
+- **FR-010**: An invalid expression (with the reason) and any schedule that never runs again MUST NOT be saved; the last valid schedule stays in effect and the rest of the workflow still autosaves (FR-014).
 
 **Header and editor**
 
 - **FR-011**: For a Scheduled workflow, the editor MUST show a schedule header above the first action card (in the place 003 provides), with: an on/off switch, the schedule kind, the fields of that kind, a one-line plain summary, and the next run time.
 - **FR-012**: The header MUST offer more options in place (expandable, no new window): catch up missed runs, random delay, if still running, only run when plugged in, notify me when a run fails, and the systemd diagnostics (FR-031).
 - **FR-013**: The header MUST preview the next 3 run times for every repeating calendar kind before saving.
-- **FR-014**: Schedule changes MUST take effect only on save; until then the header MUST show "Schedule changes apply when you save."
+- **FR-014**: Schedule changes MUST take effect when they are autosaved (003 FR-061). An invalid schedule MUST NOT be saved; the rest of the workflow still autosaves, and the schedule header MUST show the error until the schedule is fixed.
 - **FR-015**: Schedule kinds (9 options) MUST be a dropdown; option sets of 2 to 5 items MUST be inline choices (constitution, Low-Effort UX).
 
 **Missed runs, random delay, overlap, battery**
@@ -277,7 +280,7 @@ sequenceDiagram
 - **FR-018**: "If still running" MUST offer "Skip the new run" (default) and "Run after the current one". With the second, the scheduled start waits on the scheduler side until the active run ends and then starts the run, because the runner never runs two runs of a workflow at once (001 FR-069); at most one start waits, and further triggers while one waits are skipped.
 - **FR-019**: The "If still running" rule MUST apply to scheduled triggers. A manual Run while a run of the same workflow is going MUST show "This workflow is already running" with a Stop option and MUST NOT start a second run (the refused start is recorded as skipped, 001 FR-069).
 - **FR-020**: "Only run when plugged in" (default off) MUST skip a run when the device runs on battery at the trigger time; a run skipped this way MUST NOT be caught up later. The runner checks this at start when the trigger is "Schedule", so it can write the skipped record.
-- **FR-021**: A trigger that is skipped MUST write a run record with result "skipped" and its reason: "Already running" (001 FR-069) or "On battery" (FR-020). Skipped runs MUST show in the run history, the workflow list, and the diagnostics (FR-031), and MUST NOT send a failure notification.
+- **FR-021**: A trigger that is skipped MUST write a run record with result "skipped" and its reason: "Already running" (001 FR-069) or "On battery" (FR-020). Skipped runs MUST show in the run history, the workflow list, and the diagnostics (FR-031), and MUST NOT send a failure notification. When a long run overlaps several scheduled times, one skipped record MUST be written, not one per time.
 
 **Enable and pause**
 
@@ -322,7 +325,7 @@ sequenceDiagram
 **Time zones and clock changes**
 
 - **FR-045**: Schedules MUST follow the system's local time zone; after a time zone change, next run times MUST follow the new local time without the user saving again.
-- **FR-046**: When a daylight-saving change removes the scheduled time, the run MUST happen once just after the change; when it repeats the scheduled time, the run MUST happen once.
+- **FR-046**: When a daylight-saving change removes the scheduled time (clocks go forward), that day's run MUST be skipped, as systemd timers do, and the app's help text and the schedule header MUST say so; when it repeats the scheduled time (clocks go back), the run MUST happen once.
 
 **Permissions**
 

@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bazzite-scheduler:run-record:1",
+  "title": "Bazzite Scheduler run record, schema_version 1",
+  "description": "One run per file at $XDG_STATE_HOME/bazzite-scheduler/runs/<workflow-id>/<started-utc>-<run-id>.json. Written at run start with ended and result null, completed at run end. All text is redacted: secret values appear as [hidden]. Item values passed between actions and output items are never stored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "workflow_id",
+    "workflow_name",
+    "trigger",
+    "started",
+    "ended",
+    "result",
+    "reason",
+    "message",
+    "timeout_seconds",
+    "input",
+    "actions",
+    "log"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "run_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "workflow_id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "workflow_name": {
+      "type": "string"
+    },
+    "trigger": {
+      "enum": [
+        "Editor",
+        "Command line",
+        "Schedule",
+        "Folder change",
+        "Quick Action (Dolphin)",
+        "Quick Action (Files)",
+        "Application"
+      ]
+    },
+    "started": {
+      "$ref": "#/$defs/time"
+    },
+    "ended": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/time"
+        }
+      ]
+    },
+    "result": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "succeeded",
+            "failed",
+            "stopped",
+            "skipped"
+          ]
+        }
+      ]
+    },
+    "reason": {
+      "description": "Required when result is failed or skipped. failed: action_failed, timed_out, not_valid, nobody_can_answer, needs_review, cannot_load, interrupted, nothing_selected and input_not_accepted (006 Quick Action input check). skipped: already_running, on_battery (004), loop_guard (005).",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "enum": [
+            "action_failed",
+            "timed_out",
+            "not_valid",
+            "nobody_can_answer",
+            "needs_review",
+            "cannot_load",
+            "interrupted",
+            "nothing_selected",
+            "input_not_accepted",
+            "already_running",
+            "on_battery",
+            "loop_guard"
+          ]
+        }
+      ]
+    },
+    "message": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string"
+        }
+      ]
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "input": {
+      "$ref": "#/$defs/item_list"
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action_log"
+      }
+    },
+    "log": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/log_entry"
+      }
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?([+-]\\d{2}:\\d{2}|Z)$"
+    },
+    "kind": {
+      "enum": [
+        "text",
+        "file",
+        "url",
+        "any"
+      ]
+    },
+    "item_list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "values"
+      ],
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/kind"
+        },
+        "values": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "action_log": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "index",
+        "action_id",
+        "definition",
+        "name",
+        "outcome",
+        "started",
+        "ended",
+        "duration_ms",
+        "input_count",
+        "output_count",
+        "conversion",
+        "message"
+      ],
+      "properties": {
+        "index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "action_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "definition": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "outcome": {
+          "enum": [
+            "succeeded",
+            "failed",
+            "skipped",
+            "not_run"
+          ]
+        },
+        "started": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/time"
+            }
+          ]
+        },
+        "ended": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/time"
+            }
+          ]
+        },
+        "duration_ms": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "input_count": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "output_count": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "conversion": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to"
+              ],
+              "properties": {
+                "from": {
+                  "$ref": "#/$defs/kind"
+                },
+                "to": {
+                  "$ref": "#/$defs/kind"
+                }
+              }
+            }
+          ]
+        },
+        "message": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "string"
+            }
+          ]
+        }
+      }
+    },
+    "log_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "time",
+        "action_index",
+        "depth",
+        "level",
+        "message"
+      ],
+      "properties": {
+        "time": {
+          "$ref": "#/$defs/time"
+        },
+        "action_index": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "integer",
+              "minimum": 0
+            }
+          ]
+        },
+        "depth": {
+          "description": "Nesting level for the Log: 0 for run-level and action lines, +1 inside each RunContext.log_group (Loop passes, Run Workflow sub-runs).",
+          "type": "integer",
+          "minimum": 0
+        },
+        "level": {
+          "enum": [
+            "info",
+            "warning",
+            "error"
+          ]
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

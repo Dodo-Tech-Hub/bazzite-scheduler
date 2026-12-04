@@ -1,0 +1,7 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bazzite-scheduler:workflow-trigger:005-pointer",
+  "title": "Pointer: the trigger object lives in 001's workflow schema",
+  "description": "Single source of truth: specs/001-workflow-core/contracts/workflow.schema.json, $defs.trigger (enabled, notify_on_failure) and $defs.folder (this feature). All trigger fields are part of workflow schema_version 1 (owner decision, nothing released yet; 001 research R20). This file only points there and is not shipped.",
+  "$ref": "../../001-workflow-core/contracts/workflow.schema.json#/$defs/trigger"
+}

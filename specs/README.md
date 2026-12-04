@@ -68,10 +68,16 @@ Every spec MUST follow these. A spec that needs to change one says so in its own
 - Scheduled and triggered runs start the runner without the editor (`bazzite-scheduler run <workflow-id>`), launched by a systemd user unit through `flatpak run --command=bazzite-scheduler`.
 - Actions that need a person (Ask for Confirmation, Ask for Text, Loop in "Ask to continue" mode, and any action with Show when run on) have a setting "If nobody can answer": Fail the run (default) or Use the default answer. A run has nobody to answer when it is headless and no desktop session is reachable, or when it is triggered with `--no-interaction`.
 - Desktop notifications go through the notification portal and may not show in Gaming Mode. That is accepted and documented.
+- One notification path for the whole app (001 research R22): every notification is sent by `ui/notifications.py` with `Gio.Application.send_notification`. Code without `gi` (actions, trigger hooks, the Files script) runs the app's hidden `bazzite-scheduler notify` command. Buttons use the app actions `app.show-run` (opens the run's log) and `app.stop-run`; the app is D-Bus activatable so they work with the window closed.
+- Questions from person-needing actions are shown by the app's hidden `bazzite-scheduler ask` command, a small dialog process inside the app (002), in editor and headless runs alike.
+- Trigger behavior plugs into one contract (001 research R20): `TriggerHooks` (`before_start`, `on_event`, `after_run`) per recorded trigger, `TYPE_RULES` per workflow type (checks and review line), and one `triggers.sync_all` that keeps systemd units (004, 005) and desktop entries (006) in line with the workflow files.
 
 ### Storage
 
 - Workflows: one JSON file per workflow in `$XDG_DATA_HOME/bazzite-scheduler/workflows/<workflow-id>.json` (inside the sandbox this is under `~/.var/app/<app-id>/`). The file has a `schema_version`. IDs are UUID v4.
+- Schema version 1 of the workflow file and the run record holds every field of 001 to 006 (owner decision: nothing is released, so no migrations yet). The single source of truth is `001-workflow-core/contracts/workflow.schema.json` and `run-record.schema.json`. After the first release every format change is a new version with a migration.
+- Only `trust` and the trigger switch (`trigger.enabled`) are written outside the editor (command line, Remove all schedules, the folder loop guard), always with `WorkflowStore.update_fields`; the editor merges them before each autosave, so they are never undone (001 research R21).
+- Files the app writes outside its own data (systemd units, Dolphin service menus, Files scripts, launcher entries) carry one marker line, `# Managed by Bazzite Scheduler for workflow <id>. Do not edit: the app rewrites this file.`, on line 1 (line 2 after `#!`). The app changes or removes only regular files with that marker and never follows a link (001 research R24).
 - Run records: `$XDG_STATE_HOME/bazzite-scheduler/runs/`. Keep the last 100 runs per workflow, older ones are deleted.
 - Secret variable values are stored in the workflow file, which is written with owner-only permissions (0600). They are blanked on export and masked in logs and run records. The desktop keyring is not used (it may be locked during scheduled runs).
 - Import and export: a workflow can be exported to and imported from any `.json` file the user picks with the file chooser portal. An imported workflow is marked untrusted until the user reviews it (constitution, Safe Automation).
@@ -82,13 +88,15 @@ Each spec lists only what it adds. Known so far:
 
 | Permission | Needed by | Why |
 |------------|-----------|-----|
-| `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` | 003 | Show the window. |
+| `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` | 003 (also used by 002's `ask` dialog and 006's progress window) | Show the window and dialogs. |
 | `--talk-name=org.freedesktop.Flatpak` | 001 | Host bridge (`flatpak-spawn --host`): run host commands and `systemctl --user`. This is a sandbox escape; it is required because automation of the user's own system is the product. |
-| `--filesystem=xdg-config/systemd/user:create` | 004, 005 | Write the app's own systemd user units. |
+| `--filesystem=xdg-config/systemd/user:create` | 004, 005 | Write the app's own systemd user units: `.service` and `.timer` (004), `.path` (005). |
 | `--filesystem=home` | 002 | File actions on the user's files in headless runs with real paths. Also lets 001 read `~/.config/user-dirs.dirs` for the user-folder built-in variables. |
 | `--filesystem=/run/media`, `--filesystem=/var/mnt` | 002, 005 | Read and write removable drives, SD cards, and other disks in headless runs and watch folders on them. The file chooser portal is used only to pick paths in the editor. |
 | `--share=network` | 002 | Download URLs. Hosts are only the ones the user puts in a workflow. |
 | `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, `--filesystem=xdg-data/applications:create` | 006 | Write the app's own Dolphin service menus, Files scripts, and launcher entries. |
+
+No `finish-args` entry is needed for the notification portal, the file chooser portal, or the app's own hidden `ask` and `notify` commands, which run inside the sandbox through the host bridge's in-app mode.
 
 ### Workflow types per milestone
 

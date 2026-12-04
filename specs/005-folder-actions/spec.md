@@ -40,6 +40,7 @@ flowchart TD
 - Q: How are folders outside home reached (FR-029)? → A: With static read-write permissions `--filesystem=/run/media` and `--filesystem=/var/mnt`, in addition to `--filesystem=home` (shared with 002). Portal grants stay only for picking paths in the editor.
 - Q: (Consistency with 001) What happens when the folder trigger fires while another run of the workflow is active (for example a manual run)? → A: 001 allows one run per workflow at a time: the start is refused and recorded as skipped with reason "Already running". The new items are not remembered, so the next check processes them.
 - Q: (Consistency with 001) How does the runner know it was started by the folder trigger? → A: The service unit passes `--trigger "Folder change"` (001 FR-047, FR-073).
+- Q: (Owner decision at plan reconciliation) What counts as "triggered" for the loop guard (FR-016)? → A: A run with new items was started. A check that finds nothing new (a file changed or deleted, a hidden file added) does not count.
 
 ## User Scenarios & Testing *(mandatory)*
 
@@ -224,7 +225,7 @@ A user imports a Folder Action shared by a friend. It must not start watching an
 
 - **FR-014**: After each triggered run, whatever its result, its input items MUST be added to the remembered list. Failed or stopped runs MUST NOT be retried automatically.
 - **FR-015**: After each triggered run, items output by any action of the run that are located directly in the watched folder MUST be added to the remembered list, so they do not start a new run.
-- **FR-016**: Loop guard: if a Folder Action is triggered more than 10 times within 1 minute, the app MUST pause it, show "Paused: it kept triggering itself" on the workflow, write this in its run history, and send one failure notification. It stays paused until the user turns it on again.
+- **FR-016**: Loop guard: if a Folder Action is triggered more than 10 times within 1 minute ("triggered" means a run with new items was started by the folder trigger; checks that find nothing new do not count), the app MUST pause it, show "Paused: it kept triggering itself" on the workflow, write this in its run history, and send one failure notification. It stays paused until the user turns it on again.
 - **FR-017**: Manual runs (the editor's Run button, or the command line without the folder trigger) MUST NOT read or change the remembered list. From the editor they run with an empty list of items unless input is given as defined in 001.
 
 #### Running in the background
