@@ -11,6 +11,7 @@ This file lists the features of Bazzite Scheduler, how they depend on each other
 | 003 | [workflow-editor](003-workflow-editor/spec.md) | MVP | 001, 002 | The GTK window that follows the Automator layout: library, stacked action cards, log and variables, toolbar, type picker. |
 | 004 | [scheduled-workflows](004-scheduled-workflows/spec.md) | MVP | 001, 003 | The "Scheduled" workflow type: systemd user timers, next run, run history, runs when the app is closed. |
 | 005 | [folder-actions](005-folder-actions/spec.md) | 2 | 001, 003, 004 | The "Folder Action" workflow type: run when files are added to a folder (systemd path units). |
+| 007 | [event-triggers](007-event-triggers/spec.md) | MVP | 001, 003, 004 | The "Event" workflow type (battery, idle, wake, network, apps and games, drives, Bluetooth, Gaming Mode) and Conditions for every triggered type, like iOS Shortcuts automations. |
 | 006 | [desktop-integration](006-desktop-integration/spec.md) | 3 | 001, 003 | The "Quick Action" type (Dolphin and Nautilus file menus) and the "Application" type (launcher entry that accepts dropped files). |
 
 ```mermaid
@@ -22,6 +23,8 @@ flowchart LR
     C --> S
     S --> F[005 folder-actions]
     E --> D[006 desktop-integration]
+    S --> V[007 event-triggers]
+    V --> F
 ```
 
 Implementation order, shared-file ownership, and the final cross-feature decisions are in [analysis.md](analysis.md). It overrides older text in any spec, plan, or task file.
@@ -46,7 +49,7 @@ Every spec MUST follow these. A spec that needs to change one says so in its own
 | Settings | The options a user sets on an action (Automator calls them parameters). |
 | Items | The data passed between actions. Always a list, possibly empty. |
 | Item kind | The type of the items: `text`, `file` (a local file or folder path), `url`, `any`. |
-| Workflow type | Manual, Scheduled, Folder Action, Quick Action, Application. Decides the trigger. |
+| Workflow type | Manual, Scheduled, Event, Folder Action, Quick Action, Application. Decides the trigger. |
 | Trigger | What starts a run: the Run button, the command line, a timer, a folder change, a file manager menu, a launcher. Recorded names: Editor, Command line, Schedule, Folder change, Quick Action (Dolphin), Quick Action (Files), Application. |
 | Run | One execution of a workflow. Every run produces a run record. |
 | Run record | Start and end time, trigger, result (succeeded, failed, stopped, skipped) with a reason, the input items the run started with, and the per-action log. |
@@ -102,7 +105,7 @@ No `finish-args` entry is needed for the notification portal, the file chooser p
 
 ### Workflow types per milestone
 
-The new-workflow picker shows only types that work in the current build. MVP: Manual, Scheduled. Milestone 2 adds Folder Action. Milestone 3 adds Quick Action and Application.
+The new-workflow picker shows only types that work in the current build. MVP: Manual, Scheduled, Event (with Conditions on Scheduled and Event). Milestone 2 adds Folder Action. Milestone 3 adds Quick Action and Application.
 
 ### Out of scope (from the research, section 9)
 

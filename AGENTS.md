@@ -145,3 +145,4 @@ flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler
 - Review written code with the Cloudflare security audit skill, vendored at `.claude/skills/security-audit/` from https://github.com/cloudflare/security-audit-skill (commit `c1c8a8c`). Update it by copying `skills/security-audit/` from a newer commit and naming the commit here.
 - Use guidance mode for reviews of a single change. Run a full audit before each release.
 - A full audit writes its output to `.security-audit/run-<N>` inside this repository (gitignored), never to the home directory. Summarize confirmed findings in the PR, never commit the raw run.
+- Feature 007 (event triggers and conditions) has a spec only. Before implementing it, run `speckit-plan` and `speckit-tasks` for `specs/007-event-triggers` (plan notes to follow are in that spec's Assumptions and in `specs/analysis.md` A16).

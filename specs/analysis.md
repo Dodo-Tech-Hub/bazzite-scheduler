@@ -9,9 +9,10 @@ Result of checking the six `tasks.md` files against each other, their plans, and
 | 1 | 001 workflow-core | 170 | none |
 | 2 | 002 action-library | 108 | none |
 | 3 | 003 workflow-editor | 207 | none |
-| 4 | 004 scheduled-workflows | 167 | `v0.1.0` (MVP) |
-| 5 | 005 folder-actions | 131 | `v0.2.0` |
-| 6 | 006 desktop-integration | 141 | `v0.3.0` |
+| 4 | 004 scheduled-workflows | 167 | none |
+| 5 | 007 event-triggers | see its tasks.md | `v0.1.0` (MVP) |
+| 6 | 005 folder-actions | 131 | `v0.2.0` |
+| 7 | 006 desktop-integration | 141 | `v0.3.0` |
 
 Each feature is one branch (`feature/<NNN-name>`) and is merged before the next starts. Tasks that say "skip if an earlier feature already built it" are checked off with a note when skipped.
 
@@ -43,6 +44,7 @@ Each feature is one branch (`feature/<NNN-name>`) and is merged before the next 
 | A12 | Test harness `tests/bazzite/` with markers `bazzite`, `removable_drive` (004, 005 tasks) | Accepted for all features. Marker list lives in `pyproject.toml` (001 Setup). |
 | A13 | New pure view-model modules not listed in plans (004, 005, 006 tasks) | Accepted: constitution requires logic without `gi`. Keep one module per header or form. |
 | A14 | Header widgets duplicated between 004 and 005 (switch row, "More options") | Duplicate in 005 at first; extract a shared helper only when 006 needs the same piece (third use). |
+| A16 | Conditions and automatic-run options (007) apply to Folder Actions; 004's "Only run when plugged in" becomes the "Plugged in" condition (007 FR-021) | 004 tasks for the plugged-in option are skipped and done by 007; 005 adds the Conditions section to its header by reusing 007's pieces. |
 | A15 | User help: no help file exists | Limits and known behaviors (daylight saving, Gaming Mode, KDE untested) go in `README.md` under "Known limits". |
 
 ## Checks that cannot run on the current test machine
