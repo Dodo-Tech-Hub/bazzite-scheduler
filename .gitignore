@@ -1,0 +1,8 @@
+.venv/
+.uv-cache/
+combined.log
+error.log
+__pycache__/
+*.pyc
+.tools/
+.security-audit/
