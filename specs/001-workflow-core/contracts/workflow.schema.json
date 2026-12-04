@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bazzite-scheduler:workflow:1",
+  "title": "Bazzite Scheduler workflow file, schema_version 1",
+  "description": "One workflow per file at $XDG_DATA_HOME/bazzite-scheduler/workflows/<id>.json. Unknown fields are refused. Setting values are checked against the action definition by the engine, not by this schema. Per-type trigger rules (which fields a schedule kind needs, allowed folder roots, and so on) are engine checks supplied by the trigger features (001 research R20). This file is the single source of truth for the trigger object of 004, 005, and 006. Only the keywords supported by storage/schema.py may be used.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "id",
+    "name",
+    "type",
+    "timeout_seconds",
+    "trust",
+    "variables",
+    "actions",
+    "trigger",
+    "created",
+    "modified"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/uuid"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100,
+      "pattern": "\\S"
+    },
+    "type": {
+      "enum": [
+        "manual",
+        "scheduled",
+        "folder_action",
+        "quick_action",
+        "application"
+      ]
+    },
+    "timeout_seconds": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 86400
+    },
+    "trust": {
+      "enum": [
+        "trusted",
+        "untrusted"
+      ]
+    },
+    "variables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/variable"
+      }
+    },
+    "actions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/action"
+      }
+    },
+    "trigger": {
+      "$ref": "#/$defs/trigger"
+    },
+    "created": {
+      "$ref": "#/$defs/time"
+    },
+    "modified": {
+      "$ref": "#/$defs/time"
+    }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "time": {
+      "description": "ISO 8601 local time with offset, for example 2026-12-04T10:00:00.000+01:00.",
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?([+-]\\d{2}:\\d{2}|Z)$"
+    },
+    "variable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "value",
+        "secret"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]{0,63}$"
+        },
+        "value": {
+          "type": "string"
+        },
+        "secret": {
+          "type": "boolean"
+        }
+      }
+    },
+    "action": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "definition",
+        "definition_version",
+        "settings",
+        "ignore_input",
+        "disabled",
+        "show_when_run"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "definition": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*)+$"
+        },
+        "definition_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "title": {
+          "description": "Optional custom card title (003 FR-029). Absent means the definition name is shown.",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "\\S"
+        },
+        "settings": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/setting_value"
+          }
+        },
+        "ignore_input": {
+          "type": "boolean"
+        },
+        "disabled": {
+          "type": "boolean"
+        },
+        "show_when_run": {
+          "type": "boolean"
+        }
+      }
+    },
+    "setting_value": {
+      "oneOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      ]
+    },
+    "trigger": {
+      "description": "Trigger settings. Manual workflows have {}. enabled and notify_on_failure are shared by Scheduled (004) and Folder Action (005); schedule is 004's, folder is 005's, desktop is 006's. Which fields a type needs is an engine check (issues missing_schedule, bad_schedule, missing_folder, bad_folder). Import forces enabled to false (FR-054).",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "notify_on_failure": {
+          "type": "boolean"
+        },
+        "schedule": {
+          "$ref": "#/$defs/schedule"
+        },
+        "folder": {
+          "$ref": "#/$defs/folder"
+        },
+        "desktop": {
+          "$ref": "#/$defs/desktop"
+        }
+      }
+    },
+    "schedule": {
+      "description": "004 Scheduled workflows. Fields used by a kind are required for it and other kind fields must be absent (engine check bad_schedule). Rules: specs/004-scheduled-workflows/data-model.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "catch_up",
+        "random_delay_minutes",
+        "if_running",
+        "only_on_ac_power"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "once",
+            "every_minutes",
+            "every_hours",
+            "daily",
+            "weekly",
+            "monthly",
+            "at_login",
+            "after_boot",
+            "advanced"
+          ]
+        },
+        "date": {
+          "type": "string",
+          "pattern": "^\\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+        },
+        "time": {
+          "type": "string",
+          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+        },
+        "interval": {
+          "enum": [
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            8,
+            10,
+            12,
+            15,
+            20,
+            30
+          ]
+        },
+        "weekdays": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "mon",
+              "tue",
+              "wed",
+              "thu",
+              "fri",
+              "sat",
+              "sun"
+            ]
+          }
+        },
+        "day_of_month": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 31
+            },
+            {
+              "const": "last"
+            }
+          ]
+        },
+        "delay_minutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 60
+        },
+        "expression": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "pattern": "^[A-Za-z0-9 ,.:*/~+_-]+$"
+        },
+        "catch_up": {
+          "type": "boolean"
+        },
+        "random_delay_minutes": {
+          "enum": [
+            0,
+            1,
+            5,
+            15,
+            30,
+            60
+          ]
+        },
+        "if_running": {
+          "enum": [
+            "skip",
+            "queue"
+          ]
+        },
+        "only_on_ac_power": {
+          "type": "boolean"
+        }
+      }
+    },
+    "folder": {
+      "description": "005 Folder Actions. Path rules that need more than a pattern (allowed roots, refused app folders) are engine checks (bad_folder). Rules: specs/005-folder-actions/data-model.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "settle_seconds",
+        "include_hidden"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 4096,
+          "pattern": "^/[^\\x00-\\x1f\\x7f\\\\]*[^\\s\\\\]$"
+        },
+        "settle_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 300
+        },
+        "include_hidden": {
+          "type": "boolean"
+        }
+      }
+    },
+    "desktop": {
+      "description": "006 Quick Action and Application. Kept but ignored for other types. Rules: specs/006-desktop-integration/data-model.md.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "file_managers",
+        "icon",
+        "show_progress_window"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "files_and_folders",
+            "files",
+            "folders",
+            "images",
+            "audio",
+            "video",
+            "pdf",
+            "text",
+            "nothing"
+          ]
+        },
+        "file_managers": {
+          "enum": [
+            "dolphin_and_files",
+            "dolphin",
+            "files"
+          ]
+        },
+        "icon": {
+          "enum": [
+            "",
+            "custom.png",
+            "custom.svg",
+            "applications-system",
+            "document-save",
+            "edit-copy",
+            "folder",
+            "image-x-generic",
+            "audio-x-generic",
+            "video-x-generic",
+            "media-playback-start",
+            "system-run",
+            "view-refresh"
+          ]
+        },
+        "show_progress_window": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

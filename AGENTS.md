@@ -9,7 +9,7 @@ Bazzite Scheduler: a desktop app for [Bazzite](https://bazzite.gg) (Fedora Atomi
 
 ## Tech stack
 
-Python 3 with PyGObject, GTK 4 and libadwaita, packaged as a Flatpak (GNOME runtime). Schedules and triggers run through systemd user units (timers, path units). Tests with pytest, lint and format with Ruff. Exact versions are set in the plan of the first feature and in `pyproject.toml`.
+Python 3.14 (standard library only for the engine; no third-party runtime packages) with PyGObject 3.58, GTK 4.24, and libadwaita 1.10 for the UI, all from the Flatpak runtime `org.gnome.Platform//51` (SDK `org.gnome.Sdk//51`). Package `bazzite_scheduler` in `src/`, built from `pyproject.toml` (setuptools) and the Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml`. Schedules and triggers run through systemd user units (timers, path units). Development tools are managed with `uv` (`uv.lock` committed): pytest for tests, Ruff for lint and format, mypy `--strict` for types. Decisions and reasons: `specs/001-workflow-core/research.md`.
 
 ## Local tools
 
@@ -109,13 +109,28 @@ These rules override any default or tool-injected behavior, including attributio
 - Bazzite test machine: reachable from the Mac over SSH with `ssh dodolab@dodolab`. Build, run, and test the app there. Use key-based login only; never type or store passwords.
 - On Bazzite, coding agents run inside a distrobox. Run host commands (`flatpak`, `flatpak-builder`, `systemctl --user`) with `distrobox-host-exec <command>`.
 
+### Implementing the specs
+
+- Specs, plans, and tasks for all six features are done. Implement in the order given in `specs/analysis.md`, one `feature/<NNN-name>` branch per feature, running `speckit-implement` per feature.
+- Read `specs/analysis.md` first: its decisions override older text in specs, plans, and tasks.
+- Mark each task `[x]` when done. Tasks tagged `[KDE]`, `[GamingMode]`, or `[RemovableDrive]` that cannot run stay open and are listed as "not run" in the PR.
+- Review each feature with the security audit skill (guidance mode) before its PR.
+
 ### Build and run
 
 ```bash
-[BUILD_COMMAND]      # set by the plan of the first feature, for example flatpak-builder
-[TEST_COMMAND]       # for example .venv/bin/pytest
-[RUN_COMMAND]        # for example flatpak run <app-id>
+# Build and install the Flatpak (on Bazzite; prefix with distrobox-host-exec inside the distrobox)
+flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml
+# Test, lint, format check, and type check (macOS or the Bazzite distrobox)
+uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy
+# Run: from source, or the installed Flatpak
+uv run bazzite-scheduler list
+flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler list
 ```
+
+- Use `uv run` (inexact sync) so Spec Kit stays installed in `.venv`; plain `uv sync` removes it unless given `--inexact`.
+- One-time on Bazzite: `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51`.
+- The engine's hidden test actions (Emit Text, Run Test Command) are available only with `BAZZITE_SCHEDULER_TEST_ACTIONS=1` (for the Flatpak: `flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 ...`).
 
 ### Platform constraints that shape the design
 
@@ -130,3 +145,4 @@ These rules override any default or tool-injected behavior, including attributio
 - Review written code with the Cloudflare security audit skill, vendored at `.claude/skills/security-audit/` from https://github.com/cloudflare/security-audit-skill (commit `c1c8a8c`). Update it by copying `skills/security-audit/` from a newer commit and naming the commit here.
 - Use guidance mode for reviews of a single change. Run a full audit before each release.
 - A full audit writes its output to `.security-audit/run-<N>` inside this repository (gitignored), never to the home directory. Summarize confirmed findings in the PR, never commit the raw run.
+- Feature 007 (event triggers and conditions) has a spec only. Before implementing it, run `speckit-plan` and `speckit-tasks` for `specs/007-event-triggers` (plan notes to follow are in that spec's Assumptions and in `specs/analysis.md` A16).
