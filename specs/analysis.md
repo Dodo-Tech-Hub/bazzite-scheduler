@@ -49,7 +49,9 @@ Each feature is one branch (`feature/<NNN-name>`) and is merged before the next 
 
 The test machine (`dodolab`) runs the Bazzite GNOME image. Tasks tagged `[KDE]` (17), `[GamingMode]` (5), and some `[RemovableDrive]` steps stay unchecked until such a machine or device is available. A feature report MUST list them as "not run" (constitution, quality gates).
 
-## Constitution deviations pending owner approval
+## Constitution deviations
+
+Status (2026-12-04): item 1 approved by the owner. Items 2 to 4 are internal engineering choices with no user-visible effect, decided by the implementing agent under the owner's delegation, except the Quit Application limit in item 2, which is user-visible and pending the owner's answer (default: accepted as a known limit, listed in `README.md` "Known limits").
 
 1. 001: test actions shipped but hidden unless `BAZZITE_SCHEDULER_TEST_ACTIONS=1`.
 2. 002: runtime programs inside the sandbox (`in_app`) for Open URL, notifications, and dialogs; Run Shell Script declares `runs_on_host` even in app mode; Quit Application finds apps only through `app-*` systemd units; `ui/` created before 003 (now owned by 001, see above).
