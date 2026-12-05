@@ -114,8 +114,8 @@ flowchart TD
     F -- no, missed while off or asleep --> H{Catch up missed runs}
     H -- on --> P
     H -- off --> Q1
-    P{Only when plugged in and on battery?} -- yes --> S2[Skipped record: On battery]
-    P -- no --> L[Take the workflow lock: skip mode refuses, queue mode waits]
+    P{007 pre_run: conditions, ask, notify} -- skip --> S2[Skipped record: Conditions not met / Skipped by you / No answer]
+    P -- go on --> L[Take the workflow lock: skip mode refuses, queue mode waits]
 ```
 
 - Grace is 2 minutes plus the random delay. "On time" and "overlapped" each cost one `systemd-analyze calendar --base-time=@<t> --iterations=1` call (S4); `--base-time` is supported **[probed]**. The previous scheduled run's start and end come from the schedule state file, which the hooks write.

@@ -10,7 +10,7 @@ Result of checking the six `tasks.md` files against each other, their plans, and
 | 2 | 002 action-library | 108 | none |
 | 3 | 003 workflow-editor | 207 | none |
 | 4 | 004 scheduled-workflows | 167 | none |
-| 5 | 007 event-triggers | see its tasks.md | `v0.1.0` (MVP) |
+| 5 | 007 event-triggers | 175 | `v0.1.0` (MVP) |
 | 6 | 005 folder-actions | 131 | `v0.2.0` |
 | 7 | 006 desktop-integration | 141 | `v0.3.0` |
 
@@ -45,6 +45,7 @@ Each feature is one branch (`feature/<NNN-name>`) and is merged before the next 
 | A13 | New pure view-model modules not listed in plans (004, 005, 006 tasks) | Accepted: constitution requires logic without `gi`. Keep one module per header or form. |
 | A14 | Header widgets duplicated between 004 and 005 (switch row, "More options") | Duplicate in 005 at first; extract a shared helper only when 006 needs the same piece (third use). |
 | A16 | Conditions and automatic-run options (007) apply to Folder Actions; 004's "Only run when plugged in" becomes the "Plugged in" condition (007 FR-021) | 004 tasks for the plugged-in option are skipped and done by 007; 005 adds the Conditions section to its header by reusing 007's pieces. |
+| A17 | 007 plan and analysis (2026-12-05): 004's plugged-in option and `on_battery` reason, and 007's additions to 001 | 007's additions are applied to 001's schemas and contracts (type `event`, trigger `conditions`, `ask_before_running`, `notify_when_run`, `event`; run-record `trigger` `Event`, field `event`, reasons `conditions_not_met`, `skipped_by_you`, `no_answer`; `event_*` built-ins; `RunWith(items, variables, wait)`; CLI `--event`, `--check-conditions`, hidden `watch-events`; app-level owned-file marker). 001's tasks do not build them; 007's Foundational tasks do, each with "skip if already present". `schedule.only_on_ac_power` and `on_battery` are removed from 001 and 004's documents. Void 004 tasks (check off with a note "done by 007"): T015, T140, T147, T152, the `on_battery` parts of T034, T141, T142, T148, and the plugged-in parts of T144, T150, T151. "Battery falls below N%" fires when the level reaches N (007 US1.1 wins over the edge-case wording; 007 research E10). |
 | A15 | User help: no help file exists | Limits and known behaviors (daylight saving, Gaming Mode, KDE untested) go in `README.md` under "Known limits". |
 
 ## Checks that cannot run on the current test machine

@@ -18,7 +18,6 @@ class Schedule:                       # one-to-one with trigger.schedule in the 
     catch_up: bool
     random_delay_minutes: int
     if_running: Literal["skip", "queue"]
-    only_on_ac_power: bool
 
 def default_schedule() -> Schedule
 def check(schedule: Schedule, now: datetime) -> list[str]          # plain messages, empty = valid (no host call)
@@ -109,7 +108,7 @@ class ScheduleRunHooks:                 # implements 001 TriggerHooks
 ## Battery (`triggers/power.py`)
 
 ```python
-def on_battery(root: Path = Path("/sys/class/power_supply")) -> bool   # research S11; tests pass a fake folder
+def power_state(root: Path = Path("/sys/class/power_supply")) -> PowerState   # built by 007 (analysis A16, A17; 007 research E3), rule of research S11
 ```
 
 ## Failure notifications (`triggers/failure_notice.py`, shared with 005)

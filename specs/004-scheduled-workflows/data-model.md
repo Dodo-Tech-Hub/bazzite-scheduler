@@ -44,9 +44,9 @@ Fields used by a kind are required for it; fields not used by the kind must be a
 | `catch_up` | bool | all | Default `true` (FR-016). Ignored by at_login and after_boot. |
 | `random_delay_minutes` | int | all | 0 (None, default), 1, 5, 15, 30, 60 (FR-017). Ignored by at_login. |
 | `if_running` | enum | all | `skip` (default) or `queue` (FR-018). |
-| `only_on_ac_power` | bool | all | Default `false` (FR-020). |
+| ~~`only_on_ac_power`~~ | removed | — | Replaced by 007's condition `plugged_in` (FR-020, 007 FR-021, analysis A17). |
 
-Default schedule of a new Scheduled workflow: `{"kind": "daily", "time": "08:00", "catch_up": true, "random_delay_minutes": 0, "if_running": "skip", "only_on_ac_power": false}`, with `enabled: true` and `notify_on_failure: true`.
+Default schedule of a new Scheduled workflow: `{"kind": "daily", "time": "08:00", "catch_up": true, "random_delay_minutes": 0, "if_running": "skip"}`, with `enabled: true` and `notify_on_failure: true`.
 
 ### No migration
 
@@ -54,12 +54,12 @@ There is no migration step (001 research R8). A `scheduled` workflow with `trigg
 
 ## Run record reasons
 
-`on_battery` is part of 001's run-record schema version 1 (owner decision, 001 research R8).
+`on_battery` was replaced by 007's `conditions_not_met` (analysis A17).
 
 | Reason | Result | Written when | Message |
 |--------|--------|--------------|---------|
 | `already_running` | skipped | 001 lock refused, or the Schedule hook found an overlapped elapse in skip mode (research S10) | `"<name>" was still running.` |
-| `on_battery` | skipped | `only_on_ac_power` and the device is on battery at start (FR-020) | `The device was on battery.` |
+| `conditions_not_met` | skipped | 007: a condition such as "Plugged in" is not met at start (007 FR-019, FR-021) | `Conditions not met: <names>` |
 | `needs_review` | failed | 001, untrusted at a Schedule start (FR-037) | 001 text |
 
 A skipped record has `actions` with every action `not_run`, `input` empty, and `started` = `ended` = the time of the check.
