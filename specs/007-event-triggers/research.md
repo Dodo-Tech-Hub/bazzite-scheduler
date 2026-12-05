@@ -86,8 +86,8 @@ Facts marked **[probed]** were checked earlier on the Bazzite test machine (`ssh
 
 | Kind | Fires when | Re-arms when |
 |------|-----------|--------------|
-| Battery falls below N% | armed and level < N | level ≥ N |
-| Battery rises above N% | armed and level > N | level ≤ N |
+| Battery falls below N% | armed and level ≤ N | level > N |
+| Battery rises above N% | armed and level ≥ N | level < N |
 | Charger connected / disconnected | `on_ac` changes to true / false | every change |
 | Idle for N min | armed and idle ≥ N min (inhibitor rule, E4) | idle time drops below N min (input resumed) |
 | Back from idle (N min) | the previous idle period lasted ≥ N min and idle time dropped below it | every idle period |
@@ -99,7 +99,9 @@ Facts marked **[probed]** were checked earlier on the Bazzite test machine (`ssh
 | Storage connected / removed, Bluetooth connected / disconnected | set membership changes (chosen ID or any) | every change |
 
 - **First reading** after the watcher starts, after a wake, or after a workflow was switched on only sets the state and the arm flags; it never fires (FR-015: nothing is replayed). The one exception is "Session started", which is the start itself. Example: a battery already at 15% when the watcher starts arms "falls below 20%" only after the level has been at or above 20%.
+- **Threshold reached counts** (US1.1: 21% to 20% fires "falls below 20%"): falling fires at a level at or under N, rising at or over N. The spec's edge-case wording "below the threshold" is read the same way (analysis A17).
 - **Jumps** (edge case 22% to 18%): the rule compares with the threshold, not with the exact value, so jumps fire once.
+- **Switched on while already past the threshold** (battery at 15% when "falls below 20%" is switched on): the first reading only arms after the level has been above N; no run until the level goes above 20% and falls again (FR-015).
 - **Several events of one workflow at once**: the matcher keeps the first fired event in the workflow's event order and starts one run (edge case).
 - **Persistence**: arm flags and the last idle period are kept in memory and saved to `events/watcher.json` (data-model) after each change, so a watcher restart does not re-fire a threshold that already fired. A restart loses events that happened in the gap (edge case: "events during the gap are lost").
 
@@ -148,6 +150,10 @@ Facts marked **[probed]** were checked earlier on the Bazzite test machine (`ssh
 ## E15. Conditions: evaluation (FR-017, FR-018, FR-022)
 
 - **Decision**: `triggers/conditions.py` holds one pure evaluator per condition kind in a lookup table, each taking a lazily filled `Probe` object (each probe is read at most once per check, and only when a condition needs it: power from sysfs, network and metered from `nmcli`, idle from E4, apps from E7, game from E8, session kind from E8, local time from `now`). Result: the names of the failed conditions, in the workflow's order.
+- **Network connected**: the same rule as the event (E6): a default route on an interface other than `lo`. It does not test internet access.
+- **Not metered**: NetworkManager's `GENERAL.METERED` of the default-route device; `yes` and `yes (guessed)` are metered; unknown or no network counts as "cannot be checked" (not met).
+- **Days with a window across midnight**: "On these days" uses the local date at the moment of the trigger, not the day the window started (a Friday 22:00–07:00 window with "On Friday" does not pass at 01:00 Saturday). The editor shows this under the days chips when both conditions are present.
+- **Apps**: "App is running" has the same detection limit as the app events (E7, apps started from a terminal are not seen).
 - **Time window**: start and end in local `HH:MM`; `start < end` means `start ≤ now < end`; `start > end` crosses midnight: `now ≥ start or now < end` (US3.4); `start == end` is refused by the engine check (`bad_conditions`). Local time is read at the moment of the trigger (edge case time zone).
 - **Cannot be evaluated** (no battery, no Wi-Fi adapter, no idle source, Steam missing, or a probe's host call failed): counts as not met, and the failed name gets the suffix " (cannot be checked on this computer)" (FR-022).
 - **Names** in the reason use the condition's plain summary (data-model), for example "Conditions not met: Plugged in, No game running".
@@ -155,6 +161,7 @@ Facts marked **[probed]** were checked earlier on the Bazzite test machine (`ssh
 ## E16. Ask before running (FR-024, US7.1, US7.2)
 
 - **Decision**: `pre_run` asks only when `can_ask` is true (001 R14: no `--no-interaction`, a desktop session reachable) and the session is not Gaming Mode (notifications may not show there, `specs/README.md`); otherwise it skips at once with "No answer". To ask, it sends a notification through 001's one path (the hidden `notify` command, R22) with id `ask-<workflow-id>`, title "<workflow name>: run now?", the trigger line as body (for example "Event: Storage connected" or "Schedule"), and two buttons, Run and Skip, both using a new app action `app.answer-run(s)` with target `<token>/run` or `<token>/skip`. The editor app (003, D-Bus activatable) validates the target (`^[0-9a-f]{32}/(run|skip)$`) and writes the answer to `$XDG_STATE_HOME/bazzite-scheduler/asks/<token>` (0600). `pre_run` checks that file every second for up to 120 s (FR-024), then deletes it.
+- **One question at a time**: while a question for a workflow is waiting, a new trigger of the same workflow ends `Quiet` ("is waiting for your answer") with no record; `pre_run` marks the wait with `asks/<workflow-id>.waiting` (removed when the wait ends, ignored when older than 3 minutes).
 - **Rationale**: reuses the notification path and D-Bus activation that 004 and 006 already depend on; the answer travels through a file in the app's own state folder, the same way 001's stop file works (R10).
 - **Ponytail**: the question notification is not withdrawn after a timeout (the `notify` command cannot withdraw); a late press finds no waiting run and does nothing. `ponytail: stale ask notification, add a withdraw call to the notify command if users report confusion`.
 - **Alternatives considered**: 002's `ask` dialog window (a window popping up over a game; the spec asks for a notification like iOS); waiting on D-Bus in the runner (no D-Bus client, E1).
@@ -181,3 +188,7 @@ Facts marked **[probed]** were checked earlier on the Bazzite test machine (`ssh
 ## E20. Trust and review (FR-028, SC-006)
 
 - **Decision**: no new rule. Import forces `trigger.enabled` false (001 FR-054); `sync` gives the watcher unit only trusted, enabled Event workflows; the watcher loads only trusted, enabled workflows (E2); the Event hooks end `Quiet` for anything else, and 001 refuses an untrusted workflow before any hook (`needs_review`). `TYPE_RULES[event].review_line` lists the events ("Runs when: Battery falls below 20%, or Charger connected") and the shared conditions line ("Only if: Plugged in and Between 22:00 and 07:00"), which 004's and 005's review lines also append.
+
+## E21. Event values are untrusted text
+
+- **Decision**: app names, game names, drive labels, Bluetooth device names, and Wi-Fi names come from the system and can be chosen by someone else (a USB stick's label, a hotspot's name). They are treated like any other outside input (constitution, Untrusted input): stored and passed only as data, through the built-in `event_*` variables and items. 001's rules already keep them out of code: script text is never `${name}`-substituted and variables reach scripts only as `BS_VAR_<name>` environment variables (001 FR-028, FR-070); host actions pass values as arguments, never through a shell string. Pending event files are validated against the data-model shape and lengths before use; names longer than 64 characters or with control characters are cut and cleaned before they become variables. The editor's variable help says that event values come from outside and should be quoted in scripts.
