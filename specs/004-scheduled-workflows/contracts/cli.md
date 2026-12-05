@@ -12,7 +12,7 @@ No new options. With `--trigger Schedule` the CLI passes a fresh `ScheduleRunHoo
 | After the computer starts, already ran this boot | none | 0 | `bazzite-scheduler: "<name>" already ran since the computer started.` |
 | Late start, catch-up off | none | 0 | `bazzite-scheduler: "<name>" missed its time and "Catch up missed runs" is off.` |
 | Late start after an overlapped elapse, "Skip the new run" | skipped `already_running` | 7 | `bazzite-scheduler: "<name>" is already running.` |
-| On battery with "Only run when plugged in" | skipped `on_battery` | 0 | `bazzite-scheduler: "<name>" was skipped because the device is on battery.` |
+| Conditions not met (007, for example "Plugged in") | skipped `conditions_not_met` | 0 | `bazzite-scheduler: "<name>" was skipped: Conditions not met: <names>.` |
 | "Run after the current one" and another run holds the lock | as 001 after the wait | as 001 | none while waiting |
 
 No new exit code. A quiet end and an "On battery" skip exit 0, because nothing went wrong and the service should not show as failed; "Already running" keeps 001's exit 7.

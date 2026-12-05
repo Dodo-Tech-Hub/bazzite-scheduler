@@ -39,10 +39,23 @@
         "Editor",
         "Command line",
         "Schedule",
+        "Event",
         "Folder change",
         "Quick Action (Dolphin)",
         "Quick Action (Files)",
         "Application"
+      ]
+    },
+    "event": {
+      "description": "007: the event label of an Event run (shown as \"Event: <label>\"); null for other triggers.",
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "maxLength": 200
+        }
       ]
     },
     "started": {
@@ -74,7 +87,7 @@
       ]
     },
     "reason": {
-      "description": "Required when result is failed or skipped. failed: action_failed, timed_out, not_valid, nobody_can_answer, needs_review, cannot_load, interrupted, nothing_selected and input_not_accepted (006 Quick Action input check). skipped: already_running, on_battery (004), loop_guard (005).",
+      "description": "Required when result is failed or skipped. failed: action_failed, timed_out, not_valid, nobody_can_answer, needs_review, cannot_load, interrupted, nothing_selected and input_not_accepted (006 Quick Action input check). skipped: already_running, conditions_not_met, skipped_by_you, no_answer (007; conditions_not_met replaces 004's on_battery), loop_guard (005).",
       "oneOf": [
         {
           "type": "null"
@@ -91,7 +104,9 @@
             "nothing_selected",
             "input_not_accepted",
             "already_running",
-            "on_battery",
+            "conditions_not_met",
+            "skipped_by_you",
+            "no_answer",
             "loop_guard"
           ]
         }

@@ -21,7 +21,7 @@ Expected to pass, at minimum:
 | Hooks | Every path of the research S10 flowchart with a fake clock, fake `analyze_calendar`, fake power folder, and fake state file. |
 | Battery | Fake `/sys/class/power_supply` trees: desktop (none), laptop on AC, laptop discharging, handheld on battery with a gamepad battery (`scope=Device`) charging. |
 | Sync | With a fake unit folder and a fake `systemd` module: save, rename (description only), pause, resume (state reset), type change, delete, untrusted, orphan file, dangling symlink, not-owned file, Remove all. |
-| Fixtures | v1 Manual and v1 Scheduled fixtures validate against 001's workflow schema version 1 and load; a Scheduled file with `trigger: {}` loads with issue `missing_schedule`; a run record with reason `on_battery` validates. |
+| Fixtures | v1 Manual and v1 Scheduled fixtures validate against 001's workflow schema version 1 and load; a Scheduled file with `trigger: {}` loads with issue `missing_schedule`; a run record with reason `conditions_not_met` validates (analysis A17). |
 | DST note | `Europe/Berlin` with daily 02:30 gives the note; 08:00 gives none. |
 
 ## Part B: on Bazzite (`ssh dodolab@dodolab`)
@@ -49,7 +49,7 @@ Build and install the Flatpak as in `AGENTS.md`. `BS` below means `flatpak run -
 | US5 | Import a Scheduled workflow file. | `ls ~/.config/systemd/user/` shows no new unit until review and switch on (SC-005). |
 | US5 | Delete a scheduled workflow; Remove all schedules. | No `bazzite-scheduler-*` file or symlink left for it (SC-006). |
 | US6 | Advanced `Mon..Fri 08:00`, `bogus`, `*-02-30 08:00`. | Valid with 5 times; "not valid" with reason; "never runs again". |
-| US7 | "Only run when plugged in", unplug a laptop or handheld. | Record "skipped / on_battery"; no catch-up later. |
+| US7 | Condition "Plugged in" (007), unplug a laptop or handheld. | Record "skipped / conditions_not_met"; no catch-up later. Checked in 007 quickstart. |
 | US7 | Gaming Mode (deck image only; the test machine has no Gaming Mode session). | Run fires; record trigger "Schedule" (SC-002). |
 
 ### B3. Logs and diagnostics

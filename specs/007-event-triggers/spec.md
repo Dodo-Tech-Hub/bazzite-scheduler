@@ -26,6 +26,10 @@ Time-based triggers stay in 004. File-manager and launcher triggers stay in 006.
 
 ## Clarifications
 
+### Session 2026-12-05 (planning, analysis A17)
+
+- Q: Does "Battery falls below 20%" fire at exactly 20%? → A: Yes, as US1.1 says; the edge-case wording was aligned. "Rises above N%" fires when the level reaches N.
+
 ### Session 2026-12-04
 
 - Q: Does 004's "Only run when plugged in" stay a separate option? → A: No. It becomes the "Plugged in" condition of this spec, shown in the same Conditions section. 007 ships in the MVP release (`v0.1.0`) together with 004, so no file migration is needed.
@@ -163,7 +167,7 @@ Like iOS, a user wants some automations to ask first ("Your SD card was connecte
 - Several events of one workflow fire at the same moment (charger connected and back from idle): one run starts; the record names the first event.
 - A Bluetooth device or drive chosen on another computer (imported workflow) is not present: the event row shows "Not found on this computer"; the workflow can still be switched on and waits for it.
 - A Steam game that is uninstalled: the event row keeps its name and App ID and shows "Not installed".
-- The battery reports levels with jumps (from 22% to 18%): crossing is detected on any reading below the threshold after a reading at or above it.
+- The battery reports levels with jumps (from 22% to 18%): crossing is detected on any reading at or below the threshold after a reading above it ("falls below 20%" fires when the level reaches 20%, as in US1.1).
 - A suspended computer wakes only briefly (dark wake): "Wake from sleep" fires only when the session becomes active.
 - Rapid connect-disconnect of Wi-Fi: cooldown and the 004 "If still running" rule prevent piles of runs; without a cooldown each change starts a run.
 - The event watcher crashes: systemd restarts it; events during the gap are lost and the diagnostics show the restart.

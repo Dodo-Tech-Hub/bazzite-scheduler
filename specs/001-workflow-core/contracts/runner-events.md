@@ -53,7 +53,7 @@ class TriggerHooks(Protocol):
     def on_event(self, event: Event) -> None: ...                     # default no-op
     def after_run(self, workflow: Workflow, outcome: RunOutcome) -> bool: ...   # True = another round
 
-StartDecision = RUN | WAIT_AND_RUN | RunWith(items: ItemList) | Skip(reason: str, message: str) \
+StartDecision = RUN | WAIT_AND_RUN | RunWith(items: ItemList, variables: Mapping[str, str] = {}, wait: bool = False) | Skip(reason: str, message: str) \
               | Fail(reason: str, message: str) | Quiet(message: str)
 
 @dataclass(frozen=True)
@@ -66,7 +66,7 @@ class TypeRules:
 |----------|--------|--------|------|
 | `RUN` | take the lock without waiting (0.5 s retry) | as 001 | as 001 |
 | `WAIT_AND_RUN` | take the lock with a blocking wait, bounded by the workflow timeout plus 15 s (004 "Run after the current one") | as 001 | as 001 |
-| `RunWith(items)` | like `RUN`, with these input items instead of the caller's (005 batch) | as 001 | as 001 |
+| `RunWith(items, variables, wait)` | like `RUN` (or `WAIT_AND_RUN` when `wait`), with these input items instead of the caller's (005 batch, 007 event items); `variables` may set only the `event_*` built-ins (007), anything else is a run-level error | as 001 | as 001 |
 | `Skip(reason, message)` | no lock, no action runs | skipped, `reason` | 7 for `already_running`, else 0 |
 | `Fail(reason, message)` | no lock, no action runs | failed, `reason` (006 `nothing_selected`, `input_not_accepted`) | 1 |
 | `Quiet(message)` | nothing | none | 0 |
