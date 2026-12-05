@@ -50,7 +50,7 @@ Every spec MUST follow these. A spec that needs to change one says so in its own
 | Items | The data passed between actions. Always a list, possibly empty. |
 | Item kind | The type of the items: `text`, `file` (a local file or folder path), `url`, `any`. |
 | Workflow type | Manual, Scheduled, Event, Folder Action, Quick Action, Application. Decides the trigger. |
-| Trigger | What starts a run: the Run button, the command line, a timer, a folder change, a file manager menu, a launcher. Recorded names: Editor, Command line, Schedule, Folder change, Quick Action (Dolphin), Quick Action (Files), Application. |
+| Trigger | What starts a run: the Run button, the command line, a timer, an event (007), a folder change, a file manager menu, a launcher. Recorded names: Editor, Command line, Schedule, Event, Folder change, Quick Action (Dolphin), Quick Action (Files), Application. |
 | Run | One execution of a workflow. Every run produces a run record. |
 | Run record | Start and end time, trigger, result (succeeded, failed, stopped, skipped) with a reason, the input items the run started with, and the per-action log. |
 | Variable | A named value used as `${name}` inside text settings (never inside script text), or read and written by the variable actions. |
@@ -101,7 +101,7 @@ Each spec lists only what it adds. Known so far:
 | `--share=network` | 002 | Download URLs. Hosts are only the ones the user puts in a workflow. |
 | `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, `--filesystem=xdg-data/applications:create` | 006 | Write the app's own Dolphin service menus, Files scripts, and launcher entries. |
 
-No `finish-args` entry is needed for the notification portal, the file chooser portal, or the app's own hidden `ask` and `notify` commands, which run inside the sandbox through the host bridge's in-app mode.
+007 (event triggers and conditions) adds no permission: it reads `/sys`, `/proc/net`, the home folder (Steam files), and `/run/media` through the permissions above and asks the host through the host bridge (007 research E1). No `finish-args` entry is needed for the notification portal, the file chooser portal, or the app's own hidden `ask` and `notify` commands, which run inside the sandbox through the host bridge's in-app mode.
 
 ### Workflow types per milestone
 

@@ -21,7 +21,7 @@ The console script points at `bazzite_scheduler.__main__:main` (003). With no co
 ## `run`
 
 ```text
-bazzite-scheduler run <workflow-id|path> [-i TEXT | -i -]... [-D NAME=VALUE]... [-v] [--no-interaction] [--json] [--trigger NAME] [-- PATH...]
+bazzite-scheduler run <workflow-id|path> [-i TEXT | -i -]... [-D NAME=VALUE]... [-v] [--no-interaction] [--json] [--trigger NAME [--event TOKEN]] [--check-conditions] [-- PATH...]
 ```
 
 | Argument or option | Meaning |
@@ -33,7 +33,9 @@ bazzite-scheduler run <workflow-id|path> [-i TEXT | -i -]... [-D NAME=VALUE]... 
 | `-v`, `--verbose` | Progress on stderr (format below). Stdout unchanged. |
 | `--no-interaction` | Nobody can answer (FR-039). Never prompts. |
 | `--json` | Stdout holds exactly one JSON document (shape below). |
-| `--trigger NAME` | Recorded trigger, one of `Editor`, `Command line`, `Schedule`, `Folder change`, `Quick Action (Dolphin)`, `Quick Action (Files)`, `Application`. Default `Command line`. |
+| `--trigger NAME` | Recorded trigger, one of `Editor`, `Command line`, `Schedule`, `Event`, `Folder change`, `Quick Action (Dolphin)`, `Quick Action (Files)`, `Application`. Default `Command line`. `Event` requires `--event TOKEN` (007). |
+| `--event TOKEN` | 007: the pending event token (`^[0-9a-f]{32}$`) the event watcher wrote; only with `--trigger Event`. Rules: [007 contracts/cli.md](../../007-event-triggers/contracts/cli.md). |
+| `--check-conditions` | 007: check the workflow's conditions before a manual run (FR-020 of 007); refused with `Schedule`, `Event`, `Folder change`, which always check. |
 | `-- PATH...` | Every argument after the first `--` becomes one `file` item, unchanged and in order (relative paths resolved against the current folder). The command line is split at the first `--` before parsing, so options after it are paths. |
 
 Rules:
@@ -43,7 +45,7 @@ Rules:
 - An untrusted workflow (imported, or any file outside the store) needs review: when stdin and stderr are both a terminal and `--no-interaction` is not given, the review summary is printed to stderr followed by `Run this workflow? [y/N] `; `y` or `yes` (any case) marks a stored workflow trusted and runs it; a file outside the store runs once and is not stored. Any other answer, no terminal, or `--no-interaction` exits 6 with `bazzite-scheduler: This workflow must be reviewed before it runs. Open it in Bazzite Scheduler or run it in a terminal.`
 - Signals: `SIGINT` (Ctrl-C), `SIGTERM`, and `SIGHUP` stop the run (exit 4).
 - Answers: the run passes 002's `DialogAnswerer`, so a person-needing action can ask in a dialog when a desktop session is reachable and `--no-interaction` is not given (research R14).
-- Trigger hooks (research R20): with `--trigger Quick Action (Dolphin)`, `Quick Action (Files)`, or `Application`, the run is handed to `ui.desktop_run.run_from_desktop` (006, lazy import), which adds notifications and the input check and returns the same exit codes. With any other trigger, `cli` passes `triggers.TRIGGER_HOOKS.get(trigger)` (called to get a fresh object) and `triggers.TYPE_RULES` to `start_run`. While `RunOutcome.again` is true it calls `start_run` again with the same hooks object (005 follow-up rounds); the exit code is the last round's.
+- Trigger hooks (research R20): with `--trigger Quick Action (Dolphin)`, `Quick Action (Files)`, or `Application`, the run is handed to `ui.desktop_run.run_from_desktop` (006, lazy import), which adds notifications and the input check and returns the same exit codes. With any other trigger, `cli` passes `triggers.TRIGGER_HOOKS.get(trigger)` (called to get a fresh object; the `Event` factory takes the `--event` token; a manual run with `--check-conditions` gets 007's `ConditionCheckHooks`) and `triggers.TYPE_RULES` to `start_run`. While `RunOutcome.again` is true it calls `start_run` again with the same hooks object (005 follow-up rounds); the exit code is the last round's.
 - A hook `Quiet` prints `bazzite-scheduler: <message>` to stderr, writes no record, and exits 0. A hook `Skip` exits 0, except `already_running` (7). A hook `Fail` exits 1.
 
 ### Output without `--json`
@@ -120,11 +122,12 @@ Internal programs that code without `gi` runs in the app through the bridge (`in
 | Command | Contract | Exit codes |
 |---------|----------|------------|
 | `bazzite-scheduler ask` | 002 `contracts/actions.md`: one Question JSON object on stdin, one Answer JSON object on stdout | 0 answered, 2 bad JSON, 3 no display |
-| `bazzite-scheduler notify` | one Notification JSON object on stdin (`id`, `title`, `body`, optional `default_action`, optional `buttons`: list of `{"label", "action", "target"}`, action one of `app.show-run`, `app.stop-run`); sends it with `ui.notifications` and exits (research R22) | 0 sent, 2 bad JSON, 3 not sent (no session or portal) |
+| `bazzite-scheduler notify` | one Notification JSON object on stdin (`id`, `title`, `body`, optional `default_action`, optional `buttons`: list of `{"label", "action", "target"}`, action one of `app.show-run`, `app.stop-run`, `app.answer-run` (007)); sends it with `ui.notifications` and exits (research R22) | 0 sent, 2 bad JSON, 3 not sent (no session or portal) |
+| `bazzite-scheduler watch-events` | 007 event watcher loop, started only by the app's `bazzite-scheduler-events.service`; standard library only, imports no `ui` ([007 contracts/cli.md](../../007-event-triggers/contracts/cli.md)) | 0 after `SIGTERM`, 1 workflows folder unreadable |
 
 ## Other command groups
 
-- `schedules status | sync | remove-all`: added by 004 ([004 contracts/cli.md](../../004-scheduled-workflows/contracts/cli.md)); covers schedules and folder watches (005). Exit codes there.
+- `schedules status | sync | remove-all`: added by 004 ([004 contracts/cli.md](../../004-scheduled-workflows/contracts/cli.md)); covers schedules, folder watches (005), and the event watcher unit (007). Exit codes there.
 
 ## Exit codes (FR-053)
 

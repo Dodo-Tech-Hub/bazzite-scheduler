@@ -20,11 +20,11 @@ erDiagram
 | Name | Values (file and JSON spelling) |
 |------|----------------------------------|
 | Kind | `text`, `file`, `url`, `any` |
-| WorkflowType | `manual`, `scheduled`, `folder_action`, `quick_action`, `application` |
+| WorkflowType | `manual`, `scheduled`, `event` (007), `folder_action`, `quick_action`, `application` |
 | Trust | `trusted`, `untrusted` |
-| Trigger | `Editor`, `Command line`, `Schedule`, `Folder change`, `Quick Action (Dolphin)`, `Quick Action (Files)`, `Application` (FR-073; stored as these exact strings) |
+| Trigger | `Editor`, `Command line`, `Schedule`, `Event` (007; the record's `event` field holds the label, shown as "Event: <label>"), `Folder change`, `Quick Action (Dolphin)`, `Quick Action (Files)`, `Application` (FR-073; stored as these exact strings) |
 | RunResult | `succeeded`, `failed`, `stopped`, `skipped` |
-| Reason | failed: `action_failed`, `timed_out`, `not_valid`, `nobody_can_answer`, `needs_review`, `cannot_load`, `interrupted`, `nothing_selected` and `input_not_accepted` (006 Quick Action input check); skipped: `already_running`, `on_battery` (004), `loop_guard` (005); stopped and succeeded: none. All in run-record schema version 1 (research R8). |
+| Reason | failed: `action_failed`, `timed_out`, `not_valid`, `nobody_can_answer`, `needs_review`, `cannot_load`, `interrupted`, `nothing_selected` and `input_not_accepted` (006 Quick Action input check); skipped: `already_running`, `conditions_not_met`, `skipped_by_you`, `no_answer` (007; `conditions_not_met` replaces 004's `on_battery`), `loop_guard` (005); stopped and succeeded: none. All in run-record schema version 1 (research R8). |
 | ActionOutcome | `succeeded`, `failed`, `skipped` (disabled), `not_run` |
 | LogLevel | `info`, `warning`, `error` |
 | FieldType | `text`, `multiline_text`, `text_list`, `script`, `command`, `number`, `switch`, `choice`, `file`, `folder`, `path_list`, `variable`, `app`, `workflow` (FR-016), `file_rules` (002 Filter Files) |
@@ -105,7 +105,7 @@ A missing optional setting takes the field's default. A missing required setting
 
 `engine.variables` exports `NAME_PATTERN` (the pattern above) and `BUILTINS` (name to a one-line description) for 003's library Variables mode.
 
-Built-in variables (read-only, FR-030): `home`, `user`, `host_name`, `date`, `time`, `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, `desktop_folder`, `documents_folder`, `downloads_folder`, `music_folder`, `pictures_folder`, `videos_folder`, `templates_folder`, `public_folder`. Source of each value: research R15.
+Built-in variables (read-only, FR-030): `home`, `user`, `host_name`, `date`, `time`, `year`, `month`, `day`, `hour`, `minute`, `second`, `weekday`, `desktop_folder`, `documents_folder`, `downloads_folder`, `music_folder`, `pictures_folder`, `videos_folder`, `templates_folder`, `public_folder`, and the event variables `event_name`, `event_battery_level`, `event_app_name`, `event_game_name`, `event_game_id`, `event_drive_name`, `event_device_name`, `event_network_name` (007 FR-005: empty unless an Event run's hooks set them through `RunWith(variables=...)`). Source of each value: research R15.
 
 Run-time value (in memory, `VariableValue`): `text: str` and `items: ItemList | None`. `${name}` gives `text`; when an action (002's Set Value of Variable) stores items, `text` is the values joined with `\n`.
 
@@ -130,7 +130,7 @@ Defined in [contracts/action-definition.md](contracts/action-definition.md), inc
 
 | Field | Type |
 |-------|------|
-| `code` | `unknown_action`, `action_too_new`, `missing_setting`, `unknown_setting`, `bad_setting_value`, `unknown_variable`, `bad_variable_name`, `duplicate_variable`, `kind_mismatch`, `show_when_run_not_allowed`, `action_problem` (from `ActionDefinition.check`, 002), and from `TYPE_RULES`: `missing_schedule`, `bad_schedule` (004), `missing_folder`, `bad_folder` (005) |
+| `code` | `unknown_action`, `action_too_new`, `missing_setting`, `unknown_setting`, `bad_setting_value`, `unknown_variable`, `bad_variable_name`, `duplicate_variable`, `kind_mismatch`, `show_when_run_not_allowed`, `action_problem` (from `ActionDefinition.check`, 002), and from `TYPE_RULES`: `missing_schedule`, `bad_schedule` (004), `missing_event`, `bad_event`, `bad_conditions`, `no_working_event` (007), `missing_folder`, `bad_folder` (005) |
 | `message` | plain-language text naming the action (by position and name) and the setting or variable |
 | `action_index` | int or null |
 | `setting` | string or null |
@@ -160,7 +160,7 @@ Ordered list, one entry per action in run order, each with: action index and nam
 ```mermaid
 stateDiagram-v2
     [*] --> Checking
-    Checking --> Skipped: lock held (already_running), or hook Skip (on_battery, loop_guard, already_running)
+    Checking --> Skipped: lock held (already_running), or hook Skip (conditions_not_met, skipped_by_you, no_answer, loop_guard, already_running)
     Checking --> Failed: cannot_load, needs_review, not_valid, or hook Fail (nothing_selected, input_not_accepted)
     Checking --> [*]: hook Quiet (no record)
     Checking --> Running
