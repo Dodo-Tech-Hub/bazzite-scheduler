@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "c3d4e5f6-0002-4000-8000-000000000020",
+  "name": "Remember files",
+  "type": "manual",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [
+    {
+      "name": "files",
+      "value": "",
+      "secret": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000001",
+      "definition": "files.get-specified",
+      "definition_version": 1,
+      "settings": {
+        "items": [
+          "@HOME@/a.txt",
+          "@HOME@/b.txt"
+        ]
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000002",
+      "definition": "variables.set",
+      "definition_version": 1,
+      "settings": {
+        "variable": "files"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000003",
+      "definition": "flow.run-workflow",
+      "definition_version": 1,
+      "settings": {
+        "workflow": "c3d4e5f6-0002-4000-8000-000000000021",
+        "give_items": "all",
+        "output": "results"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000004",
+      "definition": "variables.get",
+      "definition_version": 1,
+      "settings": {
+        "variable": "files",
+        "add_to_input": false
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {},
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

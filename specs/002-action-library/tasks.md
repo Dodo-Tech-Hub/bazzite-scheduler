@@ -187,22 +187,22 @@ Download URLs and Read Text File have no story of their own in the spec and are 
 
 ### Tests for User Story 4 (write first, they must fail)
 
-- [ ] T074 [P] [US4] Write tests for Run Shell Script (argv per shell `bash`/`sh`/`zsh` with `$0`, `fish`, `python3`, stdin versus arguments, `BS_VAR_<name>` from `ctx.script_env()`, script text never substituted, `in_app` follows `run_on`, `runs_on_host` always true, stdout lines to items with empty lines dropped, non-zero status fails with the last 20 stderr lines logged, missing shell names itself via `ProgramNotFound`, blocking check above 100 000 bytes per data-model.md `utilities.shell-script.script`, `sample_script(shell, pass_input)`, `available_shells(in_app)` argv, hostile item values) in `tests/unit/actions/test_shell.py`
-- [ ] T075 [P] [US4] Write tests for Download URLs with `http.client` mocked (https only, redirect to non-https refused, at most 10 redirects, status other than 200 names address and status, name from Content-Disposition or last segment reduced to a base name with `download` fallback, `ssl.create_default_context()` used, stop closes the socket and removes the partial file, progress line every 10 MB, only the generic `User-Agent`, every `if_exists` choice) in `tests/unit/actions/test_internet_download.py`
-- [ ] T076 [P] [US4] Write tests for Read Text File (`lines` and `file` output, trailing break gives no empty item, not UTF-8 fails, over 10 000 000 bytes fails before reading, folder fails, messages per contracts/actions.md Errors) in `tests/unit/actions/test_text_read_file.py`
+- [x] T074 [P] [US4] Write tests for Run Shell Script (argv per shell `bash`/`sh`/`zsh` with `$0`, `fish`, `python3`, stdin versus arguments, `BS_VAR_<name>` from `ctx.script_env()`, script text never substituted, `in_app` follows `run_on`, `runs_on_host` always true, stdout lines to items with empty lines dropped, non-zero status fails with the last 20 stderr lines logged, missing shell names itself via `ProgramNotFound`, blocking check above 100 000 bytes per data-model.md `utilities.shell-script.script`, `sample_script(shell, pass_input)`, `available_shells(in_app)` argv, hostile item values) in `tests/unit/actions/test_shell.py`
+- [x] T075 [P] [US4] Write tests for Download URLs with `http.client` mocked (https only, redirect to non-https refused, at most 10 redirects, status other than 200 names address and status, name from Content-Disposition or last segment reduced to a base name with `download` fallback, `ssl.create_default_context()` used, stop closes the socket and removes the partial file, progress line every 10 MB, only the generic `User-Agent`, every `if_exists` choice) in `tests/unit/actions/test_internet_download.py`
+- [x] T076 [P] [US4] Write tests for Read Text File (`lines` and `file` output, trailing break gives no empty item, not UTF-8 fails, over 10 000 000 bytes fails before reading, folder fails, messages per contracts/actions.md Errors) in `tests/unit/actions/test_text_read_file.py`
 
 ### Implementation for User Story 4
 
-- [ ] T077 [US4] Implement Run Shell Script (`utilities.shell-script`), `available_shells()`, and `sample_script()` with its definition `check` in `src/bazzite_scheduler/actions/shell.py` per contracts/actions.md row 15 and data-model.md `utilities.shell-script.shell`, `utilities.shell-script.pass_input`, `utilities.shell-script.run_on`, `utilities.shell-script.script` (A11 in research.md, with the `ponytail:` comment for the 100 000 byte limit)
-- [ ] T078 [US4] Implement Download URLs (`internet.download`) in `src/bazzite_scheduler/actions/internet.py` per contracts/actions.md row 12 and data-model.md `internet.download.save_in`, `internet.download.if_exists` (A5 in research.md, with the `ponytail:` comment for missing proxy support)
-- [ ] T079 [US4] Implement Read Text File (`text.read-file`) in `src/bazzite_scheduler/actions/text.py` per contracts/actions.md row 10 and data-model.md `text.read-file.output`
-- [ ] T080 [US4] Insert definitions 10, 12, and 15 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
-- [ ] T081 [US4] Add `--share=network` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (A15 in research.md)
+- [x] T077 [US4] Implement Run Shell Script (`utilities.shell-script`), `available_shells()`, and `sample_script()` with its definition `check` in `src/bazzite_scheduler/actions/shell.py` per contracts/actions.md row 15 and data-model.md `utilities.shell-script.shell`, `utilities.shell-script.pass_input`, `utilities.shell-script.run_on`, `utilities.shell-script.script` (A11 in research.md, with the `ponytail:` comment for the 100 000 byte limit)
+- [x] T078 [US4] Implement Download URLs (`internet.download`) in `src/bazzite_scheduler/actions/internet.py` per contracts/actions.md row 12 and data-model.md `internet.download.save_in`, `internet.download.if_exists` (A5 in research.md, with the `ponytail:` comment for missing proxy support)
+- [x] T079 [US4] Implement Read Text File (`text.read-file`) in `src/bazzite_scheduler/actions/text.py` per contracts/actions.md row 10 and data-model.md `text.read-file.output`
+- [x] T080 [US4] Insert definitions 10, 12, and 15 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
+- [x] T081 [US4] Add `--share=network` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (A15 in research.md)
 
 ### Validation for User Story 4
 
-- [ ] T082 [US4] Create `us4-args.json` and `us4-exit3.json` in `tests/fixtures/workflows/002/`
-- [ ] T083 [US4] Write the integration test for quickstart A4 (exact 2 paths on stdout, nothing else runs, exit 3 script exits 1 with status 3 and the stderr tail logged) in `tests/integration/test_us4_script.py`
+- [x] T082 [US4] Create `us4-args.json` and `us4-exit3.json` in `tests/fixtures/workflows/002/`
+- [x] T083 [US4] Write the integration test for quickstart A4 (exact 2 paths on stdout, nothing else runs, exit 3 script exits 1 with status 3 and the stderr tail logged) in `tests/integration/test_us4_script.py`
 - [ ] T084 [US4] [Bazzite] Download `https://example.com/` into `~/bs-test/dl`, confirm `http://example.com/` fails with "Only https:// addresses can be downloaded", and check `ssl.get_default_verify_paths()` inside the Flatpak points to an existing CA path (quickstart B2, research A5 verify)
 - [ ] T085 [US4] [Bazzite] Run a `run_on` app script printing `$BASH_VERSION` and confirm the runtime's bash, and check `available_shells` gives `bash sh fish python3` on the host and `bash sh python3` in the app (quickstart B2)
 
@@ -220,25 +220,25 @@ Loop in Ask mode needs the question dialog of User Story 3.
 
 ### Tests for User Story 5 (write first, they must fail)
 
-- [ ] T086 [P] [US5] Write tests for Pause (unit conversion, 0 goes on at once, stop ends the wait within 1 s, passes input on, definition check warns "The run will time out before this pause ends." when longer than `workflow.timeout_seconds`, wait minimum per data-model.md `flow.pause.wait`) in `tests/unit/actions/test_flow_pause.py`
-- [ ] T087 [P] [US5] Write tests for Loop (`times` mode raises `RepeatRun` while `pass_number < times`, `results` versus `original` using `ctx.run_input`, times below 1 warns "Times is less than 1, so the actions run once." and runs once, second Loop is a blocking check, `ask` mode asks "Run the actions above again?", Stop answer passes input on instead of `StopRun`, `needs_person_when` set only for `ask`, `can_ask` false uses `default_answer`) in `tests/unit/actions/test_flow_loop.py`
-- [ ] T088 [P] [US5] Write tests for Run Workflow (calls `ctx.run_workflow`, `all` versus `each` joined in order, mixed kinds fail "The workflow gave different kinds of items.", `output` `results` versus `input`, own id is a blocking check, error messages for cycle, depth over 5, missing, and untrusted passed through from `ActionError`) in `tests/unit/actions/test_flow_run_workflow.py`
-- [ ] T089 [P] [US5] Write tests for Set Value of Variable (stores the whole `ItemList` with `ctx.set_variable`, empty input stores an empty value, passes input on) in `tests/unit/actions/test_variables_set.py`
-- [ ] T090 [P] [US5] Write tests for Get Value of Variable (stored items with kinds, empty variable fails naming it, `add_to_input` appends and applies the 001 kind rules, mixed kinds fail naming both) in `tests/unit/actions/test_variables_get.py`
+- [x] T086 [P] [US5] Write tests for Pause (unit conversion, 0 goes on at once, stop ends the wait within 1 s, passes input on, definition check warns "The run will time out before this pause ends." when longer than `workflow.timeout_seconds`, wait minimum per data-model.md `flow.pause.wait`) in `tests/unit/actions/test_flow_pause.py`
+- [x] T087 [P] [US5] Write tests for Loop (`times` mode raises `RepeatRun` while `pass_number < times`, `results` versus `original` using `ctx.run_input`, times below 1 warns "Times is less than 1, so the actions run once." and runs once, second Loop is a blocking check, `ask` mode asks "Run the actions above again?", Stop answer passes input on instead of `StopRun`, `needs_person_when` set only for `ask`, `can_ask` false uses `default_answer`) in `tests/unit/actions/test_flow_loop.py`
+- [x] T088 [P] [US5] Write tests for Run Workflow (calls `ctx.run_workflow`, `all` versus `each` joined in order, mixed kinds fail "The workflow gave different kinds of items.", `output` `results` versus `input`, own id is a blocking check, error messages for cycle, depth over 5, missing, and untrusted passed through from `ActionError`) in `tests/unit/actions/test_flow_run_workflow.py`
+- [x] T089 [P] [US5] Write tests for Set Value of Variable (stores the whole `ItemList` with `ctx.set_variable`, empty input stores an empty value, passes input on) in `tests/unit/actions/test_variables_set.py`
+- [x] T090 [P] [US5] Write tests for Get Value of Variable (stored items with kinds, empty variable fails naming it, `add_to_input` appends and applies the 001 kind rules, mixed kinds fail naming both) in `tests/unit/actions/test_variables_get.py`
 
 ### Implementation for User Story 5
 
-- [ ] T091 [US5] Implement Pause (`flow.pause`) with its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 19 and data-model.md `flow.pause.wait`, `flow.pause.unit`
-- [ ] T092 [US5] Implement Loop (`flow.loop`) with `needs_person_when`, `shown_when` fields, and its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 20 and data-model.md `flow.loop.repeat`, `flow.loop.times`, `flow.loop.next_input`, `flow.loop.default_answer` (A13 in research.md)
-- [ ] T093 [US5] Implement Run Workflow (`flow.run-workflow`) with its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 21 and data-model.md `flow.run-workflow.workflow`, `flow.run-workflow.give_items`, `flow.run-workflow.output` (A13 in research.md)
-- [ ] T094 [US5] Implement Set Value of Variable (`variables.set`) in `src/bazzite_scheduler/actions/variables.py` per contracts/actions.md row 22 and data-model.md `variables.set.variable`
-- [ ] T095 [US5] Implement Get Value of Variable (`variables.get`) in `src/bazzite_scheduler/actions/variables.py` per contracts/actions.md row 23 and data-model.md `variables.get.variable`, `variables.get.add_to_input`
-- [ ] T096 [US5] Insert definitions 19 to 23 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
+- [x] T091 [US5] Implement Pause (`flow.pause`) with its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 19 and data-model.md `flow.pause.wait`, `flow.pause.unit`
+- [x] T092 [US5] Implement Loop (`flow.loop`) with `needs_person_when`, `shown_when` fields, and its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 20 and data-model.md `flow.loop.repeat`, `flow.loop.times`, `flow.loop.next_input`, `flow.loop.default_answer` (A13 in research.md)
+- [x] T093 [US5] Implement Run Workflow (`flow.run-workflow`) with its definition `check` in `src/bazzite_scheduler/actions/flow.py` per contracts/actions.md row 21 and data-model.md `flow.run-workflow.workflow`, `flow.run-workflow.give_items`, `flow.run-workflow.output` (A13 in research.md)
+- [x] T094 [US5] Implement Set Value of Variable (`variables.set`) in `src/bazzite_scheduler/actions/variables.py` per contracts/actions.md row 22 and data-model.md `variables.set.variable`
+- [x] T095 [US5] Implement Get Value of Variable (`variables.get`) in `src/bazzite_scheduler/actions/variables.py` per contracts/actions.md row 23 and data-model.md `variables.get.variable`, `variables.get.add_to_input`
+- [x] T096 [US5] Insert definitions 19 to 23 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
 
 ### Validation for User Story 5
 
-- [ ] T097 [US5] Create `us5-variables.json`, `us5-child.json`, `us5-loop3.json`, `us5-self.json`, `us5-cycle-a.json`, `us5-cycle-b.json`, and `us5-pause.json` in `tests/fixtures/workflows/002/`
-- [ ] T098 [US5] Write the integration test for quickstart A5 (variables and nested log lines, `Pass 2` and `Pass 3`, self call exits 3 `not_valid`, cycle exits 1 "This workflow calls itself.", Pause 10 minutes stopped with `stop <id>` exits 4 within 1 s) in `tests/integration/test_us5_flow.py`
+- [x] T097 [US5] Create `us5-variables.json`, `us5-child.json`, `us5-loop3.json`, `us5-self.json`, `us5-cycle-a.json`, `us5-cycle-b.json`, and `us5-pause.json` in `tests/fixtures/workflows/002/`
+- [x] T098 [US5] Write the integration test for quickstart A5 (variables and nested log lines, `Pass 2` and `Pass 3`, self call exits 3 `not_valid`, cycle exits 1 "This workflow calls itself.", Pause 10 minutes stopped with `stop <id>` exits 4 within 1 s) in `tests/integration/test_us5_flow.py`
 - [ ] T099 [US5] [Bazzite] Run a Loop in Ask mode from a desktop terminal on Bazzite and check Continue repeats, Stop passes the input on, and a child workflow with a dialog action asks through `ask` (spec 20 and 21, research A9 and A13)
 
 **Checkpoint**: All 23 actions are registered and work.
