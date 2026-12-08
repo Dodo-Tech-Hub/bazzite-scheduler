@@ -13,7 +13,7 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler import triggers  # noqa: E402
 from bazzite_scheduler.engine.checks import check  # noqa: E402
-from bazzite_scheduler.engine.model import RunRecord, Trust  # noqa: E402
+from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.storage.preferences import EditorPreferences  # noqa: E402
 from bazzite_scheduler.storage.workflows import (  # noqa: E402
@@ -518,19 +518,21 @@ class EditorPage(Adw.NavigationPage):
             self._say("The workflow could not be saved, so it was not reviewed.")
             return
         view = build_review(self.document.workflow, self.registry, triggers.TYPE_RULES)
+        # Trust applies to exactly what the dialog shows, not to whatever is saved when the button is pressed.
+        reviewed = self.document.saved
         dialog = ReviewDialog(
             view,
             self.document.workflow.name,
             "Trust and Run" if run else "Trust",
-            lambda: self._trust(run, step),
+            lambda: self._trust(reviewed, run, step),
         )
         dialog.connect("closed", lambda _d: setattr(self, "review_dialog", None))
         self.review_dialog = dialog
         dialog.present(self)
 
-    def _trust(self, run: bool, step: bool) -> None:
+    def _trust(self, reviewed: Workflow, run: bool, step: bool) -> None:
         try:
-            stored = self.bridge.trust(self.document.workflow.id, self.document.saved)
+            stored = self.bridge.trust(reviewed.id, reviewed)
         except (WorkflowLoadError, WorkflowNotFound, OSError, ValueError) as error:
             self._say(f"The workflow was not trusted: {error}")
             return

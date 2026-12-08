@@ -299,3 +299,25 @@ def test_import_creates_no_trigger_and_syncs_nothing(
     assert store.load(workflow.id).trust is Trust.UNTRUSTED
     app.syncer.wait()
     assert sync_calls == []
+
+
+def test_an_edit_saved_while_the_dialog_is_open_is_not_trusted(
+    window: Any, store: Any, wait_idle: Any
+) -> None:
+    from bazzite_scheduler.engine.model import Trust
+    from bazzite_scheduler.ui.model.document import SetSetting
+
+    workflow_id = untrusted(store, "one")
+    editor = open_editor(window, workflow_id, wait_idle)
+    shown: list[str] = []
+    window.toast = shown.append
+    window.activate_action("win.review", None)
+    wait_idle()
+    # The reviewed snapshot said "one"; this saved text was never reviewed.
+    action = editor.document.workflow.actions[0].id
+    editor.document.apply(SetSetting(action, "text", "sneaky"))
+    assert editor.autosave.flush()
+    editor.review_dialog.trust_button.emit("clicked")
+    wait_idle()
+    assert store.load(workflow_id).trust is Trust.UNTRUSTED
+    assert any("changed" in text for text in shown)
