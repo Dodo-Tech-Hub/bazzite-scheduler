@@ -348,11 +348,11 @@
 
 **Purpose**: Whole-feature validation, the Bazzite "run" level, and reporting
 
-- [ ] T161 Run the four local gate commands over the whole repository and fix every error (`uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`; constitution quality gates)
-- [ ] T162 Walk quickstart Part A (A1 to A6) on macOS with a temporary `XDG_DATA_HOME` and `XDG_STATE_HOME` and fix every deviation from the expected output
-- [ ] T163 Confirm the whole suite passes on a machine with no display and no `gi` installed (SC-007), by running `uv run pytest` with `DISPLAY` and `WAYLAND_DISPLAY` unset
-- [ ] T164 Search the source with `grep -rn "ponytail:" src/` and confirm the shortcuts of research R9, R10, R12, and R13 each carry the comment in the required form
-- [ ] T165 Review `src/bazzite_scheduler/host/bridge.py`, `storage/atomic.py`, `storage/active.py`, `engine/redact.py`, and `storage/owned_files.py` with the vendored `.claude/skills/security-audit/` skill in guidance mode (AGENTS.md "Security review"), and summarize confirmed findings for the pull request
+- [x] T161 Run the four local gate commands over the whole repository and fix every error (`uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`; constitution quality gates)
+- [x] T162 Walk quickstart Part A (A1 to A6) on macOS with a temporary `XDG_DATA_HOME` and `XDG_STATE_HOME` and fix every deviation from the expected output
+- [x] T163 Confirm the whole suite passes on a machine with no display and no `gi` installed (SC-007), by running `uv run pytest` with `DISPLAY` and `WAYLAND_DISPLAY` unset
+- [x] T164 Search the source with `grep -rn "ponytail:" src/` and confirm the shortcuts of research R9, R10, R12, and R13 each carry the comment in the required form
+- [x] T165 Review `src/bazzite_scheduler/host/bridge.py`, `storage/atomic.py`, `storage/active.py`, `engine/redact.py`, and `storage/owned_files.py` with the vendored `.claude/skills/security-audit/` skill in guidance mode (AGENTS.md "Security review"), and summarize confirmed findings for the pull request
 - [ ] T166 [Bazzite] Run `uv run pytest` inside the Bazzite distrobox (quickstart B1) and confirm all tests pass, including the host bridge tests on the direct path
 - [ ] T167 [Bazzite] Run quickstart B6 `time $BS run <twenty-emit-id> >/dev/null` and confirm wall time under 2 seconds (SC-008)
 - [ ] T168 Ask the owner to confirm or reject the provisional approval of the shipped, hidden test actions (plan Complexity Tracking, research R17) and, if rejected, remove the gate in `src/bazzite_scheduler/actions/__init__.py` and the module `src/bazzite_scheduler/actions/testing.py` once 002's Run Shell Script covers the same checks

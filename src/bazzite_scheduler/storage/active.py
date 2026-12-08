@@ -4,6 +4,7 @@ import contextlib
 import fcntl
 import json
 import os
+import stat
 import time
 from pathlib import Path
 
@@ -16,6 +17,14 @@ RETRY_STEP = 0.05
 def _folder(root: Path | None) -> Path:
     folder = root or runtime_dir()
     make_dir(folder)
+    # The fallback lives in a shared /tmp: another user could have made the folder first.
+    info = os.lstat(folder)
+    if (
+        not stat.S_ISDIR(info.st_mode)
+        or info.st_uid != os.getuid()
+        or info.st_mode & 0o077
+    ):
+        raise PermissionError(f"The folder {folder} is not private to you.")
     return folder
 
 
@@ -29,7 +38,7 @@ class RunLock:
 
     def acquire(self, run_id: str, started: str, *, wait: float = 0.0) -> bool:
         """Take the lock, retrying every 50 ms for up to `wait` seconds."""
-        descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT, 0o600)
+        descriptor = os.open(self.path, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
         end = time.monotonic() + wait
         while True:
             try:
@@ -70,7 +79,7 @@ def active_run(workflow_id: str, root: Path | None = None) -> str | None:
     """
     path = _folder(root) / f"{workflow_id}.lock"
     try:
-        descriptor = os.open(path, os.O_RDONLY)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except FileNotFoundError:
         return None
     try:

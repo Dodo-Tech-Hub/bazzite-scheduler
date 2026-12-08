@@ -10,6 +10,8 @@ import threading
 import time
 from pathlib import Path
 
+import pytest
+
 from bazzite_scheduler.storage.active import (
     RunLock,
     active_run,
@@ -130,3 +132,28 @@ def test_modes() -> None:
             == 0o600
         )
     lock.release()
+
+
+def test_a_runtime_folder_that_is_not_private_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    monkeypatch.delenv("XDG_RUNTIME_DIR")
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    folder = runtime_dir()
+    folder.mkdir(mode=0o777)
+    folder.chmod(0o777)  # another user could have made it first
+    with pytest.raises(PermissionError, match="not private to you"):
+        RunLock(new_id())
+    folder.chmod(0o700)
+    assert RunLock(new_id()).acquire(new_id(), STAMP)
+
+
+def test_a_symlinked_lock_file_is_not_followed(tmp_path: Path) -> None:
+    workflow = new_id()
+    victim = tmp_path / "victim.txt"
+    victim.write_text("keep me")
+    lock = RunLock(workflow)
+    lock.path.symlink_to(victim)
+    with pytest.raises(OSError):
+        lock.acquire(new_id(), STAMP)
+    assert victim.read_text() == "keep me"

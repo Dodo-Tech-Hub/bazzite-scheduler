@@ -253,7 +253,7 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 )
             if not outcome.again or stopped:
                 break
-    except (WorkflowNotFound, WorkflowLoadError) as error:
+    except (WorkflowNotFound, WorkflowLoadError, PermissionError) as error:
         return _fail(str(error), 3)
     finally:
         for number, handler in zip(signals, previous, strict=True):
