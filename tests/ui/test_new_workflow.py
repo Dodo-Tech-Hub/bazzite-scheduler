@@ -87,3 +87,21 @@ def test_the_new_workflow_is_saved_untitled_manual_and_trusted(
         Trust.TRUSTED,
     )
     assert window.editor.document.workflow.id == workflow.id
+
+
+def test_new_from_inside_the_editor_opens_the_new_workflow(
+    app: Any, window: Any, wait_idle: Any, find: Any, store: Any
+) -> None:
+    open_picker(app, window, wait_idle)
+    find(window.get_visible_dialog(), "type-create").emit("clicked")
+    assert wait_idle(lambda: window.editor is not None)
+    first = window.editor.document.workflow.id
+    before = len(store.list())
+    picker = open_picker(app, window, wait_idle)
+    find(picker, "type-create").emit("clicked")
+    assert wait_idle(
+        lambda: (
+            window.editor is not None and window.editor.document.workflow.id != first
+        )
+    )
+    assert len(store.list()) == before + 1

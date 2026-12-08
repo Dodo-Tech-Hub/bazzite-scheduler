@@ -349,7 +349,13 @@ class MainWindow(Adw.ApplicationWindow):
         self.open_workflow(workflow.id, focus_name=True)
 
     def open_workflow(self, workflow_id: str, focus_name: bool = False) -> None:
-        if self.editor is not None:
+        editor = self.editor
+        if editor is not None:
+            if editor.document.workflow.id != workflow_id:
+                # Another workflow was asked for (New from inside the editor): save and close this one first.
+                self.leave_editor(
+                    lambda: self._close_then_open(workflow_id, focus_name)
+                )
             return
         try:
             workflow = self.store.load(workflow_id)
@@ -528,6 +534,13 @@ class MainWindow(Adw.ApplicationWindow):
             self._sync(workflow_id)
             self.toast("Workflow deleted")
         self.start_page.refresh(True)
+
+    def _close_then_open(self, workflow_id: str, focus_name: bool) -> None:
+        self.navigation.pop()
+        if self.editor is not None:
+            # The popped signal can come after the transition; close the page now.
+            self._popped(self.navigation, self.navigation.get_visible_page())
+        self.open_workflow(workflow_id, focus_name)
 
     def go_back(self) -> None:
         if self.editor is not None:
