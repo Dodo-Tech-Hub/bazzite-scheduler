@@ -380,7 +380,7 @@
 
 ### Quality gates and manual checks
 
-- [ ] T197 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` on macOS and fix findings (level reached: builds and tested for view-models; widget tests report skipped).
+- [x] T197 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` on macOS and fix findings (level reached: builds and tested for view-models; widget tests report skipped). Note: run on the Bazzite worktree, widget tests included (190 passed, 1 skipped under Broadway).
 - [ ] T198 [Bazzite] Run the same four commands in the Bazzite distrobox, then the widget tests inside `org.gnome.Platform//51` with broadway (quickstart B2) and check that pytest from the venv runs in the runtime (R14 verify).
 - [ ] T199 Review `src/bazzite_scheduler/ui/` with the vendored `security-audit` skill in guidance mode: import and export bytes handling, no secret in Copy Log, toasts, or announcements, no subprocess in `ui`, and only the four window permissions.
 - [ ] T200 [Bazzite][manual] Check the second launch raises the same window and walk the Independent Test of every user story with the mouse, including real library drags and dropping a variable into a text setting (quickstart C steps 1 and 2, R6 verify).
