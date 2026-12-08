@@ -1,7 +1,7 @@
 """Start a run: load, check, record, run, finish (contracts/runner-events.md)."""
 
 import uuid
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -20,8 +20,11 @@ from bazzite_scheduler.engine.model import (
     Workflow,
     is_uuid,
 )
+from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.runner import Runner, now
+from bazzite_scheduler.engine.variables import BUILTINS
+from bazzite_scheduler.storage.paths import host_config_home
 from bazzite_scheduler.storage.runs import RunRecordStore
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
@@ -90,6 +93,29 @@ def open_workflow(
     return store.load_path(path)
 
 
+def parse_overrides(entries: Sequence[str]) -> dict[str, str]:
+    """`NAME=VALUE` entries to a mapping: split at the first `=`, the last repeat wins."""
+    result: dict[str, str] = {}
+    for entry in entries:
+        name, separator, value = entry.partition("=")
+        if not separator or not name:
+            raise ValueError(f'"{entry}" is not in the form NAME=VALUE.')
+        result[name] = value
+    return result
+
+
+def check_overrides(workflow: Workflow, overrides: Mapping[str, str]) -> list[str]:
+    """Problems with `-D` names: each must be a declared variable and not a built-in."""
+    declared = {v.name for v in workflow.variables}
+    problems: list[str] = []
+    for name in overrides:
+        if name in BUILTINS:
+            problems.append(f'"{name}" is a built-in variable and cannot be set.')
+        elif name not in declared:
+            problems.append(f'"{name}" is not a variable of this workflow.')
+    return problems
+
+
 def start_run(
     ref: str | Path,
     *,
@@ -98,6 +124,7 @@ def start_run(
     items: ItemList = NO_ITEMS,
     observers: Sequence[Callable[[Event], None]] = (),
     working_dir: Path | None = None,
+    overrides: Mapping[str, str] | None = None,
     store: WorkflowStore | None = None,
     runs: RunRecordStore | None = None,
 ) -> RunOutcome:
@@ -145,6 +172,10 @@ def start_run(
             Reason.NOT_VALID,
             f"This workflow has problems: {first_problem(issues)}",
         )
+    overrides = overrides or {}
+    redactor = Redactor(
+        overrides.get(v.name, v.value) for v in workflow.variables if v.secret
+    )
     started = now()
     record = RunRecord(
         run_id=run_id,
@@ -157,7 +188,7 @@ def start_run(
         reason=None,
         message=None,
         timeout_seconds=workflow.timeout_seconds,
-        input=items,
+        input=redactor.apply_items(items),
     )
     runs.create(record)
     summary = Runner(registry).run(
@@ -167,6 +198,9 @@ def start_run(
         items=items,
         working_dir=working_dir or Path.home(),
         sink=sink,
+        overrides=overrides,
+        config_home=host_config_home(),
+        redactor=redactor,
     )
     record = replace(
         record,

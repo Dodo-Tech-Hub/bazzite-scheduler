@@ -2,7 +2,7 @@
 
 import logging
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 
 from bazzite_scheduler.engine.contract import SettingField
@@ -15,6 +15,7 @@ from bazzite_scheduler.engine.model import (
     SettingValue,
     Trigger,
 )
+from bazzite_scheduler.engine.redact import Redactor
 
 
 @dataclass(frozen=True)
@@ -98,6 +99,26 @@ class RunFinished(Event):
     message: str | None
     ended: datetime
     output: ItemList | None
+
+
+def redact_event(event: Event, redactor: Redactor) -> Event:
+    """Mask secrets in the text of an event; the final output stays as it is (FR-032)."""
+    match event:
+        case LogEntry() | ActionFailed():
+            return replace(event, message=redactor.apply(event.message))
+        case ActionFinished():
+            return replace(event, output=redactor.apply_items(event.output))
+        case RunFinished():
+            message = redactor.apply(event.message) if event.message else event.message
+            return replace(event, message=message)
+        case ShowWhenRun():
+            hidden = {
+                k: redactor.apply(v) if isinstance(v, str) else v
+                for k, v in event.settings.items()
+            }
+            return replace(event, settings=hidden)
+        case _:
+            return event
 
 
 class EventSink:

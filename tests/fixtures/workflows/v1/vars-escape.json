@@ -1,0 +1,31 @@
+{
+  "schema_version": 1,
+  "id": "a1b2c3d4-0002-4000-8000-000000000002",
+  "name": "Escape",
+  "type": "manual",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [
+    {
+      "name": "name",
+      "value": "World",
+      "secret": false
+    }
+  ],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "$${name}"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {},
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

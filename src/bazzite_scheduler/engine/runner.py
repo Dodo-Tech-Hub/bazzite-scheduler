@@ -1,5 +1,6 @@
 """The sequential runner (FR-034, FR-035, FR-040, FR-041)."""
 
+import os
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -15,7 +16,7 @@ from bazzite_scheduler.engine.contract import (
     ActionError,
     Settings,
 )
-from bazzite_scheduler.engine.events import EventSink
+from bazzite_scheduler.engine.events import EventSink, redact_event
 from bazzite_scheduler.engine.model import (
     NO_ITEMS,
     Action,
@@ -31,8 +32,13 @@ from bazzite_scheduler.engine.model import (
     Workflow,
 )
 from bazzite_scheduler.engine.questions import Answer, Question
+from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
-from bazzite_scheduler.engine.variables import VariableValue
+from bazzite_scheduler.engine.variables import (
+    RunVariables,
+    VariableValue,
+    prepare_settings,
+)
 from bazzite_scheduler.host.bridge import HostResult
 
 INTERNAL_ERROR = "The action stopped because of an internal error."
@@ -86,16 +92,18 @@ class _Context:
         return self._run.log_group(self.action_index, title)
 
     def mark_secret(self, value: str) -> None:
-        raise NotImplementedError
+        self._run.redactor.add(value)
 
     def get_variable(self, name: str) -> VariableValue:
-        raise NotImplementedError
+        return self._run.vars.get(name)
 
     def set_variable(self, name: str, value: str | ItemList) -> None:
-        raise NotImplementedError
+        self._run.vars.set(name, value)
+        if self._run.vars.is_secret(name):
+            self._run.redactor.add(self._run.vars.get(name).text)
 
     def script_env(self) -> dict[str, str]:
-        raise NotImplementedError
+        return self._run.vars.script_env()
 
     def run_host(
         self,
@@ -127,7 +135,13 @@ class _Run:
         items: ItemList,
         working_dir: Path,
         sink: EventSink,
+        vars: RunVariables,
+        redactor: Redactor,
+        home: Path,
     ) -> None:
+        self.vars = vars
+        self.redactor = redactor
+        self.home = home
         self.registry = registry
         self.workflow = workflow
         self.run_id = run_id
@@ -138,14 +152,20 @@ class _Run:
         self.depth = 0
         self.entries: list[LogEntry] = []
         self.logs: list[ActionLog] = []
-        sink.on_observer_error = lambda message: self.log(None, message, LogLevel.ERROR)
+        self.sink.on_observer_error = lambda message: self.log(
+            None, message, LogLevel.ERROR
+        )
+
+    def _emit(self, event: events.Event) -> None:
+        self.sink.emit(redact_event(event, self.redactor))
 
     def log(
         self, index: int | None, message: str, level: LogLevel = LogLevel.INFO
     ) -> None:
+        message = self.redactor.apply(message)
         moment = now()
         self.entries.append(LogEntry(moment, index, self.depth, level, message))
-        self.sink.emit(
+        self._emit(
             events.LogEntry(self.run_id, moment, index, self.depth, level, message)
         )
 
@@ -160,7 +180,7 @@ class _Run:
 
     def execute(self) -> RunSummary:
         workflow = self.workflow
-        self.sink.emit(
+        self._emit(
             events.RunStarted(
                 self.run_id,
                 now(),
@@ -186,7 +206,7 @@ class _Run:
                 self.logs[index] = replace(
                     self.logs[index], outcome=ActionOutcome.SKIPPED
                 )
-                self.sink.emit(events.ActionSkipped(self.run_id, now(), index, name))
+                self._emit(events.ActionSkipped(self.run_id, now(), index, name))
                 continue
             try:
                 current = self._run_action(index, action, definition, name, current)
@@ -211,8 +231,19 @@ class _Run:
         )
 
     def _settings(self, action: Action, definition: ActionDefinition) -> Settings:
-        values = {f.key: f.default for f in definition.settings}
-        values.update(action.settings)
+        raw = {f.key: f.default for f in definition.settings}
+        raw.update(action.settings)
+        values = prepare_settings(
+            definition.settings,
+            raw,
+            self.vars.texts(),
+            home=self.home,
+            working_dir=self.working_dir,
+        )
+        for field in definition.settings:
+            value = values.get(field.key)
+            if field.secret and isinstance(value, str):
+                self.redactor.add(value)
         return MappingProxyType(values)
 
     def _prepare_input(
@@ -273,13 +304,13 @@ class _Run:
         received, conversion, message = self._prepare_input(definition, action, items)
         started = now()
         began = time.monotonic()
-        self.sink.emit(
+        self._emit(
             events.ActionStarted(
                 self.run_id, started, index, action.id, name, len(received.values)
             )
         )
         if conversion is not None:
-            self.sink.emit(
+            self._emit(
                 events.ConversionApplied(
                     self.run_id, now(), index, conversion[0], conversion[1]
                 )
@@ -288,9 +319,8 @@ class _Run:
         output = ItemList.empty()
         if message is None:
             try:
-                returned = definition.run(
-                    received, self._settings(action, definition), _Context(self, index)
-                )
+                settings = self._settings(action, definition)
+                returned = definition.run(received, settings, _Context(self, index))
                 if not isinstance(returned, ItemList):
                     message = (
                         "The action returned something that is not a list of items."
@@ -308,6 +338,8 @@ class _Run:
                 message = INTERNAL_ERROR
         ended = now()
         duration = round((time.monotonic() - began) * 1000)
+        if message is not None:
+            message = self.redactor.apply(message)
         base = replace(
             self.logs[index],
             started=started,
@@ -320,16 +352,14 @@ class _Run:
             self.logs[index] = replace(
                 base, outcome=ActionOutcome.FAILED, message=message
             )
-            self.sink.emit(
+            self._emit(
                 events.ActionFailed(self.run_id, ended, index, duration, message)
             )
             raise _ActionFailure(message)
         self.logs[index] = replace(
             base, outcome=ActionOutcome.SUCCEEDED, output_count=len(output.values)
         )
-        self.sink.emit(
-            events.ActionFinished(self.run_id, ended, index, duration, output)
-        )
+        self._emit(events.ActionFinished(self.run_id, ended, index, duration, output))
         return output
 
     def _summary(
@@ -363,7 +393,31 @@ class Runner:
         items: ItemList = NO_ITEMS,
         working_dir: Path,
         sink: EventSink,
+        overrides: Mapping[str, str] | None = None,
+        home: Path | None = None,
+        config_home: Path | None = None,
+        redactor: Redactor | None = None,
     ) -> RunSummary:
+        home = home or Path(os.environ.get("HOME") or Path.home())
+        variables = RunVariables(
+            workflow.variables,
+            overrides or {},
+            now(),
+            home,
+            config_home or home / ".config",
+        )
+        redactor = redactor or Redactor()
+        for value in variables.secret_values():
+            redactor.add(value)
         return _Run(
-            self.registry, workflow, run_id, trigger, items, working_dir, sink
+            self.registry,
+            workflow,
+            run_id,
+            trigger,
+            items,
+            working_dir,
+            sink,
+            variables,
+            redactor,
+            home,
         ).execute()

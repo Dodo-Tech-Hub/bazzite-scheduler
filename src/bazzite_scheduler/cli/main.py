@@ -15,7 +15,12 @@ from bazzite_scheduler.cli.output import (
     VerbosePrinter,
     json_document,
 )
-from bazzite_scheduler.engine.launch import start_run
+from bazzite_scheduler.engine.launch import (
+    check_overrides,
+    open_workflow,
+    parse_overrides,
+    start_run,
+)
 from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
@@ -70,6 +75,17 @@ def build_parser() -> argparse.ArgumentParser:
         help="add one text item (repeatable); '-i -' reads stdin, one item per line",
     )
     run.add_argument(
+        "-D",
+        dest="defines",
+        action="append",
+        default=[],
+        metavar="NAME=VALUE",
+        help=(
+            "set a declared workflow variable for this run only (repeatable). "
+            "Values may be visible in the process list: do not pass secrets this way"
+        ),
+    )
+    run.add_argument(
         "-v", "--verbose", action="store_true", help="show progress on stderr"
     )
     run.add_argument(
@@ -108,6 +124,20 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
     items = _input_items(args, paths)
     if isinstance(items, str):
         return _fail(items, 2)
+    try:
+        overrides = parse_overrides(args.defines)
+    except ValueError as error:
+        return _fail(str(error), 2)
+    registry = load_registry()
+    if overrides:
+        try:
+            workflow = open_workflow(args.workflow, registry)
+        except WorkflowNotFound, WorkflowLoadError:
+            workflow = None  # start_run reports it (and records it for a stored id)
+        if workflow is not None:
+            problems = check_overrides(workflow, overrides)
+            if problems:
+                return _fail(problems[0], 2)
     observers: list[Any] = []
     if args.verbose:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
@@ -116,9 +146,10 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
     try:
         outcome = start_run(
             args.workflow,
-            registry=load_registry(),
+            registry=registry,
             trigger=Trigger.COMMAND_LINE,
             items=items,
+            overrides=overrides,
             observers=observers,
             working_dir=Path.cwd(),
         )

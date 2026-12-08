@@ -4,11 +4,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from bazzite_scheduler.engine import kinds
+from bazzite_scheduler.engine import kinds, variables
 from bazzite_scheduler.engine.contract import ActionDefinition, FieldType, SettingField
 from bazzite_scheduler.engine.model import Action, Kind, SettingValue, Workflow, is_uuid
 from bazzite_scheduler.engine.registry import Registry
-from bazzite_scheduler.engine.variables import NAME_PATTERN
+from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
 
 
 class IssueCode(StrEnum):
@@ -19,6 +19,9 @@ class IssueCode(StrEnum):
     BAD_SETTING_VALUE = "bad_setting_value"
     SHOW_WHEN_RUN_NOT_ALLOWED = "show_when_run_not_allowed"
     KIND_MISMATCH = "kind_mismatch"
+    UNKNOWN_VARIABLE = "unknown_variable"
+    BAD_VARIABLE_NAME = "bad_variable_name"
+    DUPLICATE_VARIABLE = "duplicate_variable"
 
 
 @dataclass(frozen=True)
@@ -188,6 +191,55 @@ def junctions(workflow: Workflow, registry: Registry) -> list[Junction]:
     return result
 
 
+def _variable_declaration_issues(workflow: Workflow) -> list[Issue]:
+    issues: list[Issue] = []
+    seen: set[str] = set()
+    for variable in workflow.variables:
+        name = variable.name
+        if not NAME_PATTERN.match(name):
+            text = f'The variable "{name}" has a bad name: use letters, digits, and underscores, starting with a letter.'
+            issues.append(Issue(IssueCode.BAD_VARIABLE_NAME, text, variable=name))
+        elif name in BUILTINS:
+            text = f'The variable "{name}" has the name of a built-in variable.'
+            issues.append(Issue(IssueCode.BAD_VARIABLE_NAME, text, variable=name))
+        elif name in seen:
+            text = f'The variable "{name}" is declared more than once.'
+            issues.append(Issue(IssueCode.DUPLICATE_VARIABLE, text, variable=name))
+        seen.add(name)
+    return issues
+
+
+def _reference_issues(
+    index: int, action: Action, definition: ActionDefinition, known: set[str]
+) -> list[Issue]:
+    label = action_label(index, action, definition)
+    issues: list[Issue] = []
+    for field in definition.settings:
+        value = action.settings.get(field.key)
+        if not variables.is_substituted(field.type) or value is None:
+            continue
+        texts = (
+            [value]
+            if isinstance(value, str)
+            else value
+            if isinstance(value, list)
+            else []
+        )
+        for text in texts:
+            for name in variables.references(str(text)):
+                if name not in known:
+                    issues.append(
+                        Issue(
+                            IssueCode.UNKNOWN_VARIABLE,
+                            f'{label}: "{field.label}" uses the unknown variable "{name}".',
+                            index,
+                            field.key,
+                            name,
+                        )
+                    )
+    return issues
+
+
 def _mismatch_issues(workflow: Workflow, registry: Registry) -> list[Issue]:
     issues: list[Issue] = []
     for junction in junctions(workflow, registry):
@@ -219,7 +271,8 @@ def _mismatch_issues(workflow: Workflow, registry: Registry) -> list[Issue]:
 
 def check(workflow: Workflow, registry: Registry) -> list[Issue]:
     """Every issue of the workflow; a workflow with a blocking issue does not run."""
-    issues: list[Issue] = []
+    issues: list[Issue] = _variable_declaration_issues(workflow)
+    known = {v.name for v in workflow.variables} | set(BUILTINS)
     for index, action in enumerate(workflow.actions):
         definition = registry.get(action.definition)
         if definition is None:
@@ -250,6 +303,7 @@ def check(workflow: Workflow, registry: Registry) -> list[Issue]:
                 )
             )
         issues.extend(_setting_issues(index, action, definition))
+        issues.extend(_reference_issues(index, action, definition, known))
     issues.extend(_mismatch_issues(workflow, registry))
     return issues
 
