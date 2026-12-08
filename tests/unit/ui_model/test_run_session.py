@@ -222,3 +222,42 @@ def test_subscribers_hear_changes() -> None:
     session.begin()
     session.apply(started())
     assert len(calls) == 2
+
+
+def test_a_refused_start_after_a_run_shows_the_refusal_not_the_old_run() -> None:
+    session = RunSession()
+    begin_run(session)
+    session.apply(events.LogEntry("r1", at(1), 0, 0, LogLevel.INFO, "Old"))
+    session.apply(events.ActionFinished("r1", at(1), 0, 5, ItemList.empty()))
+    session.apply(finished(RunResult.SUCCEEDED))
+    assert session.cards_shown
+    session.begin()
+    session.apply(
+        events.RunFinished(
+            "r2",
+            at(5),
+            RunResult.SKIPPED,
+            Reason.NEEDS_REVIEW,
+            "Review it.",
+            at(5),
+            None,
+        )
+    )
+    assert session.log == [] and session.per_action == {}
+    assert not session.cards_shown
+    assert session.run_id == "r2"
+    assert session.status_line().text == "Review it."
+
+
+@pytest.mark.parametrize("late", ["paused", "resumed"])
+def test_late_pause_and_resume_events_do_not_undo_stopping(late: str) -> None:
+    session = RunSession()
+    begin_run(session)
+    session.request_stop()
+    event = (
+        events.Paused("r1", at(1), 1)
+        if late == "paused"
+        else events.Resumed("r1", at(1), 1)
+    )
+    session.apply(event)
+    assert state_of(session) is UiRunState.STOPPING

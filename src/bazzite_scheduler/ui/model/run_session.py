@@ -239,6 +239,13 @@ class RunSession:
             self.state = UiRunState.STARTING
             self._failed = None
             self.result = self.reason = self.message = None
+            # A refused start emits only RunFinished, so the last run's rows and card states must not outlive this press.
+            self.run_id = None
+            self.log = []
+            self.per_action = {}
+            self.names = {}
+            self.current = self.next_index = None
+            self.cards_shown = False
             self._notify()
 
     def request_stop(self) -> None:
@@ -358,11 +365,14 @@ class RunSession:
                     )
                 )
             case events.Paused():
-                self.state = UiRunState.PAUSED
-                self.next_index = event.next_index
+                # A late event must not undo Stopping.
+                if self.state is not UiRunState.STOPPING:
+                    self.state = UiRunState.PAUSED
+                    self.next_index = event.next_index
             case events.Resumed():
-                self.state = UiRunState.RUNNING
-                self.next_index = None
+                if self.state is not UiRunState.STOPPING:
+                    self.state = UiRunState.RUNNING
+                    self.next_index = None
             case events.ShowWhenRun():
                 # A stopping run needs no answer: the runner ends the wait itself.
                 if self.state is not UiRunState.STOPPING:
@@ -392,6 +402,7 @@ class RunSession:
         self.cards_shown = True
 
     def _finish(self, event: events.RunFinished) -> None:
+        self.run_id = event.run_id
         self.state = UiRunState.IDLE
         self.result = event.result
         self.reason = event.reason
