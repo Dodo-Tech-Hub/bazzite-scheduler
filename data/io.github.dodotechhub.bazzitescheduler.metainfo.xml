@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.dodotechhub.bazzitescheduler</id>
+  <name>Bazzite Scheduler</name>
+  <summary>Build and run automation workflows without code</summary>
+  <developer id="io.github.dodotechhub">
+    <name>Dodo Tech Hub</name>
+  </developer>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>Apache-2.0</project_license>
+  <url type="homepage">https://github.com/Dodo-Tech-Hub/bazzite-scheduler</url>
+  <launchable type="desktop-id">io.github.dodotechhub.bazzitescheduler.desktop</launchable>
+  <description>
+    <p>Stack actions into a workflow, run it by hand, and watch each step in a live log. Workflows are plain files you can export, import, and review before they run.</p>
+  </description>
+  <content_rating type="oars-1.1"/>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+  </supports>
+  <!-- ponytail: no releases element yet, add one with the first tagged release (v0.1.0). -->
+</component>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Bazzite Scheduler
+Comment=Build and run automation workflows without code
+Exec=bazzite-scheduler
+Icon=io.github.dodotechhub.bazzitescheduler
+Terminal=false
+Categories=Utility;GTK;
+Keywords=automation;workflow;schedule;
+StartupNotify=true
+DBusActivatable=true
