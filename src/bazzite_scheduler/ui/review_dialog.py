@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.ui.model.review import (  # noqa: E402
     ASKS_A_PERSON,
@@ -80,7 +80,9 @@ def _group(group: ReviewGroup) -> Adw.PreferencesGroup:
         if on
     ]
     widget = Adw.PreferencesGroup(
-        title=group.accessible_name, description=". ".join(flags)
+        # Adw.PreferencesGroup has no use-markup switch, so the file's text is escaped.
+        title=GLib.markup_escape_text(group.accessible_name),
+        description=". ".join(flags),
     )
     widget.set_name(f"review-step-{group.number}")
     widget.update_property([Gtk.AccessibleProperty.LABEL], [group.accessible_name])
@@ -120,7 +122,12 @@ class ReviewDialog(Adw.Dialog):
         page.append(Gtk.Label(label=INTRO, xalign=0, wrap=True))
         trigger = Adw.PreferencesGroup(title="When it runs")
         trigger.add(
-            Adw.ActionRow(title=view.trigger_line, activatable=False, title_lines=0)
+            Adw.ActionRow(
+                title=view.trigger_line,
+                activatable=False,
+                title_lines=0,
+                use_markup=False,
+            )
         )
         page.append(trigger)
         for group in view.groups:

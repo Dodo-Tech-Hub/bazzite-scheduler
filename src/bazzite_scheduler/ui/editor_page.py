@@ -171,11 +171,16 @@ class EditorPage(Adw.NavigationPage):
         header.set_title_widget(title)
         view.add_top_bar(header)
         self.banner = Adw.Banner(
-            title=UNTRUSTED_TEXT, button_label="Review", action_name="win.review"
+            title=UNTRUSTED_TEXT,
+            use_markup=False,
+            button_label="Review",
+            action_name="win.review",
         )
         self.banner.set_name("untrusted-banner")
         view.add_top_bar(self.banner)
-        self.save_banner = Adw.Banner(title="", button_label="Try Again")
+        self.save_banner = Adw.Banner(
+            title="", button_label="Try Again", use_markup=False
+        )
         self.save_banner.set_name("save-error-banner")
         self.save_banner.connect("button-clicked", lambda _b: self.autosave.flush())
         view.add_top_bar(self.save_banner)

@@ -620,14 +620,17 @@ class MainWindow(Adw.ApplicationWindow):
         self._sync_actions()
 
     def toast(self, text: str) -> None:
-        self.last_toast = Adw.Toast(title=text)
+        self.last_toast = Adw.Toast(title=text, use_markup=False)
         self.toasts.add_toast(self.last_toast)
         self.announce(text)
 
     def toast_with_undo(self, text: str) -> None:
         """A toast whose Undo button runs `win.undo` (FR-039)."""
         self.last_toast = Adw.Toast(
-            title=text, button_label="Undo", action_name="win.undo"
+            title=text,
+            use_markup=False,
+            button_label="Undo",
+            action_name="win.undo",
         )
         self.toasts.add_toast(self.last_toast)
         self.announce(text)
@@ -637,6 +640,7 @@ class MainWindow(Adw.ApplicationWindow):
         text = "This workflow is already running"
         self.last_toast = Adw.Toast(
             title=text,
+            use_markup=False,
             button_label="Stop",
             action_name="app.stop-run",
             action_target=GLib.Variant("s", workflow_id),
