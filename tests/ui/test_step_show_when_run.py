@@ -243,3 +243,22 @@ def test_the_bridge_drops_hidden_and_answers_through_the_run_control(
     bridge.answer_show_when_run("w1", None)
     assert control.answer.settings is None
     assert bridge.session("w1").state is UiRunState.STOPPING
+
+
+def test_a_question_that_arrives_while_the_editor_is_closed_is_shown_on_reopen(
+    window: Any, put_fixture: Any, wait_idle: Any, store: Any
+) -> None:
+    editor = open_editor(window, put_fixture, wait_idle, store)
+    workflow_id = editor.document.workflow.id
+    set_show_when_run(editor, 1)
+    editor.activate_action("win.step", None)
+    wait_state(editor, wait_idle, "paused")
+    session = window.bridge.session(workflow_id)
+    window.go_back()
+    assert wait_idle(lambda: window.editor is None)
+    # The run goes on with no editor page: the question arrives with nobody to show it.
+    window.bridge._controls[workflow_id].resume()
+    assert wait_idle(lambda: session.state.value == "waiting_for_answer")
+    window.open_workflow(workflow_id)
+    assert wait_idle(lambda: window.editor is not None)
+    assert wait_idle(lambda: window.editor.question_dialog is not None)

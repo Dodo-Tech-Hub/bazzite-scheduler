@@ -285,6 +285,8 @@ class EditorPage(Adw.NavigationPage):
         self._last_state = self.session.state
         self._failed_announced: str | None = None
         self._session_changed()
+        # A question that arrived while no page existed is shown once the page is in a window.
+        self.connect("notify::root", lambda *_: self._sync_question())
         self.banner.set_revealed(document.workflow.trust is Trust.UNTRUSTED)
         autosave.on_reloaded = self._reloaded
         self._update_save_banner()
