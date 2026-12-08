@@ -4,12 +4,15 @@ ponytail: Keep both checks then renames, so another program creating the same na
 ponytail: copies read and write 1 MiB chunks and do not use `copy_file_range` reflinks on btrfs, add them if large copies are too slow.
 """
 
+import functools
 import os
 import secrets
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from types import TracebackType
+from typing import Any
 
 from bazzite_scheduler.actions import trash
 from bazzite_scheduler.engine.contract import ActionError, RunContext
@@ -104,6 +107,22 @@ class Partial:
             shutil.rmtree(self.path, ignore_errors=True)
         else:
             self.path.unlink(missing_ok=True)
+
+
+def plain_errors[F: Callable[..., Any]](run: F) -> F:
+    """Turn a file system error into an `ActionError` with a plain message."""
+
+    @functools.wraps(run)
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        try:
+            return run(*args, **kwargs)
+        except OSError as error:
+            where = f' "{error.filename}"' if error.filename else ""
+            raise ActionError(
+                f"The files could not be written{where}: {error.strerror or error}."
+            ) from error
+
+    return wrapper  # type: ignore[return-value]
 
 
 def stopped() -> ActionError:

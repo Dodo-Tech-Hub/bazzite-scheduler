@@ -132,3 +132,28 @@ class FakeRunContext:
 @pytest.fixture
 def ctx(tmp_path: Path) -> FakeRunContext:
     return FakeRunContext(working_dir=tmp_path)
+
+
+def call(
+    definition: Any,
+    ctx: FakeRunContext,
+    given: ItemList | None = None,
+    /,
+    **settings: Any,
+) -> ItemList:
+    """Run one action with its defaults plus `settings`, the way the runner would."""
+    values = {f.key: f.default for f in definition.settings} | settings
+    return definition.run(given or ItemList.empty(), values, ctx)  # type: ignore[no-any-return]
+
+
+@pytest.fixture
+def work(tmp_path: Path) -> Path:
+    folder = tmp_path / "work"
+    folder.mkdir()
+    return folder
+
+
+@pytest.fixture(autouse=True)
+def trash_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    monkeypatch.setenv("HOST_XDG_DATA_HOME", str(tmp_path / "hostdata"))
+    return tmp_path / "hostdata" / "Trash"

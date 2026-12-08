@@ -2,11 +2,19 @@
 
 import os
 
+from bazzite_scheduler.actions import dialogs, files, text
 from bazzite_scheduler.actions.testing import EMIT_TEXT, RUN_COMMAND
 from bazzite_scheduler.engine.contract import ActionDefinition
 from bazzite_scheduler.engine.registry import Registry
 
-DEFINITIONS: list[ActionDefinition] = []
+DEFINITIONS: list[ActionDefinition] = [
+    files.GET_SPECIFIED,
+    files.COPY,
+    files.MOVE,
+    files.ARCHIVE,
+    text.NEW_FILE,
+    dialogs.NOTIFICATION,
+]
 TEST_DEFINITIONS: list[ActionDefinition] = [EMIT_TEXT, RUN_COMMAND]
 
 
