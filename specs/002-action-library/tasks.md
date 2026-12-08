@@ -254,8 +254,8 @@ Loop in Ask mode needs the question dialog of User Story 3.
 - [x] T102 Write the restorable-removal test (SC-002) covering Move to Trash and every `replace` path of Copy, Move, Archive, New Text File, and Download in `tests/unit/actions/test_restorable_removal.py`
 - [x] T103 Run the 001 architecture test and confirm no `gi` import outside `ui`, `ui` imported only lazily from `cli.main`, and no `subprocess` outside `host/bridge.py`, fixing any 002 import it reports, in `tests/unit/test_architecture.py`
 - [x] T104 Search `src/bazzite_scheduler/` for `ponytail:` comments and confirm one exists for each shortcut named in research.md (A2, A3, A5, A11) and that none is missing a limit and upgrade path
-- [ ] T105 Review the download, shell script, trash, and hidden `ask` and `notify` code in guidance mode with `.claude/skills/security-audit/` and summarize confirmed findings for the PR (AGENTS.md Security review)
-- [ ] T106 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report
+- [x] T105 Review the download, shell script, trash, and hidden `ask` and `notify` code in guidance mode with `.claude/skills/security-audit/` and summarize confirmed findings for the PR (AGENTS.md Security review)
+- [x] T106 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report
 - [ ] T107 Run quickstart part A (A1 to A6) on macOS and record the level reached as tested
 - [ ] T108 [Bazzite] Run quickstart part B (B1 to B4, plus B5 on a KDE machine) and report the level reached per section, every verify result, and the image used
 
