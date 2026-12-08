@@ -22,7 +22,7 @@ class WorkflowStore:
     def set_trust(self, id: str) -> str             # = update_fields(id, trust=TRUSTED) after a confirmed review (FR-056)
     def path(self, id: str) -> Path
     def import_bytes(self, data: bytes) -> Workflow # validate, new id if taken, trust untrusted, trigger.enabled false, save (FR-054)
-    def export_bytes(self, id: str) -> bytes        # secrets blanked (FR-058)
+    def export_bytes(self, id: str, registry: Registry) -> bytes   # secrets blanked (FR-058); the registry tells which Text settings are secret (analysis A6)
     def raw_bytes(self, id: str) -> bytes           # the file as is, for a rescue export of a file that cannot be loaded
 ```
 

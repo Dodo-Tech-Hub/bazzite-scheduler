@@ -19,12 +19,14 @@ from bazzite_scheduler.engine.model import (
     RunRecord,
     RunResult,
     Trigger,
+    Trust,
     Workflow,
     format_time,
     is_uuid,
 )
 from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
+from bazzite_scheduler.engine.review import ReviewSummary, review_summary
 from bazzite_scheduler.engine.runner import RunControl, Runner, now
 from bazzite_scheduler.engine.variables import BUILTINS
 from bazzite_scheduler.storage import active
@@ -37,6 +39,10 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowStore,
 )
 
+REVIEW_MESSAGE = (
+    "This workflow must be reviewed before it runs. "
+    "Open it in Bazzite Scheduler or run it in a terminal."
+)
 LOCK_RETRY = 0.5  # seconds a start retries the lock, so a short probe never refuses it
 
 EXIT_CODES: dict[tuple[RunResult, Reason | None], int] = {
@@ -157,6 +163,7 @@ def start_run(
     runs: RunRecordStore | None = None,
     control: RunControl | None = None,
     start_paused: bool = False,
+    confirm_review: Callable[[ReviewSummary], bool] | None = None,
 ) -> RunOutcome:
     store = store or WorkflowStore()
     runs = runs or RunRecordStore()
@@ -181,14 +188,12 @@ def start_run(
             Reason.CANNOT_LOAD,
             str(error),
         )
+    not_run = tuple(
+        ActionLog(i, a.id, a.definition, a.title or a.definition, ActionOutcome.NOT_RUN)
+        for i, a in enumerate(workflow.actions)
+    )
     issues = [i for i in check(workflow, registry) if i.blocks_run]
     if issues:
-        not_run = tuple(
-            ActionLog(
-                i, a.id, a.definition, a.title or a.definition, ActionOutcome.NOT_RUN
-            )
-            for i, a in enumerate(workflow.actions)
-        )
         return _refuse(
             runs,
             sink,
@@ -202,6 +207,26 @@ def start_run(
             Reason.NOT_VALID,
             f"This workflow has problems: {first_problem(issues)}",
         )
+    if workflow.trust is Trust.UNTRUSTED or not workflow.in_store:  # FR-056, FR-057
+        confirmed = confirm_review is not None and confirm_review(
+            review_summary(workflow, registry)
+        )
+        if not confirmed:
+            return _refuse(
+                runs,
+                sink,
+                run_id,
+                trigger,
+                items,
+                workflow.id,
+                workflow.name,
+                workflow.timeout_seconds,
+                not_run,
+                Reason.NEEDS_REVIEW,
+                REVIEW_MESSAGE,
+            )
+        if workflow.in_store:
+            store.set_trust(workflow.id)
     overrides = overrides or {}
     redactor = Redactor(
         overrides.get(v.name, v.value) for v in workflow.variables if v.secret

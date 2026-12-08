@@ -8,6 +8,8 @@ from bazzite_scheduler.engine.contract import (
     RunContext,
     SettingField,
     Settings,
+    Touch,
+    TouchKind,
 )
 from bazzite_scheduler.engine.model import ItemList, Kind
 
@@ -66,9 +68,19 @@ RUN_COMMAND = ActionDefinition(
     input_optional=True,
     provides=Kind.TEXT,
     settings=(
-        SettingField(key="program", label="Program", type=FieldType.TEXT, default=""),
         SettingField(
-            key="arguments", label="Arguments", type=FieldType.TEXT_LIST, default=[]
+            key="program",
+            label="Program",
+            type=FieldType.TEXT,
+            default="",
+            touch=Touch(TouchKind.COMMAND),
+        ),
+        SettingField(
+            key="arguments",
+            label="Arguments",
+            type=FieldType.TEXT_LIST,
+            default=[],
+            touch=Touch(TouchKind.COMMAND),
         ),
     ),
     runs_on_host=True,

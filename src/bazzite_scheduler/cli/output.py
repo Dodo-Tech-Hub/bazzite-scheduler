@@ -5,6 +5,7 @@ from typing import Any, TextIO
 
 from bazzite_scheduler.engine import events
 from bazzite_scheduler.engine.model import ItemList, RunRecord, RunResult
+from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.storage.runs import record_to_dict
 
 PROGRAM = "bazzite-scheduler"
@@ -118,3 +119,33 @@ def json_document(record: RunRecord, output: ItemList | None) -> str:
         else {"kind": output.kind.value, "values": list(output.values)}
     )
     return json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+
+
+def format_review(summary: ReviewSummary) -> str:
+    """The review summary as plain text for a terminal."""
+    lines = ["This workflow will do the following:"]
+    for entry in summary.entries:
+        notes = [
+            n
+            for n, on in (
+                ("runs on the host", entry.runs_on_host),
+                ("needs a person", entry.needs_person),
+            )
+            if on
+        ]
+        suffix = f" ({', '.join(notes)})" if notes else ""
+        lines.append(f"  {entry.index + 1}. {entry.name}{suffix}")
+        for touch in entry.touches:
+            operation = (
+                f" [{touch.operation.value.replace('_', ' ')}]"
+                if touch.operation
+                else ""
+            )
+            warning = " !! deletes permanently" if touch.permanent else ""
+            lines.append(f"       {touch.label}: {touch.value}{operation}{warning}")
+        if entry.input_touch and entry.input_touch.operation:
+            lines.append(
+                f"       Input items: {entry.input_touch.operation.value.replace('_', ' ')}"
+            )
+    lines.append(f"Trigger: {summary.trigger_line}")
+    return "\n".join(lines) + "\n"

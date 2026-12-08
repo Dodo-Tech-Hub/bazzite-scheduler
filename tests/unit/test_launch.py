@@ -117,7 +117,9 @@ def test_a_file_path_outside_the_store_is_run(tmp_path: Path) -> None:
 
     file = tmp_path / "w.json"
     file.write_text(json.dumps(workflow_to_dict(workflow)), encoding="utf-8")
-    outcome = start(file)
+    refused = start(file)
+    assert refused.exit_code == 6  # type: ignore[attr-defined]  # outside the store: needs review
+    outcome = start(file, confirm_review=lambda summary: True)
     assert outcome.output == ItemList.of(Kind.TEXT, ["z"])  # type: ignore[attr-defined]
 
 

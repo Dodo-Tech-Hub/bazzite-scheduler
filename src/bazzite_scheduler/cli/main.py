@@ -15,6 +15,7 @@ from bazzite_scheduler.cli.output import (
     PROGRAM,
     PlainPrinter,
     VerbosePrinter,
+    format_review,
     json_document,
 )
 from bazzite_scheduler.engine.launch import (
@@ -26,6 +27,7 @@ from bazzite_scheduler.engine.launch import (
     stop_run,
 )
 from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger, is_uuid
+from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.engine.runner import RunControl
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
@@ -94,6 +96,11 @@ def build_parser() -> argparse.ArgumentParser:
         "-v", "--verbose", action="store_true", help="show progress on stderr"
     )
     run.add_argument(
+        "--no-interaction",
+        action="store_true",
+        help="never ask anything: an untrusted workflow is refused (exit 6)",
+    )
+    run.add_argument(
         "--json", action="store_true", help="print one JSON document on stdout"
     )
     stop = commands.add_parser(
@@ -133,6 +140,14 @@ def _input_items(args: argparse.Namespace, paths: list[str]) -> ItemList | str:
     return ItemList.of(Kind.TEXT, values)
 
 
+def _confirm_review(summary: ReviewSummary) -> bool:
+    """Show the summary on stderr and ask on the terminal."""
+    sys.stderr.write(format_review(summary))
+    sys.stderr.write("Run this workflow? [y/N] ")
+    sys.stderr.flush()
+    return sys.stdin.readline().strip().lower() in {"y", "yes"}
+
+
 def _run(args: argparse.Namespace, paths: list[str]) -> int:
     items = _input_items(args, paths)
     if isinstance(items, str):
@@ -169,6 +184,13 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             observers=observers,
             working_dir=Path.cwd(),
             control=control,
+            confirm_review=(
+                _confirm_review
+                if not args.no_interaction
+                and sys.stdin.isatty()
+                and sys.stderr.isatty()
+                else None
+            ),
         )
     except (WorkflowNotFound, WorkflowLoadError) as error:
         return _fail(str(error), 3)

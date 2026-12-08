@@ -2,12 +2,14 @@
 
 import copy
 import json
+import uuid
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from bazzite_scheduler.engine.contract import FieldType
 from bazzite_scheduler.engine.model import (
     Action,
     TriggerSettings,
@@ -18,6 +20,7 @@ from bazzite_scheduler.engine.model import (
     format_time,
     is_uuid,
 )
+from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.storage import migrations, schema
 from bazzite_scheduler.storage.atomic import write_atomic
 from bazzite_scheduler.storage.paths import data_home
@@ -281,3 +284,76 @@ class WorkflowStore:
         for backup in self.root.glob(f"{id}.json.v*.bak"):
             backup.unlink(missing_ok=True)
         self.runs.delete_all(id)
+
+    def update_fields(
+        self, id: str, *, trust: Trust | None = None, enabled: bool | None = None
+    ) -> str:
+        """Re-read the file and change only `trust`, `trigger.enabled`, and `modified` (research R21)."""
+        path = self.path(id)
+        if not path.is_file():
+            raise WorkflowNotFound(f"No workflow has the id {id}.")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise WorkflowLoadError("The file cannot be read.") from error
+        if trust is not None:
+            data["trust"] = trust.value
+        if enabled is not None:
+            data["trigger"]["enabled"] = enabled
+        data["modified"] = _now()
+        problem = schema.validate(
+            data, migrations.workflow_schema(data["schema_version"])
+        )
+        if problem:
+            raise WorkflowLoadError(str(problem))
+        payload = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
+        write_atomic(path, payload.encode("utf-8"))
+        modified: str = data["modified"]
+        return modified
+
+    def set_trust(self, id: str) -> str:
+        """Mark a stored workflow trusted after a confirmed review (FR-056)."""
+        return self.update_fields(id, trust=Trust.TRUSTED)
+
+    def import_bytes(self, data: bytes) -> Workflow:
+        """Validate and store an untrusted copy with its trigger off; run nothing (FR-054)."""
+        try:
+            document = json.loads(data.decode("utf-8"))
+        except UnicodeDecodeError as error:
+            raise WorkflowLoadError("The file is not valid UTF-8 text.") from error
+        except json.JSONDecodeError as error:
+            raise WorkflowLoadError(
+                f"Line {error.lineno}, column {error.colno}: {error.msg}"
+            ) from error
+        document, _ = _migrate(document)
+        if self.path(document["id"]).exists():
+            document["id"] = str(uuid.uuid4())
+        document["trust"] = Trust.UNTRUSTED.value
+        document["trigger"]["enabled"] = False
+        workflow = workflow_from_dict(document)
+        self.save(workflow)
+        return self.load(workflow.id)
+
+    def raw_bytes(self, id: str) -> bytes:
+        """The file as it is, for a rescue export of a file that cannot be loaded."""
+        path = self.path(id)
+        if not path.is_file():
+            raise WorkflowNotFound(f"No workflow has the id {id}.")
+        return path.read_bytes()
+
+    def export_bytes(self, id: str, registry: Registry) -> bytes:
+        """The workflow with every secret variable and secret Text setting left empty (FR-058)."""
+        document = workflow_to_dict(self.load(id))
+        for variable in document["variables"]:
+            if variable["secret"]:
+                variable["value"] = ""
+        for action in document["actions"]:
+            definition = registry.get(action["definition"])
+            for field in definition.settings if definition else ():
+                if (
+                    field.secret
+                    and field.type is FieldType.TEXT
+                    and field.key in action["settings"]
+                ):
+                    action["settings"][field.key] = ""
+        return (json.dumps(document, indent=2, ensure_ascii=False) + "\n").encode()
