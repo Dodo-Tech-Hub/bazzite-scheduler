@@ -70,4 +70,4 @@ def test_importing_main_does_not_import_gi() -> None:
         "import sys, bazzite_scheduler.__main__; "
         "sys.exit('gi' in sys.modules or 'bazzite_scheduler.ui.app' in sys.modules)"
     )
-    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0  # noqa: S603
+    assert subprocess.run([sys.executable, "-c", code], check=False).returncode == 0
