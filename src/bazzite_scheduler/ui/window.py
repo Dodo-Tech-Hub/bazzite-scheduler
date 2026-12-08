@@ -12,7 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gio, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow, WorkflowType  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
@@ -26,9 +26,13 @@ from bazzite_scheduler.storage.workflows import (  # noqa: E402
 )
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.editor_page import EditorPage  # noqa: E402
-from bazzite_scheduler.ui.model.document import UNTITLED, WorkflowDocument  # noqa: E402
-from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
-from bazzite_scheduler.ui.start_page import StartPage  # noqa: E402
+from bazzite_scheduler.ui.model.document import (  # noqa: E402
+    UNTITLED,
+    RenameWorkflow,
+    WorkflowDocument,
+)
+from bazzite_scheduler.ui.run_bridge import Poller, RunBridge  # noqa: E402
+from bazzite_scheduler.ui.start_page import RowCallbacks, StartPage  # noqa: E402
 from bazzite_scheduler.ui.type_picker import TypePicker  # noqa: E402
 
 _css_loaded = False
@@ -82,7 +86,17 @@ class MainWindow(Adw.ApplicationWindow):
         self.toasts.set_name("toasts")
         self.navigation = Adw.NavigationView()
         self.navigation.set_name("navigation")
-        self.start_page = StartPage(list_workflows, active, latest, self.open_workflow)
+        self.start_page = StartPage(
+            list_workflows,
+            active,
+            latest,
+            RowCallbacks(
+                self.open_workflow,
+                self.rename_workflow,
+                self.export_workflow,
+                self.confirm_delete,
+            ),
+        )
         self.navigation.add(self.start_page)
         self.toasts.set_child(self.navigation)
         self.set_content(self.toasts)
@@ -104,7 +118,36 @@ class MainWindow(Adw.ApplicationWindow):
         self.bottom_action = self._add(
             "toggle-bottom-pane", lambda e: e.toggle_bottom_pane()
         )
+        self.search_action = Gio.SimpleAction.new("search-library", None)
+        self.search_action.connect("activate", lambda *_: self._search())
+        self.add_action(self.search_action)
+        self.export_action = Gio.SimpleAction.new("export", None)
+        self.export_action.connect(
+            "activate",
+            lambda *_: (
+                self.editor and self.export_workflow(self.editor.document.workflow.id)
+            ),
+        )
+        self.add_action(self.export_action)
+        # Rows show Running and the last result from other processes too, so the start view is refreshed every 2 s while the window is visible (R8, T102).
+        self.poller = Poller(self._poll)
+        self.connect("map", lambda *_: self.poller.start())
+        self.connect("unmap", lambda *_: self.poller.stop())
+        self.connect("destroy", lambda *_: self.poller.stop())
         self._sync_actions()
+
+    def _poll(self) -> None:
+        if self.editor is None:
+            self.start_page.refresh()
+        # ponytail: the open workflow's external runs are shown by the editor tasks of Batch 10 (T191), which reuse this poller.
+
+    def _search(self) -> None:
+        """Ctrl+F: the library search in the editor, the workflow search on the start view."""
+        if self.editor is not None:
+            self.editor.library.focus_search()
+        else:
+            self.start_page.search_bar.set_search_mode(True)
+            self.start_page.search_entry.grab_focus()
 
     def _add(self, name: str, call: Callable[[EditorPage], None]) -> Gio.SimpleAction:
         """A window action that acts on the open editor."""
@@ -129,6 +172,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.step_action.set_enabled(bool(buttons and buttons.step))
         self.stop_action.set_enabled(bool(buttons and buttons.stop))
         self.copy_log_action.set_enabled(bool(editor and editor.can_copy_log))
+        self.export_action.set_enabled(shown)
 
     # Editor
 
@@ -152,7 +196,7 @@ class MainWindow(Adw.ApplicationWindow):
             self.toast(f"The workflow could not be created: {error}")
             return
         self._sync(workflow.id)
-        self.start_page.refresh()
+        self.start_page.refresh(True)
         self.open_workflow(workflow.id, focus_name=True)
 
     def open_workflow(self, workflow_id: str, focus_name: bool = False) -> None:
@@ -190,6 +234,147 @@ class MainWindow(Adw.ApplicationWindow):
         if focus_name:
             self.editor.focus_name()
 
+    # Start view: rename, export, import, delete
+
+    def rename_workflow(self, workflow_id: str, name: str) -> None:
+        """Rename in place from the start view; the file is saved and the triggers resynced (FR-006)."""
+        try:
+            workflow = self.store.load(workflow_id)
+            self.store.save(RenameWorkflow(name).apply(workflow, self.registry))
+        except (WorkflowLoadError, WorkflowNotFound, OSError, ValueError) as error:
+            self.toast(f"The workflow could not be renamed: {error}")
+        else:
+            self._sync(workflow_id)
+        self.start_page.refresh(True)
+
+    def export_workflow(self, workflow_id: str) -> None:
+        """Ask where to save, then write the file (FR-008)."""
+        open_here = (
+            self.editor is not None and self.editor.document.workflow.id == workflow_id
+        )
+        if open_here and not self.editor.autosave.flush():  # type: ignore[union-attr]
+            self.toast("The workflow could not be saved, so it was not exported.")
+            return
+        name = next(
+            (
+                s.workflow.name
+                for s in self.store.list()
+                if s.id == workflow_id and s.workflow is not None
+            ),
+            workflow_id,
+        )
+        dialog = Gtk.FileDialog(title="Export Workflow", initial_name=f"{name}.json")
+
+        def chosen(source: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                file = source.save_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            self.write_export(workflow_id, file)
+
+        dialog.save(self, None, chosen)
+
+    def write_export(self, workflow_id: str, file: Gio.File) -> None:
+        """Write the export bytes (the raw file for one that cannot be opened) without blocking the window (R17)."""
+        try:
+            try:
+                data = self.store.export_bytes(workflow_id, self.registry)
+            except WorkflowLoadError:
+                data = self.store.raw_bytes(workflow_id)
+        except (WorkflowNotFound, OSError) as error:
+            self.toast(f"The workflow could not be exported: {error}")
+            return
+
+        def done(source: Gio.File, result: Gio.AsyncResult) -> None:
+            try:
+                source.replace_contents_finish(result)
+            except GLib.Error as error:
+                self.toast(f"The workflow could not be exported: {error.message}")
+            else:
+                self.toast("Workflow exported")
+
+        file.replace_contents_async(
+            data, None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None, done
+        )
+
+    def import_data(self, data: bytes) -> None:
+        """Store an untrusted copy and open it; nothing runs and no trigger turns on (FR-009)."""
+        try:
+            workflow = self.store.import_bytes(data)
+        except WorkflowLoadError, ValueError, KeyError, TypeError:
+            self.toast("The file is not a valid workflow")
+            return
+        self.start_page.refresh(True)
+        if self.editor is None:
+            self.open_workflow(workflow.id)
+        else:
+            self.toast(f"Imported {workflow.name}. Find it on the Workflows page.")
+
+    def choose_import(self) -> None:
+        dialog = Gtk.FileDialog(title="Import Workflow")
+        filters = Gio.ListStore.new(Gtk.FileFilter)
+        json_filter = Gtk.FileFilter(name="Workflow files")
+        json_filter.add_pattern("*.json")
+        filters.append(json_filter)
+        dialog.set_filters(filters)
+
+        def chosen(source: Gtk.FileDialog, result: Gio.AsyncResult) -> None:
+            try:
+                file = source.open_finish(result)
+            except GLib.Error:
+                return  # cancelled
+            file.load_contents_async(None, loaded)
+
+        def loaded(file: Gio.File, result: Gio.AsyncResult) -> None:
+            try:
+                _ok, data, _etag = file.load_contents_finish(result)
+            except GLib.Error as error:
+                self.toast(f"The file could not be read: {error.message}")
+                return
+            self.import_data(bytes(data))
+
+        dialog.open(self, None, chosen)
+
+    def confirm_delete(self, workflow_id: str) -> None:
+        name = next(
+            (
+                s.workflow.name
+                for s in self.store.list()
+                if s.id == workflow_id and s.workflow is not None
+            ),
+            workflow_id,
+        )
+        dialog = Adw.AlertDialog(
+            heading=f"Delete \u201c{name}\u201d?",
+            body="Its schedule and run history are removed too. This cannot be undone.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("delete", "Delete")
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def responded(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response == "delete":
+                self.delete_workflow(workflow_id)
+
+        dialog.connect("response", responded)
+        self.delete_dialog = dialog
+        dialog.present(self)
+
+    def delete_workflow(self, workflow_id: str) -> None:
+        """Remove the file, its run records, and its triggers (FR-007)."""
+        try:
+            self.store.delete(workflow_id)
+        except (WorkflowNotFound, OSError) as error:
+            self.toast(f"The workflow could not be deleted: {error}")
+        else:
+            self.bridge.sessions.pop(workflow_id, None)
+            self.sessions.pop(workflow_id, None)
+            self._sync(workflow_id)
+            self.toast("Workflow deleted")
+        self.start_page.refresh(True)
+
     def go_back(self) -> None:
         if self.editor is not None:
             self.editor.autosave.flush()
@@ -206,7 +391,7 @@ class MainWindow(Adw.ApplicationWindow):
                 editor.model.selected,
             )
             self.editor = None
-        self.start_page.refresh()
+        self.start_page.refresh(True)
         self._sync_actions()
 
     def toast(self, text: str) -> None:

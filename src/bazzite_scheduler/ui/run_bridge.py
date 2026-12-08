@@ -192,3 +192,29 @@ class RunBridge:
         control = self._controls.get(workflow_id)
         if control is not None:
             control.step()
+
+
+class Poller:
+    """Calls `tick` every 2 seconds on the main loop while started (research R8); the window stops it while hidden."""
+
+    def __init__(self, tick: Callable[[], None], seconds: int = 2) -> None:
+        self._tick = tick
+        self._seconds = seconds
+        self._source: int | None = None
+
+    @property
+    def running(self) -> bool:
+        return self._source is not None
+
+    def start(self) -> None:
+        if self._source is None:
+            self._source = GLib.timeout_add_seconds(self._seconds, self._fire)
+
+    def stop(self) -> None:
+        if self._source is not None:
+            GLib.source_remove(self._source)
+            self._source = None
+
+    def _fire(self) -> bool:
+        self._tick()
+        return True

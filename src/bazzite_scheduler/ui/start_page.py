@@ -1,15 +1,16 @@
 """The `workflows` navigation page: header bar, search, and the list of stored workflows (FR-001 to FR-005).
 
-Skeleton for now: rows are plain `Adw.ActionRow`s; rename, menus, and polling come with the start view tasks.
+Rows rename in place and carry the `row.*` menu; the window does the work behind the callbacks.
 """
 
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.model import RunRecord  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow  # noqa: E402
@@ -40,20 +41,126 @@ def row_label(row: StartRow) -> str:
     return ", ".join(parts)
 
 
+@dataclass(frozen=True)
+class RowCallbacks:
+    """What a row can ask the window to do."""
+
+    open: Callable[[str], None]
+    rename: Callable[[str, str], None]
+    export: Callable[[str], None]
+    delete: Callable[[str], None]
+
+
+class WorkflowRow(Gtk.ListBoxRow):
+    """One workflow: name (editable in place), a description line, and the row menu with `row.*` actions."""
+
+    def __init__(self, row: StartRow, callbacks: RowCallbacks) -> None:
+        broken = row.error is not None
+        super().__init__(activatable=not broken)
+        self.workflow_id = row.workflow_id
+        self.start_row = row
+        self._callbacks = callbacks
+        self._saved_name = row.name
+        self.set_name(f"row-{row.workflow_id}")
+        self.update_property([Gtk.AccessibleProperty.LABEL], [row_label(row)])
+        box = Gtk.Box(
+            spacing=12, margin_top=8, margin_bottom=8, margin_start=12, margin_end=8
+        )
+        box.append(
+            Gtk.Image(icon_name="emblem-system-symbolic", valign=Gtk.Align.CENTER)
+        )
+        texts = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER
+        )
+        self.name_label = Gtk.EditableLabel(
+            text=row.name, editable=not broken, halign=Gtk.Align.START
+        )
+        self.name_label.add_css_class("heading")
+        self.name_label.connect("notify::editing", self._editing_changed)
+        subtitle = row.error or " · ".join(
+            p
+            for p in (
+                row.type_title,
+                RESULT_TEXT[row.last_result],
+                row.type_status,
+                "Needs review" if row.needs_review else None,
+            )
+            if p
+        )
+        texts.append(self.name_label)
+        texts.append(
+            Gtk.Label(
+                label=subtitle,
+                xalign=0,
+                wrap=True,
+                css_classes=["dim-label", "caption"],
+            )
+        )
+        box.append(texts)
+        group = Gio.SimpleActionGroup()
+        for name, call, enabled in (
+            ("open", lambda: callbacks.open(self.workflow_id), not broken),
+            ("rename", self.name_label.start_editing, not broken),
+            ("export", lambda: callbacks.export(self.workflow_id), True),
+            ("delete", lambda: callbacks.delete(self.workflow_id), True),
+        ):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_a, call=call: call())
+            action.set_enabled(enabled)
+            group.add_action(action)
+        self.actions = group
+        self.insert_action_group("row", group)
+        menu = Gio.Menu()
+        for label, name in (
+            ("Open", "open"),
+            ("Rename", "rename"),
+            ("Export", "export"),
+            ("Delete", "delete"),
+        ):
+            menu.append(label, f"row.{name}")
+        self.menu_button = Gtk.MenuButton(
+            icon_name="view-more-symbolic",
+            menu_model=menu,
+            valign=Gtk.Align.CENTER,
+            css_classes=["flat"],
+        )
+        self.menu_button.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Workflow Menu for {row.name}"]
+        )
+        box.append(self.menu_button)
+        self.set_child(box)
+
+    @property
+    def editing(self) -> bool:
+        return bool(self.name_label.get_editing())
+
+    def _editing_changed(self, label: Gtk.EditableLabel, _pspec: object) -> None:
+        if label.get_editing():
+            return
+        text = label.get_text()
+        if text != self._saved_name:
+            self._callbacks.rename(self.workflow_id, text)
+
+    def activate_row(self, name: str) -> None:
+        """Run the `row.<name>` action (for keyboard shortcuts and tests)."""
+        self.activate_action(f"row.{name}", None)
+
+
 class StartPage(Adw.NavigationPage):
     def __init__(
         self,
         list_workflows: Callable[[], list[StoredWorkflow]],
         active: Callable[[str], str | None],
         latest: Callable[[str], RunRecord | None],
-        on_open: Callable[[str], None],
+        callbacks: RowCallbacks,
     ) -> None:
         super().__init__(title="Workflows", tag="workflows")
         self.set_name("workflows")
         self._list_workflows = list_workflows
         self._active = active
         self._latest = latest
-        self._on_open = on_open
+        self._callbacks = callbacks
+        self._shown: list[StartRow] | None = None
         self._model = StartListModel(type_title, type_status)
 
         view = Adw.ToolbarView()
@@ -79,9 +186,10 @@ class StartPage(Adw.NavigationPage):
 
         self.search_entry = Gtk.SearchEntry(placeholder_text="Search workflows")
         self.search_entry.set_name("workflow-search")
-        self.search_entry.connect("search-changed", lambda _: self.refresh())
+        self.search_entry.connect("search-changed", lambda _: self.refresh(True))
         search_bar = Gtk.SearchBar(child=self.search_entry)
         search_bar.set_key_capture_widget(self)
+        self.search_bar = search_bar
         self.search_toggle.bind_property(
             "active",
             search_bar,
@@ -125,40 +233,40 @@ class StartPage(Adw.NavigationPage):
         self.set_child(view)
         self.refresh()
 
-    def refresh(self) -> None:
-        """Rebuild the rows from the store and the filter."""
+    def refresh(self, force: bool = False) -> None:
+        """Rebuild the rows from the store and the filter; unchanged rows are left alone, so a rename in progress survives the poller."""
         query = self.search_entry.get_text()
         rows = self._model.rows(
             self._list_workflows(), self._active, self._latest, query
         )
+        if not force and rows == self._shown:
+            return
+        if any(isinstance(c, WorkflowRow) and c.editing for c in self._row_widgets()):
+            return
+        self._shown = rows
         while (child := self.list_box.get_first_child()) is not None:
             self.list_box.remove(child)
         for row in rows:
-            widget = Adw.ActionRow(
-                title=GLib.markup_escape_text(row.name),
-                subtitle=GLib.markup_escape_text(
-                    row.error
-                    or " · ".join(
-                        p
-                        for p in (
-                            row.type_title,
-                            RESULT_TEXT[row.last_result],
-                            row.type_status,
-                            "Needs review" if row.needs_review else None,
-                        )
-                        if p
-                    )
-                ),
-                activatable=row.error is None,
-            )
-            widget.set_name(f"row-{row.workflow_id}")
-            widget.workflow_id = row.workflow_id
-            widget.update_property([Gtk.AccessibleProperty.LABEL], [row_label(row)])
-            self.list_box.append(widget)
+            self.list_box.append(WorkflowRow(row, self._callbacks))
         if rows or query:
             self.stack.set_visible_child_name("list")
         else:
             self.stack.set_visible_child_name("empty")
 
-    def _activated(self, _box: Gtk.ListBox, row: Adw.ActionRow) -> None:
-        self._on_open(row.workflow_id)
+    def _row_widgets(self) -> list[Gtk.Widget]:
+        out = []
+        child = self.list_box.get_first_child()
+        while child is not None:
+            out.append(child)
+            child = child.get_next_sibling()
+        return out
+
+    def row_for(self, workflow_id: str) -> WorkflowRow | None:
+        for child in self._row_widgets():
+            if isinstance(child, WorkflowRow) and child.workflow_id == workflow_id:
+                return child
+        return None
+
+    def _activated(self, _box: Gtk.ListBox, row: WorkflowRow) -> None:
+        if row.start_row.error is None:
+            self._callbacks.open(row.workflow_id)

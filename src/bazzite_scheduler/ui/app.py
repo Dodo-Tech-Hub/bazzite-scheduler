@@ -10,7 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib  # noqa: E402
 
 from bazzite_scheduler.actions import load_registry  # noqa: E402
-from bazzite_scheduler.engine.launch import RunOutcome  # noqa: E402
+from bazzite_scheduler.engine.launch import RunOutcome, active_run  # noqa: E402
 from bazzite_scheduler.engine.model import Workflow  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
@@ -44,6 +44,10 @@ class Application(Adw.Application):
         new.connect("activate", lambda *_: self.new_workflow())
         self.add_action(new)
         self.set_accels_for_action("app.new", ["<Control>n"])
+        import_action = Gio.SimpleAction.new("import", None)
+        import_action.connect("activate", lambda *_: self.import_workflow())
+        self.add_action(import_action)
+        self.set_accels_for_action("app.import", ["<Control>o"])
         show_run = Gio.SimpleAction.new("show-run", GLib.VariantType.new("s"))
         show_run.connect("activate", self._show_run)
         self.add_action(show_run)
@@ -97,15 +101,19 @@ class Application(Adw.Application):
         if self.window is not None:
             self.window.show_type_picker()
 
+    def import_workflow(self) -> None:
+        """Ctrl+O: choose a file and import it as an untrusted copy (FR-009)."""
+        self.activate()
+        if self.window is not None:
+            self.window.choose_import()
+
     def do_activate(self) -> None:
         if self.window is None:
             self.window = MainWindow(
                 self,
                 self.preferences,
                 self.list_workflows,
-                lambda workflow_id: (
-                    None
-                ),  # ponytail: polling of active runs arrives with the start view tasks.
+                active_run,
                 self.runs.latest,
                 self.store,
                 self.registry,
