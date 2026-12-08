@@ -63,6 +63,8 @@ module = [
     "bazzite_scheduler.ui.app",
     "bazzite_scheduler.ui.window",
     "bazzite_scheduler.ui.start_page",
+    "bazzite_scheduler.ui.type_picker",
     "bazzite_scheduler.ui.setting_rows",
+    "bazzite_scheduler.ui.card",
 ]
 disallow_subclassing_any = false
