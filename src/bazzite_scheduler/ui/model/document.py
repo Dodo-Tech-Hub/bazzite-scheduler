@@ -123,6 +123,91 @@ class SetSwitch:
                 return replace(action, show_when_run=self.value)
 
 
+def _index_of(workflow: Workflow, action_id: str) -> int:
+    for index, action in enumerate(workflow.actions):
+        if action.id == action_id:
+            return index
+    raise ValueError(f"There is no action {action_id} in this workflow.")
+
+
+@dataclass(frozen=True)
+class RemoveAction:
+    """Take one action out of the workflow (FR-039); never merged."""
+
+    action_id: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _index_of(workflow, self.action_id)
+        return replace(
+            workflow, actions=(*workflow.actions[:at], *workflow.actions[at + 1 :])
+        )
+
+
+@dataclass(frozen=True)
+class MoveAction:
+    """Put one action at `index` of the resulting list; past the ends means first or last (FR-035, FR-037)."""
+
+    action_id: str
+    index: int
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _index_of(workflow, self.action_id)
+        action = workflow.actions[at]
+        rest = [*workflow.actions[:at], *workflow.actions[at + 1 :]]
+        target = max(0, min(self.index, len(rest)))
+        rest.insert(target, action)
+        return replace(workflow, actions=tuple(rest))
+
+
+@dataclass(frozen=True)
+class DuplicateAction:
+    """Insert a copy with a new id below the original, with the same settings and switches (FR-036)."""
+
+    action_id: str
+    new_id: str = field(default_factory=_new_id)
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _index_of(workflow, self.action_id)
+        original = workflow.actions[at]
+        settings = {k: copy.deepcopy(v) for k, v in original.settings.items()}
+        copied = replace(original, id=self.new_id, settings=settings)
+        actions = (*workflow.actions[: at + 1], copied, *workflow.actions[at + 1 :])
+        return replace(workflow, actions=actions)
+
+
+@dataclass(frozen=True)
+class RenameAction:
+    """Give one card a custom title; an empty title clears it, and at most 100 characters are kept (US4.3)."""
+
+    action_id: str
+    title: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return ("title", self.action_id)
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        _index_of(workflow, self.action_id)
+        title = self.title.strip()[:MAX_NAME].strip() or None
+        actions = tuple(
+            replace(a, title=title) if a.id == self.action_id else a
+            for a in workflow.actions
+        )
+        return replace(workflow, actions=actions)
+
+
 @dataclass(frozen=True)
 class RenameWorkflow:
     """Set the workflow name: trimmed, blank means "Untitled Workflow", at most 100 characters (FR-015)."""
