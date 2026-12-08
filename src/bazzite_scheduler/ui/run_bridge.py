@@ -6,6 +6,7 @@
 import contextlib
 import queue
 import threading
+import time
 from collections.abc import Callable, Mapping
 from dataclasses import replace
 
@@ -74,9 +75,17 @@ class TriggerSyncer:
                 self._thread.start()
         self._queue.put(only)
 
-    def wait(self) -> None:
-        """Block until every request so far is done (tests, and before the app quits)."""
-        self._queue.join()
+    def wait(self, timeout: float | None = None) -> bool:
+        """Block until every request so far is done (tests, and before the app quits); False when `timeout` seconds passed first."""
+        if timeout is None:
+            self._queue.join()
+            return True
+        deadline = time.monotonic() + timeout
+        while self._queue.unfinished_tasks:
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(0.02)
+        return True
 
     def _work(self) -> None:
         while True:

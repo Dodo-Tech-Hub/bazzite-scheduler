@@ -26,6 +26,7 @@ from bazzite_scheduler.ui.run_bridge import RunBridge, TriggerSyncer  # noqa: E4
 from bazzite_scheduler.ui.window import MainWindow  # noqa: E402
 
 APP_ID = "io.github.dodotechhub.bazzitescheduler"
+SHUTDOWN_SYNC_SECONDS = 10.0
 
 
 class Application(Adw.Application):
@@ -51,6 +52,7 @@ class Application(Adw.Application):
         self._window: MainWindow | None = None
         self.about_dialog: Adw.AboutDialog | None = None
         self.connect("startup", self._on_startup)
+        self.connect("shutdown", self._on_shutdown)
         new = Gio.SimpleAction.new("new", None)
         new.connect("activate", lambda *_: self.new_workflow())
         self.add_action(new)
@@ -109,6 +111,10 @@ class Application(Adw.Application):
     def _on_startup(self, _app: Adw.Application) -> None:
         # Reconcile units with the stored workflows once per start, silently (001 research R26).
         self.syncer.sync_triggers(None)
+
+    def _on_shutdown(self, _app: Adw.Application) -> None:
+        # The last save may have queued a trigger sync; let it finish so the units match the file (bounded, so a stuck systemctl cannot hold the quit).
+        self.syncer.wait(SHUTDOWN_SYNC_SECONDS)
 
     def _run_finished(
         self, workflow_id: str, session: RunSession, outcome: RunOutcome | None
