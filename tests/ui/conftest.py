@@ -25,6 +25,33 @@ def gtk_display() -> None:
     except ImportError, ValueError:
         return
     Gtk.init_check()
+    record_accessible_properties(Gtk)
+
+
+# GTK_A11Y=none keeps the accessible state out of reach of AT-SPI, so every update_property call is also recorded here.
+ACCESSIBLE: dict[Any, dict[str, str]] = {}
+
+
+def record_accessible_properties(gtk: Any) -> None:
+    original = gtk.Accessible.update_property
+    if getattr(original, "recorded", False):
+        return
+
+    def update_property(self: Any, properties: Any, values: Any) -> None:
+        # Widgets are hashed by identity; the dict keeps them alive, which a short test session does not mind.
+        names = ACCESSIBLE.setdefault(self, {})
+        for prop, value in zip(properties, values, strict=True):
+            names[prop.value_nick] = value
+        original(self, properties, values)
+
+    update_property.recorded = True  # type: ignore[attr-defined]
+    gtk.Accessible.update_property = update_property
+
+
+@pytest.fixture
+def accessible() -> Callable[[Any], dict[str, str]]:
+    """The accessible properties set on a widget so far: {"label": ..., "description": ...}."""
+    return lambda widget: dict(ACCESSIBLE.get(widget, {}))
 
 
 @pytest.fixture
