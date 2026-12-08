@@ -67,5 +67,6 @@ module = [
     "bazzite_scheduler.ui.setting_rows",
     "bazzite_scheduler.ui.card",
     "bazzite_scheduler.ui.canvas",
+    "bazzite_scheduler.ui.library_pane",
 ]
 disallow_subclassing_any = false
