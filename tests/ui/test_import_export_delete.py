@@ -35,6 +35,14 @@ def save(store: Any, name: str = "Backup", **fields: Any) -> str:
     return workflow.id
 
 
+def exported(window: Any) -> Any:
+    """True once the async write ended: the window toasts "Workflow exported" in its callback, so the file is complete by then."""
+    return lambda: (
+        window.last_toast is not None
+        and window.last_toast.get_title() == "Workflow exported"
+    )
+
+
 def test_export_writes_json_without_secrets_or_run_records(
     window: Any, store: Any, wait_idle: Any, tmp_path: Path
 ) -> None:
@@ -47,8 +55,7 @@ def test_export_writes_json_without_secrets_or_run_records(
     store.runs.create(make_record(workflow_id, trigger=Trigger.EDITOR))
     target = tmp_path / "Backup.json"
     window.write_export(workflow_id, Gio.File.new_for_path(str(target)))
-    assert wait_idle(target.exists)
-    assert wait_idle(lambda: target.stat().st_size > 0)
+    assert wait_idle(exported(window), 10.0)
     data = json.loads(target.read_text())
     assert data["id"] == workflow_id
     assert data["variables"][0]["value"] == ""
@@ -67,7 +74,8 @@ def test_export_of_a_file_that_cannot_open_is_the_raw_file(
     store.path(workflow_id).write_bytes(raw)
     target = tmp_path / "raw.json"
     window.write_export(workflow_id, Gio.File.new_for_path(str(target)))
-    assert wait_idle(lambda: target.exists() and target.read_bytes() == raw)
+    assert wait_idle(exported(window), 10.0)
+    assert target.read_bytes() == raw
 
 
 def test_import_adds_a_needs_review_workflow_and_opens_it(
