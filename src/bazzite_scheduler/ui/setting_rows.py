@@ -260,6 +260,11 @@ class SettingRow:
             margin_end=12,
         )
         self.widget.append(self.error_label)
+        self.problem: str | None = None
+        # The validation message is announced when the focus leaves the row (FR-068).
+        leave = Gtk.EventControllerFocus()
+        leave.connect("leave", lambda _c: self._announce_problem())
+        self.widget.add_controller(leave)
 
     @property
     def help_shown(self) -> str:
@@ -283,7 +288,14 @@ class SettingRow:
         if not self._updating:
             self.ctx.set(value, text_like)
 
+    def _announce_problem(self) -> None:
+        # A secret's message is never read out, in case it quotes the value.
+        announce = getattr(self.widget.get_root(), "announce", None)
+        if self.problem and announce is not None and not self.field.secret:
+            announce(f"{self.field.label}: {self.problem}")
+
     def set_problem(self, text: str | None) -> None:
+        self.problem = text or None
         if text:
             self.row.add_css_class("error")
             self.error_label.set_label(text)
