@@ -1,6 +1,6 @@
 """The `editor` navigation page: header bar, library, canvas, bottom pane, and status line.
 
-The save failed banner and the Variables page of the bottom pane arrive with later tasks.
+The save failed banner arrives with a later task.
 """
 
 from collections.abc import Callable, Sequence
@@ -36,10 +36,13 @@ from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunSession,
     UiRunState,
 )
+from bazzite_scheduler.ui.model.variables import VariablesModel  # noqa: E402
 from bazzite_scheduler.ui.review_dialog import ReviewDialog  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
+from bazzite_scheduler.ui.setting_rows import insert_into_last_focused  # noqa: E402
 from bazzite_scheduler.ui.status_line import StatusBar  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, type_title  # noqa: E402
+from bazzite_scheduler.ui.variables_pane import VariablesPane  # noqa: E402
 
 PREFS_DELAY_MS = 400
 MERGE_REST_MS = 1000
@@ -100,7 +103,10 @@ class EditorPage(Adw.NavigationPage):
         self.model = CanvasModel(document, registry, self.session, triggers.TYPE_RULES)
         self.model.collapsed = set(collapsed or ())
         self.model.selected = selected
-        self.library_model = LibraryModel(registry, prefs.library_category)
+        self.library_model = LibraryModel(
+            registry, prefs.library_category, lambda: document.workflow.variables
+        )
+        self.variables_model = VariablesModel(document, registry, triggers.TYPE_RULES)
         self.context = EditorContext(document, registry, document.apply)
         self._category = self.library_model.category
         self._merge_timer = 0
@@ -169,6 +175,7 @@ class EditorPage(Adw.NavigationPage):
             self.add_action,
             lambda expanded: update_prefs(description_expanded=expanded),
             prefs.description_expanded,
+            self.insert_variable,
         )
         self.canvas = Canvas(
             self.model,
@@ -183,6 +190,8 @@ class EditorPage(Adw.NavigationPage):
         self.bottom_stack = Adw.ViewStack()
         self.bottom_stack.set_name("bottom-stack")
         self.bottom_stack.add_titled(self.log_pane, "log", "Log")
+        self.variables_pane = VariablesPane(self.variables_model)
+        self.bottom_stack.add_titled(self.variables_pane, "variables", "Variables")
         self.bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.bottom.set_name("bottom-pane")
         self.bottom.append(
@@ -241,6 +250,10 @@ class EditorPage(Adw.NavigationPage):
         self._unsubscribes = [self.session.watch(document)]
         self._unsubscribes.append(document.subscribe(self._document_changed))
         self._unsubscribes.append(document.subscribe_edits(self._restart_merge_rest))
+        self._unsubscribes.append(document.subscribe_edits(self._variables_changed))
+        self._unsubscribes.append(
+            self.variables_model.subscribe(self.variables_pane.refresh)
+        )
         self._unsubscribes.append(self.session.subscribe(self._session_changed))
         self.library_model.subscribe(self._library_changed)
         self._last_state = self.session.state
@@ -255,9 +268,21 @@ class EditorPage(Adw.NavigationPage):
             self._category = model.category
             self._update_prefs(library_category=model.category)
 
+    def _variables_changed(self) -> None:
+        self.variables_pane.refresh()
+        self.library.refresh()
+
+    def insert_variable(self, token: str) -> bool:
+        """`${name}` into the text setting that had the focus last (US6.3); says so when there is none."""
+        if insert_into_last_focused(token):
+            return True
+        self._say("Click a text setting first, then insert the variable.")
+        return False
+
     # Header
 
     def _document_changed(self) -> None:
+        self.variables_pane.set_editable(not self.document.read_only)
         self._refresh_status()
         self.banner.set_revealed(self.document.workflow.trust is Trust.UNTRUSTED)
         self.run_state_changed()
