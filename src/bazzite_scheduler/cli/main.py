@@ -16,7 +16,7 @@ from bazzite_scheduler.cli.output import (
     json_document,
 )
 from bazzite_scheduler.engine.launch import start_run
-from bazzite_scheduler.engine.model import Trigger
+from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
     WorkflowNotFound,
@@ -62,6 +62,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("workflow", metavar="<workflow-id|path>")
     run.add_argument(
+        "-i",
+        dest="inputs",
+        action="append",
+        default=[],
+        metavar="TEXT",
+        help="add one text item (repeatable); '-i -' reads stdin, one item per line",
+    )
+    run.add_argument(
         "-v", "--verbose", action="store_true", help="show progress on stderr"
     )
     run.add_argument(
@@ -77,7 +85,29 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _run(args: argparse.Namespace) -> int:
+def _input_items(args: argparse.Namespace, paths: list[str]) -> ItemList | str:
+    """The run's input items, or a usage error message."""
+    if paths and args.inputs:
+        return "-i cannot be combined with file arguments after --."
+    if paths:
+        return ItemList.of(
+            Kind.FILE,
+            (p if os.path.isabs(p) else os.path.join(os.getcwd(), p) for p in paths),
+        )
+    if not args.inputs:
+        return NO_ITEMS
+    if args.inputs.count("-") > 1:
+        return "-i - can be used only once."
+    values: list[str] = []
+    for entry in args.inputs:
+        values.extend(sys.stdin.read().splitlines() if entry == "-" else [entry])
+    return ItemList.of(Kind.TEXT, values)
+
+
+def _run(args: argparse.Namespace, paths: list[str]) -> int:
+    items = _input_items(args, paths)
+    if isinstance(items, str):
+        return _fail(items, 2)
     observers: list[Any] = []
     if args.verbose:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
@@ -88,6 +118,7 @@ def _run(args: argparse.Namespace) -> int:
             args.workflow,
             registry=load_registry(),
             trigger=Trigger.COMMAND_LINE,
+            items=items,
             observers=observers,
             working_dir=Path.cwd(),
         )
@@ -131,12 +162,18 @@ def _list(args: argparse.Namespace) -> int:
 
 def main(argv: Sequence[str]) -> int:
     parser = build_parser()
+    arguments = list(argv)
+    paths: list[str] = []
+    if "--" in arguments:  # everything after the first `--` is a file item
+        split = arguments.index("--")
+        arguments, paths = arguments[:split], arguments[split + 1 :]
     try:
-        args = parser.parse_args(list(argv))
+        args = parser.parse_args(arguments)
     except SystemExit as exit_request:
         return exit_request.code if isinstance(exit_request.code, int) else 2
     if args.command is None:
         parser.print_usage(sys.stderr)
         return 2
-    handlers = {"run": _run, "list": _list}
-    return handlers[args.command](args)
+    if args.command == "run":
+        return _run(args, paths)
+    return _list(args)

@@ -4,8 +4,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from bazzite_scheduler.engine import kinds
 from bazzite_scheduler.engine.contract import ActionDefinition, FieldType, SettingField
-from bazzite_scheduler.engine.model import Action, SettingValue, Workflow, is_uuid
+from bazzite_scheduler.engine.model import Action, Kind, SettingValue, Workflow, is_uuid
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import NAME_PATTERN
 
@@ -17,6 +18,7 @@ class IssueCode(StrEnum):
     UNKNOWN_SETTING = "unknown_setting"
     BAD_SETTING_VALUE = "bad_setting_value"
     SHOW_WHEN_RUN_NOT_ALLOWED = "show_when_run_not_allowed"
+    KIND_MISMATCH = "kind_mismatch"
 
 
 @dataclass(frozen=True)
@@ -130,6 +132,91 @@ def _setting_issues(
     return issues
 
 
+class JunctionState(StrEnum):
+    MATCH = "match"
+    CONVERTED = "converted"
+    MISMATCH = "mismatch"
+    IGNORED = "ignored"
+    NO_INPUT = "no_input"
+    NONE = "none"
+
+
+@dataclass(frozen=True)
+class Junction:
+    """What the input of one action looks like: its provider, the kinds, and a state."""
+
+    action_index: int
+    provider_index: int | None
+    state: JunctionState
+    provided: Kind | None
+    accepts: frozenset[Kind]
+
+
+def junctions(workflow: Workflow, registry: Registry) -> list[Junction]:
+    """One junction per action, comparing it with the nearest enabled provider above."""
+    result: list[Junction] = []
+    provider: int | None = None
+    provided: Kind | None = None
+    for index, action in enumerate(workflow.actions):
+        definition = registry.get(action.definition)
+        if definition is None or action.disabled:
+            result.append(
+                Junction(index, provider, JunctionState.NONE, provided, frozenset())
+            )
+            continue
+        accepts = definition.accepts
+        if action.ignore_input:
+            state = JunctionState.IGNORED
+        elif not accepts:
+            state = JunctionState.NONE
+        elif provider is None or provided is None:
+            state = (
+                JunctionState.NONE
+                if definition.input_optional
+                else JunctionState.NO_INPUT
+            )
+        else:
+            step = kinds.resolve(provided, accepts).step
+            state = {
+                kinds.Step.PASS: JunctionState.MATCH,
+                kinds.Step.RELABEL: JunctionState.MATCH,
+                kinds.Step.CONVERT: JunctionState.CONVERTED,
+                kinds.Step.MISMATCH: JunctionState.MISMATCH,
+            }[step]
+        result.append(Junction(index, provider, state, provided, accepts))
+        provider, provided = index, definition.provides
+    return result
+
+
+def _mismatch_issues(workflow: Workflow, registry: Registry) -> list[Issue]:
+    issues: list[Issue] = []
+    for junction in junctions(workflow, registry):
+        if (
+            junction.state is not JunctionState.MISMATCH
+            or junction.provider_index is None
+        ):
+            continue
+        provider = workflow.actions[junction.provider_index]
+        consumer = workflow.actions[junction.action_index]
+        provided = junction.provided.value if junction.provided else "no"
+        wanted = " or ".join(sorted(k.value for k in junction.accepts))
+        provider_label = action_label(
+            junction.provider_index, provider, registry.get(provider.definition)
+        )
+        consumer_label = action_label(
+            junction.action_index, consumer, registry.get(consumer.definition)
+        )
+        issues.append(
+            Issue(
+                IssueCode.KIND_MISMATCH,
+                f"{consumer_label} cannot use what {provider_label} provides "
+                f"({provided} items, but it accepts only {wanted}).",
+                junction.action_index,
+            )
+        )
+    return issues
+
+
 def check(workflow: Workflow, registry: Registry) -> list[Issue]:
     """Every issue of the workflow; a workflow with a blocking issue does not run."""
     issues: list[Issue] = []
@@ -163,6 +250,7 @@ def check(workflow: Workflow, registry: Registry) -> list[Issue]:
                 )
             )
         issues.extend(_setting_issues(index, action, definition))
+    issues.extend(_mismatch_issues(workflow, registry))
     return issues
 
 

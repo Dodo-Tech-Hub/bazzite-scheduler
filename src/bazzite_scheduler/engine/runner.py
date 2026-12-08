@@ -8,7 +8,7 @@ from datetime import datetime
 from pathlib import Path
 from types import MappingProxyType
 
-from bazzite_scheduler.engine import events
+from bazzite_scheduler.engine import events, kinds
 from bazzite_scheduler.engine.checks import action_label, action_name
 from bazzite_scheduler.engine.contract import (
     ActionDefinition,
@@ -22,6 +22,7 @@ from bazzite_scheduler.engine.model import (
     ActionLog,
     ActionOutcome,
     ItemList,
+    Kind,
     LogEntry,
     LogLevel,
     Reason,
@@ -214,6 +215,53 @@ class _Run:
         values.update(action.settings)
         return MappingProxyType(values)
 
+    def _prepare_input(
+        self, definition: ActionDefinition, action: Action, items: ItemList
+    ) -> tuple[ItemList, tuple[Kind, Kind] | None, str | None]:
+        """The items the action receives, the converter used, or why it cannot receive them."""
+        if not definition.accepts or action.ignore_input:
+            return ItemList.empty(), None, None
+        if not items.values:
+            return items, None, None
+        resolution = kinds.resolve(items.kind, definition.accepts)
+        match resolution.step:
+            case kinds.Step.PASS:
+                return items, None, None
+            case kinds.Step.RELABEL:
+                return kinds.relabel(items), None, None
+            case kinds.Step.CONVERT:
+                assert resolution.target is not None  # noqa: S101
+                try:
+                    converted = kinds.convert(
+                        items, resolution.target, self.working_dir
+                    )
+                except kinds.ConversionError as error:
+                    return items, None, str(error)
+                return converted, (items.kind, resolution.target), None
+            case _:
+                wanted = " or ".join(sorted(k.value for k in definition.accepts))
+                return (
+                    items,
+                    None,
+                    (
+                        f"The items are {items.kind.value}, but this action accepts only {wanted}."
+                    ),
+                )
+
+    @staticmethod
+    def _wrong_kind(definition: ActionDefinition, output: ItemList) -> str | None:
+        if not output.values or definition.provides is None:
+            return None
+        expected = definition.provides
+        if output.kind is Kind.ANY or (
+            expected is not Kind.ANY and output.kind is not expected
+        ):
+            return (
+                f"The action returned the wrong kind of items "
+                f"({output.kind.value} instead of {expected.value})."
+            )
+        return None
+
     def _run_action(
         self,
         index: int,
@@ -222,54 +270,62 @@ class _Run:
         name: str,
         items: ItemList,
     ) -> ItemList:
+        received, conversion, message = self._prepare_input(definition, action, items)
         started = now()
         began = time.monotonic()
         self.sink.emit(
             events.ActionStarted(
-                self.run_id, started, index, action.id, name, len(items.values)
+                self.run_id, started, index, action.id, name, len(received.values)
             )
         )
-        message: str | None = None
-        output = ItemList.empty()
-        try:
-            returned = definition.run(
-                items, self._settings(action, definition), _Context(self, index)
-            )
-            if not isinstance(returned, ItemList):
-                message = "The action returned something that is not a list of items."
-            else:
-                output = (
-                    returned if definition.provides is not None else ItemList.empty()
+        if conversion is not None:
+            self.sink.emit(
+                events.ConversionApplied(
+                    self.run_id, now(), index, conversion[0], conversion[1]
                 )
-        except ActionError as error:
-            message = str(error)
-        except Exception as error:
-            self.log(index, f"Internal error: {type(error).__name__}", LogLevel.ERROR)
-            message = INTERNAL_ERROR
+            )
+            self.log(index, f"Converted {conversion[0].value} to {conversion[1].value}")
+        output = ItemList.empty()
+        if message is None:
+            try:
+                returned = definition.run(
+                    received, self._settings(action, definition), _Context(self, index)
+                )
+                if not isinstance(returned, ItemList):
+                    message = (
+                        "The action returned something that is not a list of items."
+                    )
+                else:
+                    message = self._wrong_kind(definition, returned)
+                    if definition.provides is not None:
+                        output = returned
+            except ActionError as error:
+                message = str(error)
+            except Exception as error:
+                self.log(
+                    index, f"Internal error: {type(error).__name__}", LogLevel.ERROR
+                )
+                message = INTERNAL_ERROR
         ended = now()
         duration = round((time.monotonic() - began) * 1000)
+        base = replace(
+            self.logs[index],
+            started=started,
+            ended=ended,
+            duration_ms=duration,
+            input_count=len(received.values),
+            conversion=conversion,
+        )
         if message is not None:
             self.logs[index] = replace(
-                self.logs[index],
-                outcome=ActionOutcome.FAILED,
-                started=started,
-                ended=ended,
-                duration_ms=duration,
-                input_count=len(items.values),
-                message=message,
+                base, outcome=ActionOutcome.FAILED, message=message
             )
             self.sink.emit(
                 events.ActionFailed(self.run_id, ended, index, duration, message)
             )
             raise _ActionFailure(message)
         self.logs[index] = replace(
-            self.logs[index],
-            outcome=ActionOutcome.SUCCEEDED,
-            started=started,
-            ended=ended,
-            duration_ms=duration,
-            input_count=len(items.values),
-            output_count=len(output.values),
+            base, outcome=ActionOutcome.SUCCEEDED, output_count=len(output.values)
         )
         self.sink.emit(
             events.ActionFinished(self.run_id, ended, index, duration, output)
