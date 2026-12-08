@@ -4,6 +4,7 @@ Rows know nothing about documents: they read and write through `RowContext` call
 """
 
 import threading
+import weakref
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from functools import partial
@@ -19,12 +20,14 @@ from bazzite_scheduler.actions.apps import InstalledApp, installed_apps  # noqa:
 from bazzite_scheduler.actions.file_rules import TESTS  # noqa: E402
 from bazzite_scheduler.engine.contract import SettingField  # noqa: E402
 from bazzite_scheduler.engine.model import SettingValue  # noqa: E402
+from bazzite_scheduler.engine.variables import BUILTINS  # noqa: E402
 from bazzite_scheduler.ui.model.settings_form import (  # noqa: E402
     PROPERTIES,
     RULE_KINDS,
     ControlKind,
     RuleParts,
     control_for,
+    has_insert_variable,
     join_rule,
     split_rule,
     with_property,
@@ -62,6 +65,139 @@ class RowContext:
     workflows: Callable[
         [], Sequence[tuple[str, str]]
     ]  # (id, name) of the other saved workflows
+
+
+def variable_token(name: str) -> str:
+    """The text that stands for a variable inside a setting."""
+    return f"${{{name}}}"
+
+
+class InsertTarget:
+    """A text control that can take `${name}` at its cursor; remembered when it gets the focus (US6.3)."""
+
+    def __init__(
+        self, widget: Gtk.Widget, insert: Callable[[Gtk.Widget, str], None]
+    ) -> None:
+        self._widget = weakref.ref(widget)
+        self._insert = insert
+
+    def insert(self, text: str) -> bool:
+        widget = self._widget()
+        if widget is None or not widget.get_mapped() or not widget.is_sensitive():
+            return False
+        self._insert(widget, text)
+        return True
+
+
+# ponytail: one remembered target for the whole app, enough while one editor window shows at a time; make it per window when a second editor can be open.
+_last_target: weakref.ref[InsertTarget] | None = None
+
+
+def _insert_in_editable(widget: Gtk.Widget, text: str) -> None:
+    position = widget.get_position()
+    widget.set_position(widget.insert_text(text, position))
+
+
+def _insert_variable_in(editable: Gtk.Widget, name: str) -> None:
+    _insert_in_editable(editable, variable_token(name))
+
+
+def _insert_in_buffer(widget: Gtk.Widget, text: str) -> None:
+    widget.get_buffer().insert_at_cursor(text, -1)
+
+
+def remember_focus(
+    widget: Gtk.Widget, insert: Callable[[Gtk.Widget, str], None]
+) -> InsertTarget:
+    """Make `widget` the target of "insert into the last focused text setting" whenever it gets the focus."""
+    target = InsertTarget(widget, insert)
+    # The widget keeps its target alive; the module only holds a weak reference.
+    widget._insert_target = target
+    focus = Gtk.EventControllerFocus()
+
+    def entered(_controller: Gtk.EventControllerFocus) -> None:
+        global _last_target
+        _last_target = weakref.ref(target)
+
+    focus.connect("enter", entered)
+    widget.add_controller(focus)
+    return target
+
+
+def insert_into_last_focused(text: str) -> bool:
+    """Insert `text` into the text setting that had the focus last; False when there is none to take it."""
+    target = _last_target() if _last_target is not None else None
+    return target.insert(text) if target is not None else False
+
+
+class InsertVariableButton(Gtk.MenuButton):
+    """Insert Variable: a popover with a search field and the workflow's variables, then the built-in ones (FR-032)."""
+
+    def __init__(
+        self,
+        label: str,
+        names: Callable[[], Sequence[str]],
+        pick: Callable[[str], None],
+    ) -> None:
+        super().__init__(
+            icon_name="insert-text-symbolic",
+            valign=Gtk.Align.CENTER,
+            css_classes=["flat"],
+        )
+        self._names = names
+        self._pick = pick
+        self.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Insert Variable into {label}"]
+        )
+        self.set_tooltip_text("Insert Variable")
+        self.search = Gtk.SearchEntry(placeholder_text="Search variables")
+        self.list = Gtk.ListBox(
+            selection_mode=Gtk.SelectionMode.NONE, css_classes=["navigation-sidebar"]
+        )
+        self.list.set_filter_func(self._matches)
+        self.list.connect("row-activated", lambda _l, row: self.pick(row.variable))
+        self.search.connect("search-changed", lambda _s: self.list.invalidate_filter())
+        box = Gtk.Box(
+            orientation=Gtk.Orientation.VERTICAL,
+            spacing=6,
+            margin_top=6,
+            margin_bottom=6,
+            margin_start=6,
+            margin_end=6,
+        )
+        box.append(self.search)
+        box.append(
+            Gtk.ScrolledWindow(
+                child=self.list, min_content_height=200, min_content_width=260
+            )
+        )
+        self.popover = Gtk.Popover(child=box)
+        self.set_popover(self.popover)
+        self.popover.connect("show", lambda _p: self.refill())
+
+    def _matches(self, row: Gtk.ListBoxRow) -> bool:
+        needle = self.search.get_text().strip().casefold()
+        return not needle or needle in row.variable.casefold()
+
+    def refill(self) -> None:
+        """List the workflow's variables, then the built-in ones; called each time the popover opens."""
+        while (child := self.list.get_first_child()) is not None:
+            self.list.remove(child)
+        workflow = list(self._names())
+        for name, group in (
+            *((n, "Workflow") for n in workflow),
+            *((n, "Built-in") for n in BUILTINS if n not in workflow),
+        ):
+            row = Adw.ActionRow(
+                title=name, subtitle=group, use_markup=False, activatable=True
+            )
+            row.variable = name
+            self.list.append(row)
+        self.search.set_text("")
+
+    def pick(self, name: str) -> None:
+        self.popover.popdown()
+        self._pick(name)
 
 
 def _escaped(row: Any) -> None:
@@ -182,6 +318,14 @@ class EntrySettingRow(SettingRow):
         self.kind = kind
         row.connect("changed", lambda r: self.commit(r.get_text(), True))
         self._end_merge_on_leave(row)
+        if kind is not ControlKind.PASSWORD_ENTRY and has_insert_variable(field):
+            remember_focus(row, _insert_in_editable)
+            self.insert_button = InsertVariableButton(
+                field.label,
+                ctx.variables,
+                lambda name: _insert_in_editable(row, variable_token(name)),
+            )
+            row.add_suffix(self.insert_button)
         if kind in (ControlKind.FILE, ControlKind.FOLDER):
             choose = Gtk.Button(label="Choose…", valign=Gtk.Align.CENTER)
             choose.update_property(
@@ -229,7 +373,11 @@ class TextViewSettingRow(SettingRow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
         for side in ("top", "bottom", "start", "end"):
             getattr(box, f"set_margin_{side}")(12 if side in ("start", "end") else 8)
-        label = Gtk.Label(label=field.label, xalign=0, css_classes=["heading"])
+        label = Gtk.Label(
+            label=field.label, xalign=0, hexpand=True, css_classes=["heading"]
+        )
+        header = Gtk.Box(spacing=6)
+        header.append(label)
         self.view = Gtk.TextView(
             wrap_mode=Gtk.WrapMode.WORD_CHAR,
             monospace=kind is ControlKind.SCRIPT,
@@ -243,7 +391,7 @@ class TextViewSettingRow(SettingRow):
         scrolled = Gtk.ScrolledWindow(
             child=self.view, min_content_height=90, has_frame=True
         )
-        box.append(label)
+        box.append(header)
         box.append(scrolled)
         row.set_child(box)
         super().__init__(field, ctx, row)
@@ -251,6 +399,15 @@ class TextViewSettingRow(SettingRow):
             "changed", lambda b: self.commit(self._text(b), True)
         )
         self._end_merge_on_leave(self.view)
+        self.insert_button: InsertVariableButton | None = None
+        if kind is ControlKind.MULTILINE and has_insert_variable(field):
+            remember_focus(self.view, _insert_in_buffer)
+            self.insert_button = InsertVariableButton(
+                field.label,
+                ctx.variables,
+                lambda name: _insert_in_buffer(self.view, variable_token(name)),
+            )
+            header.append(self.insert_button)
 
     @staticmethod
     def _text(buffer: Gtk.TextBuffer) -> str:
@@ -407,6 +564,17 @@ class PathListSettingRow(ListSettingRow):
             self._add(row)
         self._add_button_row("Add Files…", lambda: self._add_paths(False))
         self._add_button_row("Add Folders…", lambda: self._add_paths(True))
+        if has_insert_variable(self.field):
+            # A path in the list is not editable text, so a variable joins it as a new entry.
+            row = Adw.ActionRow(title="Add Variable…")
+            row.add_prefix(Gtk.Image(icon_name="insert-text-symbolic"))
+            self._add_variable_button = InsertVariableButton(
+                self.field.label,
+                self.ctx.variables,
+                lambda name: self.commit([*self._current(), variable_token(name)]),
+            )
+            row.add_suffix(self._add_variable_button)
+            self._add(row)
 
     def _remove(self, path: str) -> None:
         paths = self._current()
@@ -458,6 +626,15 @@ class TextListSettingRow(ListSettingRow):
         entry.set_text(text)
         entry.connect("changed", lambda e, i=index: self._edited(i, e.get_text()))
         self._end_merge_on_leave(entry)
+        if has_insert_variable(self.field):
+            remember_focus(entry, _insert_in_editable)
+            entry.add_suffix(
+                InsertVariableButton(
+                    f"{self.field.label} {index + 1}",
+                    self.ctx.variables,
+                    partial(_insert_variable_in, entry),
+                )
+            )
         entry.add_suffix(
             _remove_button(
                 f"Remove {self.field.label} {index + 1}",

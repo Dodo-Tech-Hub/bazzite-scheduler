@@ -22,10 +22,12 @@ def test_file_and_folder_rows_keep_an_editable_path_and_a_choose_button() -> Non
 
 def test_path_list_shows_one_row_per_path_and_removes() -> None:
     row, state = make_row(setting("path_list", default=[]), ["/a", "/b"])
-    assert len(row._children) == 2 + 2  # two paths, Add Files, Add Folders
+    assert (
+        len(row._children) == 2 + 3
+    )  # two paths, Add Files, Add Folders, Add Variable
     row._remove("/a")
     assert state.sets[-1] == (["/b"], False)
-    assert len(row._children) == 1 + 2
+    assert len(row._children) == 1 + 3
 
 
 def test_text_list_edits_adds_and_removes_entries() -> None:
