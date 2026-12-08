@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "The GTK 4 / libadwaita desktop window that imitates the macOS Automator layout where possible and follows the GNOME HIG where that suits Linux better: workflow list and opening workflows, import and export, new-workflow type picker (Manual and Scheduled in the MVP), library pane (Actions and Variables, categories, search, description), workflow canvas of stacked action cards with connection notches, card header, body, footer and menu, drag and keyboard editing, type header bar, bottom Log and Variables pane, Run, Step and Stop toolbar, status line, Show when run dialog, run feedback on cards, autosave, untrusted-import review, keyboard and screen reader use, light and dark styles, 1280x800 minimum and narrow-width behavior, undo and redo."
 

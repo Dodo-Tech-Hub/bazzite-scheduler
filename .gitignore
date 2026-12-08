@@ -6,8 +6,10 @@ __pycache__/
 *.pyc
 .tools/
 .security-audit/
+build/
 build-dir/
 .flatpak-builder/
 .mypy_cache/
 .pytest_cache/
 .ruff_cache/
+*.egg-info/

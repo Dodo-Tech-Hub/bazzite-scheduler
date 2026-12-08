@@ -56,3 +56,11 @@ def test_host_data_home(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
 
 def test_systemd_user_unit_dir(tmp_path: Path) -> None:
     assert paths.systemd_user_unit_dir() == tmp_path / "home/.config/systemd/user"
+
+
+def test_config_home_uses_xdg_then_home(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    assert paths.config_home() == tmp_path / "xdg-config" / "bazzite-scheduler"
+    monkeypatch.delenv("XDG_CONFIG_HOME")
+    assert paths.config_home() == tmp_path / "home" / ".config/bazzite-scheduler"

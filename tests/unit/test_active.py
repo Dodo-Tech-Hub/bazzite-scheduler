@@ -157,3 +157,13 @@ def test_a_symlinked_lock_file_is_not_followed(tmp_path: Path) -> None:
     with pytest.raises(OSError):
         lock.acquire(new_id(), STAMP)
     assert victim.read_text() == "keep me"
+
+
+@pytest.mark.parametrize("bad", ["../x", "a/b", "wf-1", "", "A" * 36, "x\x00y"])
+def test_a_workflow_id_that_is_not_a_uuid_never_reaches_a_file_name(bad: str) -> None:
+    with pytest.raises(ValueError):
+        RunLock(bad)
+    with pytest.raises(ValueError):
+        active_run(bad)
+    with pytest.raises(ValueError):
+        request_stop(bad, new_id())

@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "id": "c3d4e5f6-0003-4000-8000-000000000001",
+  "name": "Two Cards",
+  "type": "manual",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000001",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "hello"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000002",
+      "definition": "test.run-command",
+      "definition_version": 1,
+      "settings": {
+        "program": "echo",
+        "arguments": [
+          "done"
+        ]
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {},
+  "created": "2026-12-08T10:00:00.000+01:00",
+  "modified": "2026-12-08T10:00:00.000+01:00"
+}

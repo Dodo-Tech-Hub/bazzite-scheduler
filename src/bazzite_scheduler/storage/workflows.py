@@ -343,7 +343,12 @@ class WorkflowStore:
 
     def export_bytes(self, id: str, registry: Registry) -> bytes:
         """The workflow with every secret variable and secret Text setting left empty (FR-058)."""
-        document = workflow_to_dict(self.load(id))
+        return self.export_workflow(self.load(id), registry)
+
+    @staticmethod
+    def export_workflow(workflow: Workflow, registry: Registry) -> bytes:
+        """The same export for a workflow held in memory (the editor's unsaved copy)."""
+        document = workflow_to_dict(workflow)
         for variable in document["variables"]:
             if variable["secret"]:
                 variable["value"] = ""

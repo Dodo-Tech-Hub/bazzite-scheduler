@@ -19,14 +19,16 @@ dev = ["pytest", "ruff", "mypy"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-bazzite_scheduler = ["storage/schemas/*.json"]
+bazzite_scheduler = ["storage/schemas/*.json", "ui/style.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+filterwarnings = ["ignore::DeprecationWarning:gi.events"]
 markers = [
     "bazzite: needs the Bazzite test machine",
     "removable_drive: needs a removable drive",
+    "ui: widget test, skipped unless gi with Gtk 4 and Adw 1 is importable",
 ]
 
 [tool.ruff]
@@ -41,6 +43,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "S607", "S105", "S106", "S108"]
+"tests/ui/**" = ["E402"]
 
 [tool.mypy]
 strict = true
@@ -50,5 +53,26 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # PyGObject ships no stubs; it exists only in the Flatpak runtime
+# ponytail: pygobject-stubs does not build under uv (its sdist needs the custom option --config=Gtk4,Gdk4 that uv cannot pass), so gi stays untyped, revisit when the stubs ship a wheel with Gtk4.
 module = ["gi", "gi.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Widgets subclass untyped gi classes.
+module = [
+    "bazzite_scheduler.ui.app",
+    "bazzite_scheduler.ui.window",
+    "bazzite_scheduler.ui.start_page",
+    "bazzite_scheduler.ui.type_picker",
+    "bazzite_scheduler.ui.setting_rows",
+    "bazzite_scheduler.ui.card",
+    "bazzite_scheduler.ui.canvas",
+    "bazzite_scheduler.ui.library_pane",
+    "bazzite_scheduler.ui.editor_page",
+    "bazzite_scheduler.ui.log_pane",
+    "bazzite_scheduler.ui.status_line",
+    "bazzite_scheduler.ui.review_dialog",
+    "bazzite_scheduler.ui.variables_pane",
+    "bazzite_scheduler.ui.run_dialogs",
+]
+disallow_subclassing_any = false

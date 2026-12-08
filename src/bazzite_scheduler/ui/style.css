@@ -1,0 +1,49 @@
+/* Only libadwaita named colors, so light, dark, and high contrast follow the system. */
+row.card {
+  background-color: @card_bg_color;
+  border: 1px solid alpha(currentColor, 0.15);
+  border-radius: 12px;
+  margin: 6px 0;
+}
+
+row.card:selected {
+  background-color: alpha(@accent_bg_color, 0.12);
+  border-color: @accent_color;
+}
+
+row.card.disabled-card {
+  opacity: 0.55;
+}
+
+row.card.drop-before {
+  border-top: 3px solid @accent_color;
+}
+
+row.card.drop-after {
+  border-bottom: 3px solid @accent_color;
+}
+
+.notch {
+  border-radius: 999px;
+  padding: 2px 10px;
+  margin: 2px 0;
+  background-color: alpha(currentColor, 0.08);
+}
+
+.notch.converted {
+  background-color: alpha(@accent_bg_color, 0.2);
+  color: @accent_color;
+}
+
+.notch.warning {
+  background-color: alpha(@warning_bg_color, 0.25);
+  color: @warning_color;
+}
+
+.notch.neutral {
+  opacity: 0.7;
+}
+
+.callout {
+  color: @warning_color;
+}

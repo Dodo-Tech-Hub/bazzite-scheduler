@@ -8,10 +8,18 @@ import stat
 import time
 from pathlib import Path
 
+from bazzite_scheduler.engine.model import is_uuid
 from bazzite_scheduler.storage.atomic import make_dir, write_atomic
 from bazzite_scheduler.storage.paths import runtime_dir
 
 RETRY_STEP = 0.05
+
+
+def _checked(workflow_id: str) -> str:
+    """The id is part of a file name in the runtime folder, so only a real workflow id (a UUID) may reach it."""
+    if not is_uuid(workflow_id):
+        raise ValueError("Not a workflow id.")
+    return workflow_id
 
 
 def _folder(root: Path | None) -> Path:
@@ -32,7 +40,7 @@ class RunLock:
     """Holds `<workflow-id>.lock` with `flock` for the whole run; the kernel frees it on death."""
 
     def __init__(self, workflow_id: str, root: Path | None = None) -> None:
-        self.path = _folder(root) / f"{workflow_id}.lock"
+        self.path = _folder(root) / f"{_checked(workflow_id)}.lock"
         self.stop_path = self.path.with_suffix(".stop")
         self._descriptor: int | None = None
 
@@ -77,7 +85,7 @@ def active_run(workflow_id: str, root: Path | None = None) -> str | None:
 
     ponytail: probes with a shared lock, so a start may briefly see it taken, `start_run` retries for 0.5 s.
     """
-    path = _folder(root) / f"{workflow_id}.lock"
+    path = _folder(root) / f"{_checked(workflow_id)}.lock"
     try:
         descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
     except FileNotFoundError:
@@ -103,7 +111,7 @@ def _holder(descriptor: int) -> str:
 
 
 def request_stop(workflow_id: str, run_id: str, root: Path | None = None) -> None:
-    write_atomic(_folder(root) / f"{workflow_id}.stop", run_id.encode())
+    write_atomic(_folder(root) / f"{_checked(workflow_id)}.stop", run_id.encode())
 
 
 def wait_until_free(workflow_id: str, timeout: float, root: Path | None = None) -> bool:
