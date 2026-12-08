@@ -47,3 +47,8 @@ strict = true
 files = ["src", "tests"]
 python_version = "3.14"
 mypy_path = "src"
+
+[[tool.mypy.overrides]]
+# PyGObject ships no stubs; it exists only in the Flatpak runtime
+module = ["gi", "gi.*"]
+ignore_missing_imports = true

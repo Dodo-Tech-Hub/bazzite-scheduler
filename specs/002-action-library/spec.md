@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "The built-in actions shipped in the MVP, grouped in categories (Files and Folders, Text, Internet, Apps and System, Utilities, Notifications and Dialogs, Flow Control, Variables). For each action: category, description, accepted and provided item kinds, settings with defaults, behavior per item, edge cases, whether it needs a person, whether it runs on the host, and the Flatpak permission or portal it needs. Decide the `--filesystem=home` question."
 

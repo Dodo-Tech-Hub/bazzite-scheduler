@@ -6,6 +6,17 @@ command: bazzite-scheduler
 finish-args:
   # 001 host bridge; later features append theirs
   - --talk-name=org.freedesktop.Flatpak
+  # 002 action library
+  - --filesystem=home
+  - --filesystem=/run/media
+  - --filesystem=/var/mnt
+  # Download URLs
+  - --share=network
+  # question dialog window
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
 modules:
   - name: bazzite-scheduler
     buildsystem: simple

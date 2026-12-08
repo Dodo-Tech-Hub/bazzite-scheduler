@@ -46,3 +46,10 @@ def run_cli(
         env=environment,
         check=False,
     )
+
+
+def install_fixture_for_home(name: str, folder: str) -> str:
+    """Install a fixture whose paths use `@HOME@` for the test home folder."""
+    text = (FIXTURES / folder / name).read_text(encoding="utf-8")
+    data: dict[str, Any] = json.loads(text.replace("@HOME@", os.environ["HOME"]))
+    return install_data(data)

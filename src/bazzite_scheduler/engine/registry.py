@@ -89,7 +89,11 @@ def _check(definition: ActionDefinition) -> None:
         )
     for field in definition.settings:
         _check_field(definition, field)
-        if field.shown_when is not None and field.shown_when[0] not in keys:
+        automatic = IF_NOBODY_CAN_ANSWER if _wants_person_setting(definition) else None
+        if field.shown_when is not None and field.shown_when[0] not in (
+            *keys,
+            automatic,
+        ):
             raise RegistryError(
                 f"{name}: setting {field.key!r} depends on an unknown setting"
             )
@@ -100,13 +104,16 @@ def _check(definition: ActionDefinition) -> None:
         raise RegistryError(f"{name}: needs_person_when names an unknown setting")
 
 
-def _with_automatic_settings(definition: ActionDefinition) -> ActionDefinition:
-    wants = (
+def _wants_person_setting(definition: ActionDefinition) -> bool:
+    return (
         definition.needs_person
         or definition.needs_person_when is not None
         or definition.can_show_when_run
     )
-    if not wants:
+
+
+def _with_automatic_settings(definition: ActionDefinition) -> ActionDefinition:
+    if not _wants_person_setting(definition):
         return definition
     extra = SettingField(
         key=IF_NOBODY_CAN_ANSWER,
