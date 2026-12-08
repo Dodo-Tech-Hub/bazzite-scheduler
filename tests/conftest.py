@@ -12,7 +12,7 @@ def isolated_environment(
 ) -> Iterator[None]:
     home = tmp_path / "home"
     for name, sub in (
-        ("XDG_CONFIG_HOME", "config"),
+        ("XDG_CONFIG_HOME", "xdg-config"),
         ("XDG_DATA_HOME", "data"),
         ("XDG_STATE_HOME", "state"),
         ("XDG_RUNTIME_DIR", "runtime"),

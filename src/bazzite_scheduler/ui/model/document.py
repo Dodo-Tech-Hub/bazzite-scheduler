@@ -1,0 +1,234 @@
+"""The open workflow, its undo history, and its edits (data-model: WorkflowDocument)."""
+
+import copy
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from typing import Protocol
+
+from bazzite_scheduler.engine.model import Action, SettingValue, Workflow
+from bazzite_scheduler.engine.registry import Registry
+
+UNTITLED = "Untitled Workflow"
+MAX_NAME = 100
+
+MergeKey = tuple[str, ...]
+
+
+class Edit(Protocol):
+    """One change to a workflow: pure, so it can be tested without a window."""
+
+    @property
+    def merge_key(self) -> MergeKey | None: ...
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow: ...
+
+
+def _new_id() -> str:
+    return str(uuid.uuid4())
+
+
+@dataclass(frozen=True)
+class AddAction:
+    """Insert a new action with the definition's defaults (FR-023)."""
+
+    definition_id: str
+    index: int
+    action_id: str = field(default_factory=_new_id)
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        definition = registry.get(self.definition_id)
+        if definition is None:
+            raise ValueError(f"There is no action {self.definition_id}.")
+        # The registry already added its own settings (if_nobody_can_answer) to the definition.
+        settings = {f.key: copy.deepcopy(f.default) for f in definition.settings}
+        action = Action(
+            id=self.action_id,
+            definition=definition.id,
+            settings=settings,
+            definition_version=definition.version,
+        )
+        at = max(0, min(self.index, len(workflow.actions)))
+        actions = (*workflow.actions[:at], action, *workflow.actions[at:])
+        return replace(workflow, actions=actions)
+
+
+@dataclass(frozen=True)
+class SetSetting:
+    """Set one setting of one action (FR-031).
+
+    `text_like` is true for fields typed key by key; those edits merge into one undo step.
+    """
+
+    action_id: str
+    key: str
+    value: SettingValue
+    text_like: bool = False
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        if not self.text_like:
+            return None
+        return ("setting", self.action_id, self.key)
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        if all(a.id != self.action_id for a in workflow.actions):
+            raise ValueError(f"There is no action {self.action_id} in this workflow.")
+        actions = tuple(
+            replace(a, settings={**a.settings, self.key: copy.deepcopy(self.value)})
+            if a.id == self.action_id
+            else a
+            for a in workflow.actions
+        )
+        return replace(workflow, actions=actions)
+
+
+@dataclass(frozen=True)
+class RenameWorkflow:
+    """Set the workflow name: trimmed, blank means "Untitled Workflow", at most 100 characters (FR-015)."""
+
+    name: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return ("name",)
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        name = self.name.strip()[:MAX_NAME].strip() or UNTITLED
+        return replace(workflow, name=name)
+
+
+class WorkflowDocument:
+    """The workflow being edited, with undo, redo, and the state of its last save."""
+
+    def __init__(self, workflow: Workflow, registry: Registry) -> None:
+        self.registry = registry
+        self.workflow = workflow
+        self.past: list[Workflow] = []
+        self.future: list[Workflow] = []
+        self.merge_key: MergeKey | None = None
+        self.dirty = False
+        self.saved_modified = workflow.modified
+        self.saved = workflow
+        self.save_error: str | None = None
+        self.read_only = False
+        self._subscribers: list[Callable[[], None]] = []
+
+    @property
+    def can_undo(self) -> bool:
+        return bool(self.past)
+
+    @property
+    def can_redo(self) -> bool:
+        return bool(self.future)
+
+    def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
+        """Call `callback` after every change; the returned function unsubscribes."""
+        self._subscribers.append(callback)
+
+        def unsubscribe() -> None:
+            if callback in self._subscribers:
+                self._subscribers.remove(callback)
+
+        return unsubscribe
+
+    def _notify(self) -> None:
+        for callback in list(self._subscribers):
+            callback()
+
+    def apply(self, edit: Edit) -> bool:
+        """Apply an edit; False when refused because a run holds the canvas (read only)."""
+        if self.read_only:
+            return False
+        changed = edit.apply(self.workflow, self.registry)
+        if changed == self.workflow:
+            return True
+        key = edit.merge_key
+        if key is None or key != self.merge_key or not self.past:
+            self.past.append(self.workflow)
+        self.future.clear()
+        self.merge_key = key
+        self.workflow = changed
+        self.dirty = True
+        self._notify()
+        return True
+
+    def undo(self) -> None:
+        if not self.past:
+            return
+        self.future.append(self.workflow)
+        self.workflow = self.past.pop()
+        self.merge_key = None
+        self.dirty = True
+        self._notify()
+
+    def redo(self) -> None:
+        if not self.future:
+            return
+        self.past.append(self.workflow)
+        self.workflow = self.future.pop()
+        self.merge_key = None
+        self.dirty = True
+        self._notify()
+
+    def end_merge(self) -> None:
+        """The next edit starts a new undo step (focus left the field, or one second of rest)."""
+        self.merge_key = None
+
+    def mark_saved(self, modified: str) -> None:
+        self.saved_modified = modified
+        self.saved = replace(self.workflow, modified=modified)
+        self.dirty = False
+        self.save_error = None
+        self._notify()
+
+    def mark_save_failed(self, reason: str) -> None:
+        self.save_error = reason
+        self._notify()
+
+    def reload(self, workflow: Workflow) -> None:
+        """Replace everything with the file's content; the history goes (research R9)."""
+        self.workflow = workflow
+        self.saved = workflow
+        self.saved_modified = workflow.modified
+        self.past.clear()
+        self.future.clear()
+        self.merge_key = None
+        self.dirty = False
+        self.save_error = None
+        self._notify()
+
+    def merge_external(self, on_disk: Workflow) -> None:
+        """Take `trust` and `trigger.enabled` written by someone else (001 research R21).
+
+        A value the user did not change since the last save is replaced by the one on disk,
+        in the open workflow and in every undo snapshot, so a later save cannot write the
+        old value back. A value the user changed stays; the file's value becomes the saved one.
+        """
+        old = self.saved
+
+        def merged(workflow: Workflow) -> Workflow:
+            trust = workflow.trust
+            if trust == old.trust:
+                trust = on_disk.trust
+            enabled = workflow.trigger.enabled
+            if enabled == old.trigger.enabled:
+                enabled = on_disk.trigger.enabled
+            trigger = replace(workflow.trigger, enabled=enabled)
+            return replace(workflow, trust=trust, trigger=trigger)
+
+        self.workflow = merged(self.workflow)
+        self.past = [merged(w) for w in self.past]
+        self.future = [merged(w) for w in self.future]
+        self.saved = replace(
+            old,
+            trust=on_disk.trust,
+            trigger=replace(old.trigger, enabled=on_disk.trigger.enabled),
+            modified=on_disk.modified,
+        )
+        self.saved_modified = on_disk.modified
+        self._notify()
