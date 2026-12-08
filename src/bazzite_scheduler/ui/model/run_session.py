@@ -364,8 +364,10 @@ class RunSession:
                 self.state = UiRunState.RUNNING
                 self.next_index = None
             case events.ShowWhenRun():
-                self.state = UiRunState.WAITING_FOR_ANSWER
-                self.pending_question = event
+                # A stopping run needs no answer: the runner ends the wait itself.
+                if self.state is not UiRunState.STOPPING:
+                    self.state = UiRunState.WAITING_FOR_ANSWER
+                    self.pending_question = event
             case events.RunFinished():
                 self._finish(event)
             case _:
