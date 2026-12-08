@@ -163,3 +163,19 @@ def test_set_read_only_tells_subscribers_once() -> None:
     document.set_read_only(True)
     document.set_read_only(False)
     assert heard == [True, False]
+
+
+def test_undo_and_redo_do_nothing_while_read_only() -> None:
+    from bazzite_scheduler.ui.model.document import RenameWorkflow
+
+    document = WorkflowDocument(make_workflow(), Registry([]))
+    document.apply(RenameWorkflow("One"))
+    document.undo()
+    document.set_read_only(True)
+    document.redo()
+    assert document.workflow.name != "One" and document.can_redo
+    document.set_read_only(False)
+    document.redo()
+    document.set_read_only(True)
+    document.undo()
+    assert document.workflow.name == "One" and document.can_undo

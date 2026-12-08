@@ -444,7 +444,7 @@ class WorkflowDocument:
         return True
 
     def undo(self) -> None:
-        if not self.past:
+        if self.read_only or not self.past:
             return
         self.future.append(self.workflow)
         self.workflow = self.past.pop()
@@ -453,7 +453,7 @@ class WorkflowDocument:
         self._notify_edit()
 
     def redo(self) -> None:
-        if not self.future:
+        if self.read_only or not self.future:
             return
         self.past.append(self.workflow)
         self.workflow = self.future.pop()
