@@ -2,11 +2,12 @@
 
 import os
 
+from bazzite_scheduler.actions.testing import EMIT_TEXT
 from bazzite_scheduler.engine.contract import ActionDefinition
 from bazzite_scheduler.engine.registry import Registry
 
 DEFINITIONS: list[ActionDefinition] = []
-TEST_DEFINITIONS: list[ActionDefinition] = []
+TEST_DEFINITIONS: list[ActionDefinition] = [EMIT_TEXT]
 
 
 def load_registry() -> Registry:

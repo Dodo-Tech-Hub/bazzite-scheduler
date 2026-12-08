@@ -3,9 +3,12 @@
 ponytail: only VariableValue exists so far, substitution is built in the variables phase.
 """
 
+import re
 from dataclasses import dataclass
 
 from bazzite_scheduler.engine.model import ItemList
+
+NAME_PATTERN = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,63}\Z")
 
 
 @dataclass(frozen=True)

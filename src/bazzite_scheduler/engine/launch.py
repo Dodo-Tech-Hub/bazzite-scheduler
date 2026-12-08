@@ -1,0 +1,231 @@
+"""Start a run: load, check, record, run, finish (contracts/runner-events.md)."""
+
+import uuid
+from collections.abc import Callable, Sequence
+from dataclasses import dataclass, replace
+from pathlib import Path
+
+from bazzite_scheduler.engine import events
+from bazzite_scheduler.engine.checks import check, first_problem
+from bazzite_scheduler.engine.events import Event, EventSink
+from bazzite_scheduler.engine.model import (
+    NO_ITEMS,
+    ActionLog,
+    ActionOutcome,
+    ItemList,
+    Reason,
+    RunRecord,
+    RunResult,
+    Trigger,
+    Workflow,
+    is_uuid,
+)
+from bazzite_scheduler.engine.registry import Registry
+from bazzite_scheduler.engine.runner import Runner, now
+from bazzite_scheduler.storage.runs import RunRecordStore
+from bazzite_scheduler.storage.workflows import (
+    WorkflowLoadError,
+    WorkflowNotFound,
+    WorkflowStore,
+)
+
+EXIT_CODES: dict[tuple[RunResult, Reason | None], int] = {
+    (RunResult.SUCCEEDED, None): 0,
+    (RunResult.FAILED, Reason.ACTION_FAILED): 1,
+    (RunResult.FAILED, Reason.NOBODY_CAN_ANSWER): 1,
+    (RunResult.FAILED, Reason.NOTHING_SELECTED): 1,
+    (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED): 1,
+    (RunResult.FAILED, Reason.INTERRUPTED): 1,
+    (RunResult.FAILED, Reason.NOT_VALID): 3,
+    (RunResult.FAILED, Reason.CANNOT_LOAD): 3,
+    (RunResult.STOPPED, None): 4,
+    (RunResult.FAILED, Reason.TIMED_OUT): 5,
+    (RunResult.FAILED, Reason.NEEDS_REVIEW): 6,
+    (RunResult.SKIPPED, Reason.ALREADY_RUNNING): 7,
+    (RunResult.SKIPPED, Reason.CONDITIONS_NOT_MET): 0,
+    (RunResult.SKIPPED, Reason.SKIPPED_BY_YOU): 0,
+    (RunResult.SKIPPED, Reason.NO_ANSWER): 0,
+    (RunResult.SKIPPED, Reason.LOOP_GUARD): 0,
+}
+
+
+@dataclass(frozen=True)
+class RunOutcome:
+    record: RunRecord | None
+    output: ItemList | None
+    exit_code: int
+    again: bool = False
+    quiet_message: str | None = None
+
+
+def _not_found(ref: str | Path) -> WorkflowNotFound:
+    return WorkflowNotFound(f'No workflow or readable file named "{ref}".')
+
+
+def _stored_id(ref: str | Path, store: WorkflowStore) -> str | None:
+    """The id of a stored workflow file that `ref` names, even if it cannot be loaded."""
+    text = str(ref)
+    if is_uuid(text) and store.path(text).is_file():
+        return text
+    path = Path(text).expanduser()
+    if path.is_file() and path.resolve().parent == store.root.resolve():
+        return path.stem if is_uuid(path.stem) else None
+    return None
+
+
+def open_workflow(
+    ref: str | Path, registry: Registry, store: WorkflowStore | None = None
+) -> Workflow:
+    """Load a workflow by stored id or by file path. Raises WorkflowNotFound or WorkflowLoadError."""
+    store = store or WorkflowStore()
+    text = str(ref)
+    if is_uuid(text) and store.path(text).is_file():
+        return store.load(text)
+    path = Path(text).expanduser()
+    if not path.is_file():
+        raise _not_found(ref)
+    stored = _stored_id(ref, store)
+    if stored:
+        return store.load(stored)
+    return store.load_path(path)
+
+
+def start_run(
+    ref: str | Path,
+    *,
+    registry: Registry,
+    trigger: Trigger,
+    items: ItemList = NO_ITEMS,
+    observers: Sequence[Callable[[Event], None]] = (),
+    working_dir: Path | None = None,
+    store: WorkflowStore | None = None,
+    runs: RunRecordStore | None = None,
+) -> RunOutcome:
+    store = store or WorkflowStore()
+    runs = runs or RunRecordStore()
+    sink = EventSink(observers)
+    run_id = str(uuid.uuid4())
+    try:
+        workflow = open_workflow(ref, registry, store)
+    except WorkflowLoadError as error:
+        known = _stored_id(ref, store)
+        if known is None:
+            raise
+        return _refuse(
+            runs,
+            sink,
+            run_id,
+            trigger,
+            items,
+            known,
+            known,
+            3600,
+            (),
+            Reason.CANNOT_LOAD,
+            str(error),
+        )
+    issues = [i for i in check(workflow, registry) if i.blocks_run]
+    if issues:
+        not_run = tuple(
+            ActionLog(
+                i, a.id, a.definition, a.title or a.definition, ActionOutcome.NOT_RUN
+            )
+            for i, a in enumerate(workflow.actions)
+        )
+        return _refuse(
+            runs,
+            sink,
+            run_id,
+            trigger,
+            items,
+            workflow.id,
+            workflow.name,
+            workflow.timeout_seconds,
+            not_run,
+            Reason.NOT_VALID,
+            f"This workflow has problems: {first_problem(issues)}",
+        )
+    started = now()
+    record = RunRecord(
+        run_id=run_id,
+        workflow_id=workflow.id,
+        workflow_name=workflow.name,
+        trigger=trigger,
+        started=started,
+        ended=None,
+        result=None,
+        reason=None,
+        message=None,
+        timeout_seconds=workflow.timeout_seconds,
+        input=items,
+    )
+    runs.create(record)
+    summary = Runner(registry).run(
+        workflow,
+        run_id=run_id,
+        trigger=trigger,
+        items=items,
+        working_dir=working_dir or Path.home(),
+        sink=sink,
+    )
+    record = replace(
+        record,
+        ended=summary.ended,
+        result=summary.result,
+        reason=summary.reason,
+        message=summary.message,
+        actions=summary.actions,
+        log=summary.log,
+    )
+    runs.finish(record)
+    output = summary.output if summary.result is RunResult.SUCCEEDED else None
+    sink.emit(
+        events.RunFinished(
+            run_id,
+            now(),
+            summary.result,
+            summary.reason,
+            summary.message,
+            summary.ended,
+            output,
+        )
+    )
+    return RunOutcome(record, output, EXIT_CODES[(summary.result, summary.reason)])
+
+
+def _refuse(
+    runs: RunRecordStore,
+    sink: EventSink,
+    run_id: str,
+    trigger: Trigger,
+    items: ItemList,
+    workflow_id: str,
+    workflow_name: str,
+    timeout_seconds: int,
+    actions: tuple[ActionLog, ...],
+    reason: Reason,
+    message: str,
+) -> RunOutcome:
+    """End a run that never started: one failed record, only a RunFinished event."""
+    moment = now()
+    record = RunRecord(
+        run_id=run_id,
+        workflow_id=workflow_id,
+        workflow_name=workflow_name,
+        trigger=trigger,
+        started=moment,
+        ended=moment,
+        result=RunResult.FAILED,
+        reason=reason,
+        message=message,
+        timeout_seconds=timeout_seconds,
+        input=items,
+        actions=actions,
+    )
+    runs.finish(record)
+    sink.emit(
+        events.RunFinished(
+            run_id, moment, RunResult.FAILED, reason, message, moment, None
+        )
+    )
+    return RunOutcome(record, None, EXIT_CODES[(RunResult.FAILED, reason)])

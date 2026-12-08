@@ -114,6 +114,9 @@ class ItemList:
         return ItemList(Kind.ANY, ())
 
 
+NO_ITEMS = ItemList.empty()
+
+
 @dataclass(frozen=True)
 class Variable:
     name: str

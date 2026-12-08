@@ -1,6 +1,7 @@
 """Events the runner emits to observers (contracts/runner-events.md)."""
 
-from collections.abc import Mapping
+import logging
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -63,6 +64,7 @@ class ActionFinished(Event):
 @dataclass(frozen=True)
 class ActionSkipped(Event):
     index: int
+    name: str
 
 
 @dataclass(frozen=True)
@@ -96,3 +98,26 @@ class RunFinished(Event):
     message: str | None
     ended: datetime
     output: ItemList | None
+
+
+class EventSink:
+    """Sends events to observers in order; an observer that raises is removed (FR-040)."""
+
+    def __init__(self, observers: Iterable[Callable[[Event], None]] = ()) -> None:
+        self._observers = list(observers)
+        self.on_observer_error: Callable[[str], None] | None = None
+
+    def add(self, observer: Callable[[Event], None]) -> None:
+        self._observers.append(observer)
+
+    def emit(self, event: Event) -> None:
+        for observer in list(self._observers):
+            try:
+                observer(event)
+            except Exception as error:
+                self._observers.remove(observer)
+                logging.getLogger(__name__).warning("Observer failed: %r", error)
+                if self.on_observer_error:
+                    self.on_observer_error(
+                        f"An observer failed and was removed: {type(error).__name__}."
+                    )

@@ -30,7 +30,14 @@ class WorkflowNotFound(Exception):  # noqa: N818
 
 
 class WorkflowLoadError(Exception):
-    """A workflow file cannot be loaded; the message names the problem in plain language."""
+    """A workflow file cannot be loaded.
+
+    `problem` is the short plain-language reason (shown by `list`), `str()` is the full one-line message (shown by `run`).
+    """
+
+    def __init__(self, problem: str, message: str | None = None) -> None:
+        super().__init__(message or f"This workflow file is not valid: {problem}.")
+        self.problem = problem
 
 
 @dataclass(frozen=True)
@@ -149,7 +156,7 @@ class WorkflowStore:
             raise WorkflowNotFound(f"No workflow has the id {id!r}.")
         return self.root / f"{id}.json"
 
-    def _read(self, path: Path) -> Workflow:
+    def _read(self, path: Path, *, in_store: bool = True) -> Workflow:
         try:
             text = path.read_text(encoding="utf-8")
         except OSError as error:
@@ -167,9 +174,13 @@ class WorkflowStore:
         problem = schema.validate(data, schema.load_packaged("workflow-v1"))
         if problem:
             raise WorkflowLoadError(str(problem))
-        if data["id"] != path.stem:
+        if in_store and data["id"] != path.stem:
             raise WorkflowLoadError("id: does not match the file name")
-        return workflow_from_dict(data, source_path=path, in_store=True)
+        return workflow_from_dict(data, source_path=path, in_store=in_store)
+
+    def load_path(self, path: Path) -> Workflow:
+        """Load a workflow file that is not in the store (untrusted for that run, FR-057)."""
+        return self._read(path, in_store=False)
 
     def load(self, id: str) -> Workflow:
         path = self.path(id)
@@ -185,7 +196,7 @@ class WorkflowStore:
             try:
                 workflow = self._read(path)
             except WorkflowLoadError as error:
-                stored.append(StoredWorkflow(path.stem, None, str(error), None))
+                stored.append(StoredWorkflow(path.stem, None, error.problem, None))
             else:
                 stored.append(
                     StoredWorkflow(path.stem, workflow, None, workflow.modified)
