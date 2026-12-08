@@ -4,7 +4,7 @@ import copy
 import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
-from typing import Protocol
+from typing import Literal, Protocol
 
 from bazzite_scheduler.engine.model import Action, SettingValue, Workflow
 from bazzite_scheduler.engine.registry import Registry
@@ -87,6 +87,42 @@ class SetSetting:
         return replace(workflow, actions=actions)
 
 
+Switch = Literal["disabled", "ignore_input", "show_when_run"]
+SWITCHES: tuple[Switch, ...] = ("disabled", "ignore_input", "show_when_run")
+
+
+@dataclass(frozen=True)
+class SetSwitch:
+    """Turn one of the three card switches on or off (FR-034, FR-035); never merged."""
+
+    action_id: str
+    switch: Switch
+    value: bool
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        if self.switch not in SWITCHES:
+            raise ValueError(f"There is no switch {self.switch}.")
+        if all(a.id != self.action_id for a in workflow.actions):
+            raise ValueError(f"There is no action {self.action_id} in this workflow.")
+        actions = tuple(
+            self._set(a) if a.id == self.action_id else a for a in workflow.actions
+        )
+        return replace(workflow, actions=actions)
+
+    def _set(self, action: Action) -> Action:
+        match self.switch:
+            case "disabled":
+                return replace(action, disabled=self.value)
+            case "ignore_input":
+                return replace(action, ignore_input=self.value)
+            case "show_when_run":
+                return replace(action, show_when_run=self.value)
+
+
 @dataclass(frozen=True)
 class RenameWorkflow:
     """Set the workflow name: trimmed, blank means "Untitled Workflow", at most 100 characters (FR-015)."""
@@ -117,6 +153,7 @@ class WorkflowDocument:
         self.save_error: str | None = None
         self.read_only = False
         self._subscribers: list[Callable[[], None]] = []
+        self._edit_subscribers: list[Callable[[], None]] = []
 
     @property
     def can_undo(self) -> bool:
@@ -136,9 +173,24 @@ class WorkflowDocument:
 
         return unsubscribe
 
+    def subscribe_edits(self, callback: Callable[[], None]) -> Callable[[], None]:
+        """Call `callback` only when the workflow content changes (edit, undo, redo), not on saves."""
+        self._edit_subscribers.append(callback)
+
+        def unsubscribe() -> None:
+            if callback in self._edit_subscribers:
+                self._edit_subscribers.remove(callback)
+
+        return unsubscribe
+
     def _notify(self) -> None:
         for callback in list(self._subscribers):
             callback()
+
+    def _notify_edit(self) -> None:
+        for callback in list(self._edit_subscribers):
+            callback()
+        self._notify()
 
     def apply(self, edit: Edit) -> bool:
         """Apply an edit; False when refused because a run holds the canvas (read only)."""
@@ -154,7 +206,7 @@ class WorkflowDocument:
         self.merge_key = key
         self.workflow = changed
         self.dirty = True
-        self._notify()
+        self._notify_edit()
         return True
 
     def undo(self) -> None:
@@ -164,7 +216,7 @@ class WorkflowDocument:
         self.workflow = self.past.pop()
         self.merge_key = None
         self.dirty = True
-        self._notify()
+        self._notify_edit()
 
     def redo(self) -> None:
         if not self.future:
@@ -173,7 +225,7 @@ class WorkflowDocument:
         self.workflow = self.future.pop()
         self.merge_key = None
         self.dirty = True
-        self._notify()
+        self._notify_edit()
 
     def end_merge(self) -> None:
         """The next edit starts a new undo step (focus left the field, or one second of rest)."""
