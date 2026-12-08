@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -225,3 +226,16 @@ def test_in_app_takes_the_direct_path_inside_flatpak(
 def test_outside_flatpak_can_reach_host() -> None:
     assert not bridge.in_flatpak()
     assert bridge.can_reach_host()
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"program": "pri\0ntf"},
+        {"program": "printf", "args": ("a\0b",)},
+        {"program": "printf", "cwd": Path("/tmp/a\0b")},
+    ],
+)
+def test_a_nul_byte_in_the_request_is_refused(fields: dict[str, Any]) -> None:
+    with pytest.raises(ValueError, match="NUL"):
+        HostCommand(**fields)

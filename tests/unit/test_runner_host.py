@@ -139,3 +139,14 @@ def test_unreachable_message(monkeypatch: pytest.MonkeyPatch) -> None:
         'Action 1 "Fake" failed: Bazzite Scheduler cannot reach the host system.'
     )
     assert any(isinstance(e, events.ActionFailed) for e in seen)
+
+
+def test_a_nul_byte_in_an_argument_fails_the_action_with_a_plain_message() -> None:
+    def run(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+        ctx.run_host("echo", ("a\0b",))
+        return items
+
+    summary, _ = go(make_definition("test.host", run=run))
+    assert summary.result is RunResult.FAILED
+    assert summary.message is not None and "NUL byte" in summary.message
+    assert "internal error" not in summary.message

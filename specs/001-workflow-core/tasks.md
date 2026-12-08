@@ -440,4 +440,4 @@ Task: "Integration tests for run and list in tests/integration/test_cli_run_list
 
 ## Phase 12: Convergence
 
-- [ ] T171 Reject a NUL byte in the program, an argument, or the working folder in `HostCommand.__post_init__` (`src/bazzite_scheduler/host/bridge.py`) and make `ctx.run_host` turn the `ValueError` into an `ActionError` with a plain message, with a test in `tests/unit/test_host_bridge.py` and `tests/unit/test_runner_host.py`, per FR-061 (partial)
+- [x] T171 Reject a NUL byte in the program, an argument, or the working folder in `HostCommand.__post_init__` (`src/bazzite_scheduler/host/bridge.py`) and make `ctx.run_host` turn the `ValueError` into an `ActionError` with a plain message, with a test in `tests/unit/test_host_bridge.py` and `tests/unit/test_runner_host.py`, per FR-061 (partial)

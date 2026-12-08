@@ -265,15 +265,18 @@ class _Context:
         in_app: bool = False,
     ) -> HostResult:
         run = self._run
-        command = HostCommand(
-            program,
-            tuple(args),
-            dict(env or {}),
-            cwd or run.working_dir,
-            stdin,
-            timeout,
-            in_app,
-        )
+        try:
+            command = HostCommand(
+                program,
+                tuple(args),
+                dict(env or {}),
+                cwd or run.working_dir,
+                stdin,
+                timeout,
+                in_app,
+            )
+        except ValueError as error:
+            raise ActionError(str(error)) from error
         where = "in app" if in_app else "on host"
         self.log(f"Running {where}: {shlex.join([program, *args])}")
         began = time.monotonic()

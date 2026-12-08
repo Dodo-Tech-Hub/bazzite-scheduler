@@ -72,6 +72,11 @@ class HostCommand:
     in_app: bool = False
 
     def __post_init__(self) -> None:
+        for text in (self.program, *self.args, str(self.cwd or "")):
+            if "\0" in text:
+                raise ValueError(
+                    "The program, its arguments, and its folder cannot contain a NUL byte."
+                )
         for name, value in self.env.items():
             if not ENV_NAME.match(name):
                 raise ValueError(f"Invalid environment variable name: {name!r}")
