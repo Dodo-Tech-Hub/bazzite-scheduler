@@ -79,3 +79,34 @@ def test_an_untrusted_workflow_stays_untrusted(
     assert editor.document.workflow.trust is Trust.UNTRUSTED
     assert store.load(editor.document.workflow.id).trust is Trust.UNTRUSTED
     assert editor.untrusted
+
+
+def test_the_canvas_header_follows_a_change_of_type_and_its_undo(
+    window: Any, put_fixture: Any, wait_idle: Any
+) -> None:
+    from gi.repository import Gtk
+
+    from bazzite_scheduler.engine.model import WorkflowType
+    from bazzite_scheduler.ui.types import MANUAL, TYPES, TypeSupport
+
+    extra = TypeSupport(
+        type=WorkflowType.EVENT,
+        title="Test Event",
+        icon_name=MANUAL.icon_name,
+        tile_summary="A test type.",
+        tile_description="Only for tests.",
+        header=lambda _context: Gtk.Label(label="event header"),
+    )
+    TYPES.append(extra)
+    try:
+        editor = open_editor(window, put_fixture, wait_idle, "two-card.json")
+        slot = editor.canvas.header_slot
+        assert slot.get_first_child() is None
+        window.change_type(extra.type)
+        wait_idle()
+        assert slot.get_first_child().get_label() == "event header"
+        editor.document.undo()
+        wait_idle()
+        assert slot.get_first_child() is None
+    finally:
+        TYPES.remove(extra)

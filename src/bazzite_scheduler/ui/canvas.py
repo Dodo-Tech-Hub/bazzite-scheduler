@@ -10,7 +10,7 @@ gi.require_version("Gdk", "4.0")
 gi.require_version("Graphene", "1.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk  # noqa: E402
 
-from bazzite_scheduler.engine.model import Action, SettingValue  # noqa: E402
+from bazzite_scheduler.engine.model import Action, SettingValue, WorkflowType  # noqa: E402
 from bazzite_scheduler.ui.card import CardItem, CardRow, CardServices  # noqa: E402
 from bazzite_scheduler.ui.model.canvas import (  # noqa: E402
     CanvasModel,
@@ -109,9 +109,9 @@ class Canvas(Gtk.ScrolledWindow):
         )
         self.header_slot = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.header_slot.set_name("type-header")
-        support = support_for(document.workflow.type)
-        if support and support.header:
-            self.header_slot.append(support.header(context))
+        self._context = context
+        self._header_type: WorkflowType | None = None
+        self._rebuild_header()
         self.content.append(self.header_slot)
         self.empty = Adw.StatusPage(title=HINT, icon_name="list-add-symbolic")
         self.empty.set_name("canvas-empty")
@@ -308,8 +308,21 @@ class Canvas(Gtk.ScrolledWindow):
             self.model.select(rest[min(at, len(rest) - 1)] if rest else None)
         self._on_removed(view.title)
 
+    def _rebuild_header(self) -> None:
+        """Show the header of the workflow's type; a change of type (or its undo) swaps it."""
+        workflow_type = self.document.workflow.type
+        if workflow_type == self._header_type:
+            return
+        self._header_type = workflow_type
+        while (child := self.header_slot.get_first_child()) is not None:
+            self.header_slot.remove(child)
+        support = support_for(workflow_type)
+        if support and support.header:
+            self.header_slot.append(support.header(self._context))
+
     def refresh(self) -> None:
         """Bring the list store and every card to the model; the store is spliced only where the cards differ (R4)."""
+        self._rebuild_header()
         views = self.model.cards
         old = [item.action_id for item in self.store]
         new = [view.action_id for view in views]
