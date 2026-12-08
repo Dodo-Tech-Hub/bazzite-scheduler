@@ -143,7 +143,7 @@ Probes on Bazzite with `org.gnome.Platform//51` and `--talk-name=org.freedesktop
 
 - **Decision**: `can_ask` is true only when all hold: the run was not started with `--no-interaction`; an answerer is installed; and a desktop session is reachable (`desktop_available`): `WAYLAND_DISPLAY` is set and the socket `$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY` exists, or `DISPLAY` is set. The 001 CLI installs no answerer; from 002 on, the CLI `run` command and the editor both pass 002's `DialogAnswerer`, which shows the question in a separate in-app process (`bazzite-scheduler ask`, 002 research A9), so headless runs with a desktop can ask. Show when run in a run without the editor keeps following "If nobody can answer" even when `can_ask` is true (003 FR-053). `RunContext.desktop_available` exposes the session check alone (002 Open URL).
 - **Rationale**: the check needs no D-Bus call and works the same in the CLI and the editor.
-- **Probed** (004): the GNOME image's user manager has `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:0`, so timer-started runs see a desktop session there. **[verify]** the KDE image (needs a KDE machine) and Gaming Mode (gamescope sets `DISPLAY`; needs a deck image).
+- **Probed** (004): the GNOME image's user manager has `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:0`, so timer-started runs see a desktop session there; confirmed again 2026-12-08 by 001 T160 (image 45.20261205). **[verify]** the KDE image (needs a KDE machine) and Gaming Mode (gamescope sets `DISPLAY`; needs a deck image).
 
 ## R15. Built-in variables inside the sandbox
 
