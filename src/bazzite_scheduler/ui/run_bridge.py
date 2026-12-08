@@ -1,4 +1,4 @@
-"""Hand-offs between the window and the engine: the trigger sync worker (research R12, 001 research R20).
+"""Hand-offs between the window and the engine: editor runs on a worker thread (research R7) and the trigger sync worker (research R12, 001 research R20).
 
 `sync_triggers` runs `triggers.sync_all` on one serialized background thread, because it calls `systemctl` through the host bridge.
 """
@@ -8,9 +8,25 @@ import queue
 import threading
 from collections.abc import Callable
 
-from bazzite_scheduler import triggers
-from bazzite_scheduler.engine.model import Workflow
-from bazzite_scheduler.triggers import SyncProblem
+import gi
+
+gi.require_version("GLib", "2.0")
+from gi.repository import GLib  # noqa: E402
+
+from bazzite_scheduler import triggers  # noqa: E402
+from bazzite_scheduler.engine import events  # noqa: E402
+from bazzite_scheduler.engine.launch import RunOutcome, start_run  # noqa: E402
+from bazzite_scheduler.engine.model import Trigger, Workflow  # noqa: E402
+from bazzite_scheduler.engine.questions import DialogAnswerer  # noqa: E402
+from bazzite_scheduler.engine.registry import Registry  # noqa: E402
+from bazzite_scheduler.engine.runner import RunControl  # noqa: E402
+from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
+from bazzite_scheduler.storage.workflows import WorkflowStore  # noqa: E402
+from bazzite_scheduler.triggers import SyncProblem  # noqa: E402
+from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
+    RunSession,
+    UiRunState,
+)
 
 ProblemsCallback = Callable[[list[SyncProblem]], None]
 
@@ -52,3 +68,127 @@ class TriggerSyncer:
                         self._on_problems(problems)
             finally:
                 self._queue.task_done()
+
+
+Post = Callable[[Callable[[], None]], None]
+FinishedCallback = Callable[[str, RunSession, RunOutcome | None], None]
+
+
+def post_to_main_loop(call: Callable[[], None]) -> None:
+    """Run `call` on the GLib main loop (the default `post`)."""
+
+    def once() -> bool:
+        call()
+        return False
+
+    GLib.idle_add(once)
+
+
+class RunBridge:
+    """Editor runs: one `RunSession` per workflow id, a fresh `RunControl` per run, and the worker thread in between.
+
+    Events and the final outcome reach the sessions through `post`, which must run its argument on the main thread.
+    """
+
+    def __init__(
+        self,
+        registry: Registry,
+        store: WorkflowStore,
+        runs: RunRecordStore,
+        finished: FinishedCallback | None = None,
+        post: Post = post_to_main_loop,
+        run: Callable[..., RunOutcome] = start_run,
+    ) -> None:
+        self.registry = registry
+        self.store = store
+        self.runs = runs
+        self._finished = finished
+        self._post = post
+        self._run = run
+        self.sessions: dict[str, RunSession] = {}
+        self._controls: dict[str, RunControl] = {}
+
+    def session(self, workflow_id: str) -> RunSession:
+        """The one session of this workflow, kept so going back and reopening shows the same run (FR-038)."""
+        if workflow_id not in self.sessions:
+            self.sessions[workflow_id] = RunSession()
+        return self.sessions[workflow_id]
+
+    def start(self, workflow_id: str, *, step: bool = False) -> bool:
+        """Begin a run on a daemon thread; False when this workflow already has a run of this editor."""
+        session = self.session(workflow_id)
+        if session.state is not UiRunState.IDLE:
+            return False
+        control = RunControl()
+        if step:
+            # Step from idle runs the first action and pauses before the second.
+            with control.cond:
+                control.steps = 1
+        self._controls[workflow_id] = control
+        session.begin()
+        threading.Thread(
+            target=self._work, args=(workflow_id, session, control, step), daemon=True
+        ).start()
+        return True
+
+    def _work(
+        self, workflow_id: str, session: RunSession, control: RunControl, step: bool
+    ) -> None:
+        def forward(event: events.Event) -> None:
+            self._post(lambda: session.apply(event))
+
+        outcome: RunOutcome | None = None
+        failure: str | None = None
+        try:
+            outcome = self._run(
+                workflow_id,
+                registry=self.registry,
+                trigger=Trigger.EDITOR,
+                control=control,
+                observers=[forward],
+                start_paused=step,
+                types=triggers.TYPE_RULES,
+                store=self.store,
+                runs=self.runs,
+                answerer=DialogAnswerer(),
+            )
+        except (
+            Exception
+        ) as error:  # nothing may escape the worker thread; the status line shows it
+            failure = str(error) or type(error).__name__
+        self._post(lambda: self._done(workflow_id, session, outcome, failure))
+
+    def _done(
+        self,
+        workflow_id: str,
+        session: RunSession,
+        outcome: RunOutcome | None,
+        failure: str | None,
+    ) -> None:
+        self._controls.pop(workflow_id, None)
+        if failure is not None or outcome is None:
+            session.abort(failure or "The run did not start.")
+        elif outcome.record is not None:
+            # The stored record replaces the live log (FR-044).
+            session.finish_with_record(outcome.record)
+        if self._finished is not None:
+            self._finished(workflow_id, session, outcome)
+
+    def stop(self, workflow_id: str) -> None:
+        """Stop the run of this editor (FR-016); the session shows `stopping` until `RunFinished`."""
+        control = self._controls.get(workflow_id)
+        session = self.session(workflow_id)
+        if control is not None:
+            session.request_stop()
+            control.stop()
+
+    def resume(self, workflow_id: str) -> None:
+        control = self._controls.get(workflow_id)
+        if control is not None:
+            control.resume()
+
+    def step(self, workflow_id: str) -> None:
+        """While running: pause after the current action; while paused: run one action (FR-052)."""
+        control = self._controls.get(workflow_id)
+        if control is not None:
+            control.step()
