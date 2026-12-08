@@ -39,6 +39,7 @@ from bazzite_scheduler.ui.type_picker import TypePicker  # noqa: E402
 from bazzite_scheduler.ui.types import TYPES, type_title  # noqa: E402
 
 # Every shortcut of FR-066 as (section, title, GTK accelerator); the editor's card shortcuts live on the canvas.
+RAW_EXPORT_TEXT = "Raw file exported. It may contain secret values in plain text."
 SHORTCUTS = (
     (
         "Workflows",
@@ -433,25 +434,29 @@ class MainWindow(Adw.ApplicationWindow):
 
     def write_export(self, workflow_id: str, file: Gio.File) -> None:
         """Write the export bytes (the raw file for one that cannot be opened) without blocking the window (R17)."""
+        done_text = "Workflow exported"
         try:
             try:
                 data = self.store.export_bytes(workflow_id, self.registry)
             except WorkflowLoadError:
                 data = self.store.raw_bytes(workflow_id)
+                done_text = RAW_EXPORT_TEXT
         except (WorkflowNotFound, OSError) as error:
             self.toast(f"The workflow could not be exported: {error}")
             return
 
-        self.write_bytes(file, data)
+        self.write_bytes(file, data, done_text)
 
-    def write_bytes(self, file: Gio.File, data: bytes) -> None:
+    def write_bytes(
+        self, file: Gio.File, data: bytes, done_text: str = "Workflow exported"
+    ) -> None:
         def done(source: Gio.File, result: Gio.AsyncResult) -> None:
             try:
                 source.replace_contents_finish(result)
             except GLib.Error as error:
                 self.toast(f"The workflow could not be exported: {error.message}")
             else:
-                self.toast("Workflow exported")
+                self.toast(done_text)
 
         file.replace_contents_async(
             data, None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None, done

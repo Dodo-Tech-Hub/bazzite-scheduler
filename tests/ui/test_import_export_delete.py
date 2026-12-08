@@ -74,7 +74,13 @@ def test_export_of_a_file_that_cannot_open_is_the_raw_file(
     store.path(workflow_id).write_bytes(raw)
     target = tmp_path / "raw.json"
     window.write_export(workflow_id, Gio.File.new_for_path(str(target)))
-    assert wait_idle(exported(window), 10.0)
+    assert wait_idle(
+        lambda: (
+            window.last_toast is not None
+            and "secret values" in window.last_toast.get_title()
+        ),
+        10.0,
+    )
     assert target.read_bytes() == raw
 
 
