@@ -43,6 +43,7 @@ __all__ = [
     "build_cards",
     "first_problem_index",
     "insert_index",
+    "move_index",
 ]
 
 UNKNOWN_ICON = "dialog-question-symbolic"
@@ -294,6 +295,11 @@ def insert_index(pointer_y: float, row_bounds: Sequence[tuple[float, float]]) ->
         if pointer_y < top + height / 2:
             return index
     return len(row_bounds)
+
+
+def move_index(source: int, insertion: int) -> int:
+    """The index a card ends at when dropped at insertion point `insertion` of the list it came from."""
+    return insertion - 1 if source < insertion else insertion
 
 
 def first_problem_index(cards: Sequence[CardView]) -> int | None:

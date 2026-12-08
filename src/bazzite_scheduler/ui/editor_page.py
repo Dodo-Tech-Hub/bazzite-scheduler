@@ -1,6 +1,6 @@
 """The `editor` navigation page: header bar, library, canvas, bottom pane, and status line.
 
-Banners (untrusted, save failed) and the Variables page of the bottom pane arrive with later tasks.
+The save failed banner and the Variables page of the bottom pane arrive with later tasks.
 """
 
 from collections.abc import Callable, Sequence
@@ -13,9 +13,13 @@ from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler import triggers  # noqa: E402
 from bazzite_scheduler.engine.checks import check  # noqa: E402
-from bazzite_scheduler.engine.model import RunRecord  # noqa: E402
+from bazzite_scheduler.engine.model import RunRecord, Trust  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.storage.preferences import EditorPreferences  # noqa: E402
+from bazzite_scheduler.storage.workflows import (  # noqa: E402
+    WorkflowLoadError,
+    WorkflowNotFound,
+)
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.canvas import Canvas  # noqa: E402
 from bazzite_scheduler.ui.library_pane import LibraryPane  # noqa: E402
@@ -27,15 +31,19 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
     WorkflowDocument,
 )
 from bazzite_scheduler.ui.model.library import LibraryModel  # noqa: E402
+from bazzite_scheduler.ui.model.review import build_review  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunSession,
     UiRunState,
 )
+from bazzite_scheduler.ui.review_dialog import ReviewDialog  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
 from bazzite_scheduler.ui.status_line import StatusBar  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, type_title  # noqa: E402
 
 PREFS_DELAY_MS = 400
+MERGE_REST_MS = 1000
+UNTRUSTED_TEXT = "This workflow came from a file. Review what it does before it runs."
 MENU = (
     (("New Workflow", "app.new"), ("Import", "app.import"), ("Export", "win.export")),
     (("Change Type", "win.change-type"), ("Show Log Pane", "win.toggle-bottom-pane")),
@@ -95,6 +103,8 @@ class EditorPage(Adw.NavigationPage):
         self.library_model = LibraryModel(registry, prefs.library_category)
         self.context = EditorContext(document, registry, document.apply)
         self._category = self.library_model.category
+        self._merge_timer = 0
+        self.review_dialog: ReviewDialog | None = None
 
         view = Adw.ToolbarView()
         header = Adw.HeaderBar(show_back_button=False)
@@ -148,6 +158,11 @@ class EditorPage(Adw.NavigationPage):
         title.append(self.type_label)
         header.set_title_widget(title)
         view.add_top_bar(header)
+        self.banner = Adw.Banner(
+            title=UNTRUSTED_TEXT, button_label="Review", action_name="win.review"
+        )
+        self.banner.set_name("untrusted-banner")
+        view.add_top_bar(self.banner)
 
         self.library = LibraryPane(
             self.library_model,
@@ -156,7 +171,13 @@ class EditorPage(Adw.NavigationPage):
             prefs.description_expanded,
         )
         self.canvas = Canvas(
-            self.model, document, self.context, workflow_choices, self.add_action_at
+            self.model,
+            document,
+            self.context,
+            workflow_choices,
+            self.add_action_at,
+            self._removed,
+            self.show_in_library,
         )
         self.log_pane = LogPane(self.session, list_records)
         self.bottom_stack = Adw.ViewStack()
@@ -219,11 +240,13 @@ class EditorPage(Adw.NavigationPage):
         self.set_child(self.multi_layout)
         self._unsubscribes = [self.session.watch(document)]
         self._unsubscribes.append(document.subscribe(self._document_changed))
+        self._unsubscribes.append(document.subscribe_edits(self._restart_merge_rest))
         self._unsubscribes.append(self.session.subscribe(self._session_changed))
         self.library_model.subscribe(self._library_changed)
         self._last_state = self.session.state
         self._failed_announced: str | None = None
         self._session_changed()
+        self.banner.set_revealed(document.workflow.trust is Trust.UNTRUSTED)
 
     def _library_changed(self) -> None:
         # Only a picked category is remembered, not the All Actions a search switches to.
@@ -236,6 +259,8 @@ class EditorPage(Adw.NavigationPage):
 
     def _document_changed(self) -> None:
         self._refresh_status()
+        self.banner.set_revealed(self.document.workflow.trust is Trust.UNTRUSTED)
+        self.run_state_changed()
         name = self.document.workflow.name
         self.set_title(name)
         if not self.name_label.get_editing() and self.name_label.get_text() != name:
@@ -342,6 +367,9 @@ class EditorPage(Adw.NavigationPage):
         if not self.autosave.flush():
             self._say("The workflow could not be saved, so it was not run.")
             return
+        if self.document.workflow.trust is Trust.UNTRUSTED:
+            self.review(run=True, step=step)
+            return
         issues = [
             i
             for i in check(self.document.workflow, self.registry, triggers.TYPE_RULES)
@@ -351,6 +379,42 @@ class EditorPage(Adw.NavigationPage):
             self._blocked(issues[0].message)
             return
         self.bridge.start(self.document.workflow.id, step=step)
+
+    # Review (FR-056 to FR-060): trust is only ever granted by the Trust button of the review dialog
+
+    @property
+    def untrusted(self) -> bool:
+        return self.document.workflow.trust is Trust.UNTRUSTED
+
+    def review(self, run: bool = False, step: bool = False) -> None:
+        """Open the review dialog; Trust and Run starts the run, Trust only marks the workflow trusted (FR-059)."""
+        if self.review_dialog is not None or not self.untrusted:
+            return
+        if not self.autosave.flush():
+            self._say("The workflow could not be saved, so it was not reviewed.")
+            return
+        view = build_review(self.document.workflow, self.registry, triggers.TYPE_RULES)
+        dialog = ReviewDialog(
+            view,
+            self.document.workflow.name,
+            "Trust and Run" if run else "Trust",
+            lambda: self._trust(run, step),
+        )
+        dialog.connect("closed", lambda _d: setattr(self, "review_dialog", None))
+        self.review_dialog = dialog
+        dialog.present(self)
+
+    def _trust(self, run: bool, step: bool) -> None:
+        try:
+            stored = self.bridge.trust(self.document.workflow.id, self.document.saved)
+        except (WorkflowLoadError, WorkflowNotFound, OSError, ValueError) as error:
+            self._say(f"The workflow was not trusted: {error}")
+            return
+        # Take the new trust into the open workflow and every undo step, so a later save or undo cannot write the old one back.
+        self.document.merge_external(stored)
+        self._say("Workflow trusted")
+        if run:
+            self._begin(step)
 
     def _blocked(self, message: str) -> None:
         """Show the first problem card and say what is wrong (FR-050)."""
@@ -428,6 +492,47 @@ class EditorPage(Adw.NavigationPage):
     def can_copy_log(self) -> bool:
         return bool(self.log_pane.shown_rows())
 
+    # Undo, redo, and removing (FR-039, FR-063)
+
+    def undo(self) -> None:
+        self.document.undo()
+
+    def redo(self) -> None:
+        self.document.redo()
+
+    @property
+    def can_undo(self) -> bool:
+        return self.document.can_undo and not self.document.read_only
+
+    @property
+    def can_redo(self) -> bool:
+        return self.document.can_redo and not self.document.read_only
+
+    def _restart_merge_rest(self) -> None:
+        """One second without an edit ends a merged typing run (FR-063)."""
+        if self._merge_timer:
+            GLib.source_remove(self._merge_timer)
+        self._merge_timer = GLib.timeout_add(MERGE_REST_MS, self._merge_rested)
+
+    def _merge_rested(self) -> bool:
+        self._merge_timer = 0
+        self.document.end_merge()
+        return False
+
+    def end_merge(self) -> None:
+        """The focus moved: the next edit is a new undo step."""
+        self.document.end_merge()
+
+    def _removed(self, title: str) -> None:
+        offer = getattr(self.get_root(), "toast_with_undo", None)
+        if offer is not None:
+            offer(f"Removed {title}")
+
+    def show_in_library(self, definition_id: str) -> None:
+        """Select the card's action in the library, showing the library when hidden (FR-040)."""
+        self.set_library_shown(True)
+        self.library.show_action(definition_id)
+
     # Adding actions (FR-023)
 
     def add_action(self, definition_id: str) -> bool:
@@ -456,6 +561,9 @@ class EditorPage(Adw.NavigationPage):
             GLib.source_remove(self._bottom_timer)
             self._bottom_timer = 0
             self._save_bottom_height()
+        if self._merge_timer:
+            GLib.source_remove(self._merge_timer)
+            self._merge_timer = 0
         for unsubscribe in self._unsubscribes:
             unsubscribe()
         self.model.close()

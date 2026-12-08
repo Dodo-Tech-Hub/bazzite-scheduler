@@ -3,6 +3,7 @@ from bazzite_scheduler.ui.model.canvas import (
     build_cards,
     first_problem_index,
     insert_index,
+    move_index,
 )
 from bazzite_scheduler.ui.model.document import WorkflowDocument
 from bazzite_scheduler.ui.model.run_session import RunSession
@@ -80,3 +81,12 @@ def test_the_model_notifies_on_document_and_session_changes() -> None:
     model.session.begin()
     assert len(calls) == 4
     assert model.collapsed == {"x"}
+
+
+def test_move_index_accounts_for_the_card_leaving_its_place() -> None:
+    # Dropping at insertion point 3 (the end) of three cards: the first card ends at index 2.
+    assert move_index(0, 3) == 2
+    assert move_index(0, 1) == 0  # just below itself: no change
+    assert move_index(1, 1) == 1  # just above itself: no change
+    assert move_index(2, 0) == 0
+    assert move_index(2, 3) == 2

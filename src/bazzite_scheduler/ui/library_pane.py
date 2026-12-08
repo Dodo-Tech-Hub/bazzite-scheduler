@@ -7,7 +7,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.ui.canvas import LibraryActionDrag, drag_content  # noqa: E402
 from bazzite_scheduler.ui.model.library import LibraryModel, icon_for  # noqa: E402
@@ -228,6 +228,31 @@ class LibraryPane(Gtk.Box):
 
     def _item_activated(self, _box: Gtk.ListBox, row: Gtk.ListBoxRow) -> None:
         self._on_add(row.definition_id)
+
+    def show_action(self, definition_id: str) -> bool:
+        """Select the action in its category with its description, and scroll to it (FR-040)."""
+        self._updating = True
+        try:
+            self.search.set_text("")
+        finally:
+            self._updating = False
+        if not self.model.show(definition_id):
+            return False
+        GLib.idle_add(self._scroll_to_selected)
+        return True
+
+    def _scroll_to_selected(self) -> bool:
+        row = self.items.get_selected_row()
+        scrolled = self.items.get_ancestor(Gtk.ScrolledWindow)
+        found = row.compute_bounds(self.items) if row is not None else None
+        if scrolled is not None and found is not None and found[0]:
+            adjustment = scrolled.get_vadjustment()
+            top, height = found[1].get_y(), found[1].get_height()
+            if top < adjustment.get_value() or top + height > (
+                adjustment.get_value() + adjustment.get_page_size()
+            ):
+                adjustment.set_value(max(0.0, top - 6))
+        return False
 
     def focus_search(self) -> None:
         self.search.grab_focus()

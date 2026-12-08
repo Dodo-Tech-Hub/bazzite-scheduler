@@ -12,8 +12,21 @@ from gi.repository import Adw, Gdk, Gio, GLib, GObject, Graphene, Gtk  # noqa: E
 
 from bazzite_scheduler.engine.model import Action, SettingValue  # noqa: E402
 from bazzite_scheduler.ui.card import CardItem, CardRow, CardServices  # noqa: E402
-from bazzite_scheduler.ui.model.canvas import CanvasModel, CardStatus, insert_index  # noqa: E402
-from bazzite_scheduler.ui.model.document import SetSetting, WorkflowDocument  # noqa: E402
+from bazzite_scheduler.ui.model.canvas import (  # noqa: E402
+    CanvasModel,
+    CardStatus,
+    CardView,
+    insert_index,
+    move_index,
+)
+from bazzite_scheduler.ui.model.document import (  # noqa: E402
+    DuplicateAction,
+    MoveAction,
+    RemoveAction,
+    SetSetting,
+    SetSwitch,
+    WorkflowDocument,
+)
 from bazzite_scheduler.ui.model.run_session import ACTIVE, UiRunState  # noqa: E402
 from bazzite_scheduler.ui.setting_rows import RowContext  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, support_for  # noqa: E402
@@ -57,12 +70,16 @@ class Canvas(Gtk.ScrolledWindow):
         context: EditorContext,
         workflow_choices: Callable[[], Sequence[tuple[str, str]]],
         add_at: Callable[[str, int], bool],
+        on_removed: Callable[[str], None] = lambda _title: None,
+        show_in_library: Callable[[str], None] = lambda _definition: None,
     ) -> None:
         super().__init__(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
         self.set_name("canvas")
         self.model = model
         self.document = document
         self._add_at = add_at
+        self._on_removed = on_removed
+        self._show_in_library = show_in_library
         self._workflow_choices = workflow_choices
         self.rows: dict[str, CardRow] = {}
         self._updating = False
@@ -78,6 +95,8 @@ class Canvas(Gtk.ScrolledWindow):
             row_context=self._row_context,
             edit=context.edit,
             toggle_collapsed=model.toggle_collapsed,
+            select=model.select,
+            remove=self.remove,
         )
         self.edit = context.edit
 
@@ -114,6 +133,7 @@ class Canvas(Gtk.ScrolledWindow):
         target.connect("leave", lambda _t: self.drag_leave())
         target.connect("drop", lambda _t, value, _x, y: self.drop(value, y))
         self.content.add_controller(target)
+        self._add_card_actions()
         self.get_vadjustment().connect("value-changed", self._scrolled)
 
         model.subscribe(self.refresh)
@@ -161,7 +181,132 @@ class Canvas(Gtk.ScrolledWindow):
     def _create_row(self, item: CardItem) -> Gtk.Widget:
         row = CardRow(item, self.services)
         self.rows[item.action_id] = row
+        source = Gtk.DragSource(actions=Gdk.DragAction.COPY)
+        source.connect(
+            "prepare",
+            lambda _s, _x, _y, i=item.action_id: (
+                None if self.document.read_only else drag_content(CardDrag(i))
+            ),
+        )
+        row.header.add_controller(source)
         return row
+
+    # Card commands (FR-035 to FR-040): the `card` action group acts on the selected card
+
+    def _add_card_actions(self) -> None:
+        group = Gio.SimpleActionGroup()
+        self.card_actions: dict[str, Gio.SimpleAction] = {}
+
+        def add(name: str, call: Callable[[CardView], object]) -> None:
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda *_: self._act(call))
+            group.add_action(action)
+            self.card_actions[name] = action
+
+        add("rename", lambda v: self.rows[v.action_id].start_rename())
+        add("duplicate", lambda v: self._duplicate(v.action_id))
+        add(
+            "toggle-disabled",
+            lambda v: self.edit(SetSwitch(v.action_id, "disabled", not v.disabled)),
+        )
+        add("move-up", lambda v: self.edit(MoveAction(v.action_id, v.position - 2)))
+        add("move-down", lambda v: self.edit(MoveAction(v.action_id, v.position)))
+        add("show-in-library", lambda v: self._show_definition(v.action_id))
+        add("remove", lambda v: self.remove(v.action_id))
+        ignore = Gio.SimpleAction.new_stateful(
+            "toggle-ignore-input", None, GLib.Variant.new_boolean(False)
+        )
+        ignore.connect(
+            "change-state",
+            lambda _a, value: self._act(
+                lambda v: self.edit(
+                    SetSwitch(v.action_id, "ignore_input", value.get_boolean())
+                )
+            ),
+        )
+        group.add_action(ignore)
+        self.card_actions["toggle-ignore-input"] = ignore
+        self.insert_action_group("card", group)
+
+        controller = Gtk.ShortcutController(
+            scope=Gtk.ShortcutScope.LOCAL, propagation_phase=Gtk.PropagationPhase.BUBBLE
+        )
+        for keys, name in (
+            ("Delete", "remove"),
+            ("F2", "rename"),
+            ("<Control>d", "duplicate"),
+            ("<Alt>Up", "move-up"),
+            ("<Alt>Down", "move-down"),
+        ):
+            controller.add_shortcut(
+                Gtk.Shortcut(
+                    trigger=Gtk.ShortcutTrigger.parse_string(keys),
+                    action=Gtk.CallbackAction.new(self._shortcut, name),
+                )
+            )
+        self.cards.add_controller(controller)
+
+    def _shortcut(self, _widget: Gtk.Widget, _args: object, name: str) -> bool:
+        """Bubble-phase shortcut: a text field that handled the key never gets here; True only when the command is on."""
+        action = self.card_actions[name]
+        if not action.get_enabled():
+            return False
+        action.activate(None)
+        return True
+
+    def selected_view(self, cards: Sequence[CardView] | None = None) -> CardView | None:
+        selected = self.model.selected
+        for view in cards if cards is not None else self.model.cards:
+            if view.action_id == selected:
+                return view
+        return None
+
+    def _act(self, call: Callable[[CardView], object]) -> None:
+        view = self.selected_view()
+        if view is not None:
+            call(view)
+
+    def _update_card_actions(self, views: Sequence[CardView]) -> None:
+        view = self.selected_view(views)
+        editable = view is not None and not self.document.read_only
+        enabled = {
+            "rename": editable,
+            "duplicate": editable,
+            "toggle-disabled": editable,
+            "toggle-ignore-input": editable and bool(view and view.accepts_input),
+            "move-up": editable and bool(view and view.position > 1),
+            "move-down": editable and bool(view and view.position < view.total),
+            "show-in-library": view is not None and not view.unknown,
+            "remove": editable,
+        }
+        for name, on in enabled.items():
+            self.card_actions[name].set_enabled(on)
+        self.card_actions["toggle-ignore-input"].set_state(
+            GLib.Variant.new_boolean(bool(view and view.ignore_input))
+        )
+
+    def _duplicate(self, action_id: str) -> None:
+        edit = DuplicateAction(action_id)
+        if self.edit(edit):
+            self.model.select(edit.new_id)
+            GLib.idle_add(self._reveal_later, edit.new_id)
+
+    def _show_definition(self, action_id: str) -> None:
+        action = self._action(action_id)
+        if action is not None:
+            self._show_in_library(action.definition)
+
+    def remove(self, action_id: str) -> None:
+        """Remove a card and select the one that takes its place; the editor offers Undo (FR-039)."""
+        ids = [a.id for a in self.document.workflow.actions]
+        view = next((v for v in self.model.cards if v.action_id == action_id), None)
+        if view is None or not self.edit(RemoveAction(action_id)):
+            return
+        rest = [i for i in ids if i != action_id]
+        if self.model.selected == action_id:
+            at = ids.index(action_id)
+            self.model.select(rest[min(at, len(rest) - 1)] if rest else None)
+        self._on_removed(view.title)
 
     def refresh(self) -> None:
         """Bring the list store and every card to the model; the store is spliced only where the cards differ (R4)."""
@@ -191,6 +336,7 @@ class Canvas(Gtk.ScrolledWindow):
             self._sync_selection()
         finally:
             self._updating = False
+        self._update_card_actions(views)
         self.empty.set_visible(not views)
         self.cards.set_visible(bool(views))
         self._follow_run(views)
@@ -255,7 +401,16 @@ class Canvas(Gtk.ScrolledWindow):
         self.drag_leave()
         if isinstance(value, LibraryActionDrag):
             return self._add_at(value.definition_id, index)
-        # ponytail: moving cards by dragging a header arrives with the card editing tasks (CardDrag is accepted but ignored until then).
+        if isinstance(value, CardDrag):
+            ids = [a.id for a in self.document.workflow.actions]
+            if value.action_id not in ids:
+                return False
+            source = ids.index(value.action_id)
+            target = move_index(source, index)
+            if target != source and not self.edit(MoveAction(value.action_id, target)):
+                return False
+            self.model.select(value.action_id)
+            return True
         return False
 
     def _edge_scroll(self, content_y: float) -> None:

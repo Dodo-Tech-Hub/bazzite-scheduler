@@ -128,3 +128,16 @@ def test_subscribers_are_called_and_can_leave() -> None:
     unsubscribe()
     model.set_query("")
     assert calls == [1]
+
+
+def test_show_clears_the_search_and_selects_the_action_in_its_category() -> None:
+    model = LibraryModel(load_registry())
+    model.set_query("trash")
+    assert model.show("files.trash")
+    assert model.query == ""
+    assert model.category == "Files and Folders"
+    assert model.selected == "files.trash"
+    assert "Move to Trash" in names(model)
+    assert model.description
+    assert not model.show("nope.nothing")
+    assert model.selected == "files.trash"

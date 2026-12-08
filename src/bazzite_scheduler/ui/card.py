@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.contract import SettingField  # noqa: E402
 from bazzite_scheduler.engine.model import Action  # noqa: E402
@@ -17,7 +17,11 @@ from bazzite_scheduler.ui.model.canvas import (  # noqa: E402
     CardView,
     NotchState,
 )
-from bazzite_scheduler.ui.model.document import Edit, SetSwitch  # noqa: E402
+from bazzite_scheduler.ui.model.document import (  # noqa: E402
+    Edit,
+    RenameAction,
+    SetSwitch,
+)
 from bazzite_scheduler.ui.model.settings_form import visible_fields  # noqa: E402
 from bazzite_scheduler.ui.setting_rows import (  # noqa: E402
     RowContext,
@@ -49,6 +53,26 @@ NOTCH_CLASSES = {
 }
 
 
+def card_menu(view: CardView) -> Gio.Menu:
+    """The card menu (FR-035); its actions live in the `card` group of the canvas and act on the selected card."""
+    menu = Gio.Menu()
+    edit = Gio.Menu()
+    edit.append("Rename", "card.rename")
+    edit.append("Duplicate", "card.duplicate")
+    edit.append("Enable" if view.disabled else "Disable", "card.toggle-disabled")
+    edit.append("Ignore Input", "card.toggle-ignore-input")
+    menu.append_section(None, edit)
+    order = Gio.Menu()
+    order.append("Move Up", "card.move-up")
+    order.append("Move Down", "card.move-down")
+    order.append("Show in Library", "card.show-in-library")
+    menu.append_section(None, order)
+    delete = Gio.Menu()
+    delete.append("Remove", "card.remove")
+    menu.append_section(None, delete)
+    return menu
+
+
 class CardItem(GObject.Object):
     """One entry of the `Gio.ListStore` behind the canvas: wraps the pure card view."""
 
@@ -70,6 +94,8 @@ class CardServices:
     row_context: Callable[[str, str], RowContext]  # action id, setting key
     edit: Callable[[Edit], bool]
     toggle_collapsed: Callable[[str], None]
+    select: Callable[[str], None]
+    remove: Callable[[str], None]
 
 
 class CardRow(Gtk.ListBoxRow):
@@ -87,6 +113,7 @@ class CardRow(Gtk.ListBoxRow):
         self._shown_keys: tuple[str, ...] | None = None
         self._shown_results: object = None
         self._editable = True
+        self._menu_disabled = item.view.disabled
 
         outer = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self.notch = Gtk.Box(spacing=6, halign=Gtk.Align.CENTER, css_classes=["notch"])
@@ -99,6 +126,7 @@ class CardRow(Gtk.ListBoxRow):
         header = Gtk.Box(
             spacing=8, margin_top=8, margin_bottom=8, margin_start=8, margin_end=8
         )
+        self.header = header
         self.collapse = Gtk.ToggleButton(
             icon_name="pan-down-symbolic", css_classes=["flat"], valign=Gtk.Align.CENTER
         )
@@ -107,7 +135,9 @@ class CardRow(Gtk.ListBoxRow):
         titles = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL, hexpand=True, valign=Gtk.Align.CENTER
         )
-        self.title = Gtk.Label(xalign=0, ellipsize=3, css_classes=["heading"])
+        self.title = Gtk.EditableLabel(halign=Gtk.Align.START, css_classes=["heading"])
+        self.title.set_name("card-title")
+        self.title.connect("notify::editing", self._title_editing)
         self.subtitle = Gtk.Label(
             xalign=0, ellipsize=3, css_classes=["dim-label", "caption"]
         )
@@ -121,7 +151,31 @@ class CardRow(Gtk.ListBoxRow):
         for part in (self.spinner, self.status_icon, self.status_label):
             status.append(part)
         self.status = status
-        for part in (self.collapse, self.icon, titles, status):
+        self.menu_button = Gtk.MenuButton(
+            icon_name="view-more-symbolic",
+            css_classes=["flat"],
+            valign=Gtk.Align.CENTER,
+            menu_model=card_menu(item.view),
+        )
+        self.menu_button.set_name("card-menu")
+        self.menu_button.connect("notify::active", self._menu_toggled)
+        self.remove_button = Gtk.Button(
+            icon_name="edit-delete-symbolic",
+            css_classes=["flat"],
+            valign=Gtk.Align.CENTER,
+        )
+        self.remove_button.set_name("card-remove")
+        self.remove_button.connect(
+            "clicked", lambda _b: self.services.remove(self.action_id)
+        )
+        for part in (
+            self.collapse,
+            self.icon,
+            titles,
+            status,
+            self.menu_button,
+            self.remove_button,
+        ):
             header.append(part)
         outer.append(header)
 
@@ -200,6 +254,26 @@ class CardRow(Gtk.ListBoxRow):
         if not self._updating:
             self.services.edit(SetSwitch(self.action_id, name, row.get_active()))  # type: ignore[arg-type]
 
+    def _title_editing(
+        self, label: Gtk.EditableLabel, _pspec: GObject.ParamSpec
+    ) -> None:
+        """Committing the title renames the card; the action name returns when it is emptied (US4.3)."""
+        if self._updating or label.get_editing():
+            return
+        text = label.get_text()
+        if text != self.view.title:
+            self.services.edit(RenameAction(self.action_id, text))
+        # Show whatever the document holds now (an unchanged or refused rename restores the old title).
+        label.set_text(self.view.title)
+
+    def _menu_toggled(self, button: Gtk.MenuButton, _pspec: GObject.ParamSpec) -> None:
+        """The menu acts on the selected card, so opening it selects this one."""
+        if button.get_active() and not self._updating:
+            self.services.select(self.action_id)
+
+    def start_rename(self) -> None:
+        self.title.start_editing()
+
     def _collapse_toggled(self, button: Gtk.ToggleButton) -> None:
         if not self._updating:
             self.services.toggle_collapsed(self.action_id)
@@ -209,6 +283,8 @@ class CardRow(Gtk.ListBoxRow):
         self.group.set_sensitive(editable)
         self.show_when_run.set_sensitive(editable)
         self.ignore_input.set_sensitive(editable)
+        self.remove_button.set_sensitive(editable)
+        self.title.set_sensitive(editable)
 
     def update(self, view: CardView, editable: bool = True) -> None:
         self.view = view
@@ -226,7 +302,18 @@ class CardRow(Gtk.ListBoxRow):
             [Gtk.AccessibleProperty.LABEL, Gtk.AccessibleProperty.DESCRIPTION],
             [view.accessible_label, view.accessible_description],
         )
-        self.title.set_label(view.title)
+        if not self.title.get_editing() and self.title.get_text() != view.title:
+            self.title.set_text(view.title)
+        self.menu_button.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Menu for {view.title}"]
+        )
+        self.remove_button.update_property(
+            [Gtk.AccessibleProperty.LABEL], [f"Remove {view.title}"]
+        )
+        self.remove_button.set_tooltip_text(f"Remove {view.title}")
+        if view.disabled != self._menu_disabled:
+            self._menu_disabled = view.disabled
+            self.menu_button.set_menu_model(card_menu(view))
         self.subtitle.set_label(view.subtitle or "")
         self.subtitle.set_visible(bool(view.subtitle))
         self.icon.set_from_icon_name(view.icon_name)

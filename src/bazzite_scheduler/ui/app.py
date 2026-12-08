@@ -36,7 +36,11 @@ class Application(Adw.Application):
         self.preferences = preferences.load()
         self.syncer = TriggerSyncer(self._all_workflows)
         self.bridge = RunBridge(
-            self.registry, self.store, self.runs, finished=self._run_finished
+            self.registry,
+            self.store,
+            self.runs,
+            finished=self._run_finished,
+            sync=self.syncer.sync_triggers,
         )
         self.window: MainWindow | None = None
         self.connect("startup", self._on_startup)
@@ -55,6 +59,8 @@ class Application(Adw.Application):
         self.set_accels_for_action("win.run", ["<Control>r"])
         self.set_accels_for_action("win.step", ["<Control><Shift>r"])
         self.set_accels_for_action("win.stop", ["<Control>period"])
+        self.set_accels_for_action("win.undo", ["<Control>z"])
+        self.set_accels_for_action("win.redo", ["<Control><Shift>z"])
         self.set_accels_for_action("win.toggle-bottom-pane", ["<Control>j"])
         self.set_accels_for_action("win.toggle-library", ["F9"])
 

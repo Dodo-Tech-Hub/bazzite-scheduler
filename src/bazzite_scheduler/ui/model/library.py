@@ -94,6 +94,22 @@ class LibraryModel:
         self._keep_selection()
         self._notify()
 
+    def show(self, definition_id: str) -> bool:
+        """Clear the search, switch to the action's category, and select it (FR-040); False for an unknown action."""
+        definition = self.registry.get(definition_id)
+        if definition is None:
+            return False
+        self.query = ""
+        self.category_before_search = None
+        self.category = (
+            definition.category
+            if definition.category in self.categories
+            else ALL_ACTIONS
+        )
+        self.selected = definition_id
+        self._notify()
+        return True
+
     def set_query(self, query: str) -> None:
         """Searching shows All Actions; clearing the search restores the category (FR-020)."""
         searching = bool(query.strip())

@@ -120,7 +120,13 @@ def test_run_is_blocked_on_a_mismatch(
     wait_idle: Any,
     store: Any,
 ) -> None:
-    editor = open_fixture(window, put_fixture, wait_idle, "mismatch.json")
+    workflow_id = put_fixture("mismatch.json")
+    store.set_trust(
+        workflow_id
+    )  # imported workflows start untrusted and Run would open the review
+    window.open_workflow(workflow_id)
+    assert wait_idle(lambda: window.editor is not None)
+    editor = window.editor
     shown: list[str] = []
     window.toast = shown.append
     editor.activate_action("win.run", None)

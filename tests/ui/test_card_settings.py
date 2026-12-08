@@ -53,7 +53,7 @@ def test_a_card_shows_title_status_and_an_empty_results_footer(
 ) -> None:
     editor = open_editor(window, put_fixture, wait_idle, "two-card.json")
     row = editor.canvas.rows[editor.document.workflow.actions[0].id]
-    assert row.title.get_label() == "Emit Text"
+    assert row.title.get_text() == "Emit Text"
     assert row.status_label.get_label() == ""  # ready shows nothing
     assert row.results_box.get_first_child().get_label() == "No results yet"
     assert row.get_name().startswith("card-")

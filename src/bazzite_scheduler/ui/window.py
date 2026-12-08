@@ -75,6 +75,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._sync = sync
         self.bridge = bridge
         self.editor: EditorPage | None = None
+        self.last_toast: Adw.Toast | None = None
         # Per workflow id for as long as the app runs: collapsed cards and the selected card (FR-038); the run state lives in the bridge.
         self.sessions: dict[str, tuple[set[str], str | None]] = {}
         self.set_size_request(600, 480)
@@ -101,6 +102,11 @@ class MainWindow(Adw.ApplicationWindow):
         self.toasts.set_child(self.navigation)
         self.set_content(self.toasts)
         self.connect("close-request", self._on_close)
+        # A change of focus ends a run of merged typing, so the next edit is a new undo step (FR-063).
+        self.connect(
+            "notify::focus-widget",
+            lambda *_: self.editor.end_merge() if self.editor else None,
+        )
         self.navigation.connect("popped", self._popped)
         self.navigation.connect("notify::visible-page", lambda *_: self._sync_actions())
         self.back_action = Gio.SimpleAction.new("back", None)
@@ -115,6 +121,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.step_action = self._add("step", lambda e: e.step())
         self.stop_action = self._add("stop", lambda e: e.stop())
         self.copy_log_action = self._add("copy-log", lambda e: e.copy_log())
+        self.undo_action = self._add("undo", lambda e: e.undo())
+        self.redo_action = self._add("redo", lambda e: e.redo())
+        self.review_action = self._add("review", lambda e: e.review())
         self.bottom_action = self._add(
             "toggle-bottom-pane", lambda e: e.toggle_bottom_pane()
         )
@@ -173,6 +182,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.stop_action.set_enabled(bool(buttons and buttons.stop))
         self.copy_log_action.set_enabled(bool(editor and editor.can_copy_log))
         self.export_action.set_enabled(shown)
+        self.undo_action.set_enabled(bool(editor and editor.can_undo))
+        self.redo_action.set_enabled(bool(editor and editor.can_redo))
+        self.review_action.set_enabled(bool(editor and editor.untrusted))
 
     # Editor
 
@@ -395,7 +407,16 @@ class MainWindow(Adw.ApplicationWindow):
         self._sync_actions()
 
     def toast(self, text: str) -> None:
-        self.toasts.add_toast(Adw.Toast(title=text))
+        self.last_toast = Adw.Toast(title=text)
+        self.toasts.add_toast(self.last_toast)
+        self.announce(text)
+
+    def toast_with_undo(self, text: str) -> None:
+        """A toast whose Undo button runs `win.undo` (FR-039)."""
+        self.last_toast = Adw.Toast(
+            title=text, button_label="Undo", action_name="win.undo"
+        )
+        self.toasts.add_toast(self.last_toast)
         self.announce(text)
 
     def announce(self, text: str) -> None:
