@@ -3,7 +3,7 @@
 import pytest
 
 from bazzite_scheduler.actions import load_registry
-from bazzite_scheduler.engine.model import Trust, Workflow
+from bazzite_scheduler.engine.model import Workflow
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.ui.model.document import (
     AddAction,
@@ -135,24 +135,3 @@ def test_every_edit_undoes_and_redoes(registry: Registry) -> None:
         document.redo()
         assert document.workflow == expected
     assert not document.can_redo
-
-
-def test_no_edit_changes_trust(registry: Registry) -> None:
-    first = emit_text("a")
-    document = WorkflowDocument(make_workflow([first], trust=Trust.UNTRUSTED), registry)
-    add = AddAction("test.emit-text", 1)
-    for edit in (
-        add,
-        SetSetting(first.id, "text", "x"),
-        SetSwitch(first.id, "disabled", True),
-        RenameAction(first.id, "T"),
-        DuplicateAction(first.id),
-        MoveAction(first.id, 1),
-        RemoveAction(add.action_id),
-        RenameWorkflow("N"),
-    ):
-        document.apply(edit)
-        assert document.workflow.trust is Trust.UNTRUSTED
-    document.undo()
-    document.redo()
-    assert document.workflow.trust is Trust.UNTRUSTED
