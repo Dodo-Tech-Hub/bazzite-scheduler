@@ -7,14 +7,17 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio  # noqa: E402
+from gi.repository import Adw, Gio, GLib  # noqa: E402
 
 from bazzite_scheduler.actions import load_registry  # noqa: E402
+from bazzite_scheduler.engine.launch import RunOutcome  # noqa: E402
 from bazzite_scheduler.engine.model import Workflow  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow, WorkflowStore  # noqa: E402
-from bazzite_scheduler.ui.run_bridge import TriggerSyncer  # noqa: E402
+from bazzite_scheduler.ui import notifications  # noqa: E402
+from bazzite_scheduler.ui.model.run_session import RunSession  # noqa: E402
+from bazzite_scheduler.ui.run_bridge import RunBridge, TriggerSyncer  # noqa: E402
 from bazzite_scheduler.ui.window import MainWindow  # noqa: E402
 
 APP_ID = "io.github.dodotechhub.bazzitescheduler"
@@ -32,13 +35,23 @@ class Application(Adw.Application):
         self.store = WorkflowStore(runs=self.runs)
         self.preferences = preferences.load()
         self.syncer = TriggerSyncer(self._all_workflows)
+        self.bridge = RunBridge(
+            self.registry, self.store, self.runs, finished=self._run_finished
+        )
         self.window: MainWindow | None = None
         self.connect("startup", self._on_startup)
         new = Gio.SimpleAction.new("new", None)
         new.connect("activate", lambda *_: self.new_workflow())
         self.add_action(new)
         self.set_accels_for_action("app.new", ["<Control>n"])
+        show_run = Gio.SimpleAction.new("show-run", GLib.VariantType.new("s"))
+        show_run.connect("activate", self._show_run)
+        self.add_action(show_run)
         self.set_accels_for_action("win.back", ["<Alt>Left"])
+        self.set_accels_for_action("win.run", ["<Control>r"])
+        self.set_accels_for_action("win.step", ["<Control><Shift>r"])
+        self.set_accels_for_action("win.stop", ["<Control>period"])
+        self.set_accels_for_action("win.toggle-bottom-pane", ["<Control>j"])
         self.set_accels_for_action("win.toggle-library", ["F9"])
 
     def _all_workflows(self) -> list[Workflow]:
@@ -50,6 +63,33 @@ class Application(Adw.Application):
     def _on_startup(self, _app: Adw.Application) -> None:
         # Reconcile units with the stored workflows once per start, silently (001 research R26).
         self.syncer.sync_triggers(None)
+
+    def _run_finished(
+        self, workflow_id: str, session: RunSession, outcome: RunOutcome | None
+    ) -> None:
+        """An editor run ended: announce it, and send a notification when the window is not focused (FR-054)."""
+        text = session.status_line().text
+        window = self.window
+        if window is not None:
+            window.announce(text)
+            if window.is_active():
+                return
+        record = outcome.record if outcome else None
+        name = record.workflow_name if record else "Workflow"
+        result = session.result.value if session.result else "failed"
+        notifications.send(
+            notifications.run_ended(
+                workflow_id, name, record.run_id if record else None, result, text
+            ),
+            self,
+        )
+
+    def _show_run(self, _action: Gio.SimpleAction, target: GLib.Variant) -> None:
+        # ponytail: opens the workflow only (the target is "<workflow id>/<run id>"), also selecting the run in the log comes with the notification action tasks.
+        self.activate()
+        window = self.window
+        if window is not None and window.editor is None:
+            window.open_workflow(target.get_string().split("/")[0])
 
     def new_workflow(self) -> None:
         """Ctrl+N: ask for the type, then create and open the workflow (FR-011, FR-013)."""
@@ -70,6 +110,7 @@ class Application(Adw.Application):
                 self.store,
                 self.registry,
                 self.syncer.sync_triggers,
+                self.bridge,
             )
         self.window.present()
 

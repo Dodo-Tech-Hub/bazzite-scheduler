@@ -1,6 +1,7 @@
 """Widget test fixtures; `gi` is imported only inside fixtures so collection works without it."""
 
 import itertools
+import os
 import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
@@ -14,6 +15,8 @@ FIXTURES = Path(__file__).parent.parent / "fixtures" / "workflows"
 @pytest.fixture(scope="session", autouse=True)
 def gtk_display() -> None:
     """Open the display once, before the per-test fixtures move XDG_RUNTIME_DIR (a Broadway socket lives there)."""
+    # Gtk.Accessible.announce crashes without an accessibility bus (Broadway); the none backend skips it.
+    os.environ.setdefault("GTK_A11Y", "none")
     try:
         import gi
 

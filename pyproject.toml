@@ -69,5 +69,7 @@ module = [
     "bazzite_scheduler.ui.canvas",
     "bazzite_scheduler.ui.library_pane",
     "bazzite_scheduler.ui.editor_page",
+    "bazzite_scheduler.ui.log_pane",
+    "bazzite_scheduler.ui.status_line",
 ]
 disallow_subclassing_any = false

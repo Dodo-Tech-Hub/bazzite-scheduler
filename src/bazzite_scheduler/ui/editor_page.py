@@ -1,6 +1,6 @@
-"""The `editor` navigation page: header bar, library, and canvas.
+"""The `editor` navigation page: header bar, library, canvas, bottom pane, and status line.
 
-Minimal for now: Run, Step, Stop, the log pane, banners, and the status line arrive with the run feedback tasks.
+Banners (untrusted, save failed) and the Variables page of the bottom pane arrive with later tasks.
 """
 
 from collections.abc import Callable, Sequence
@@ -9,25 +9,58 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, GObject, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler import triggers  # noqa: E402
+from bazzite_scheduler.engine.checks import check  # noqa: E402
+from bazzite_scheduler.engine.model import RunRecord  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.storage.preferences import EditorPreferences  # noqa: E402
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.canvas import Canvas  # noqa: E402
 from bazzite_scheduler.ui.library_pane import LibraryPane  # noqa: E402
-from bazzite_scheduler.ui.model.canvas import CanvasModel  # noqa: E402
+from bazzite_scheduler.ui.log_pane import LogPane  # noqa: E402
+from bazzite_scheduler.ui.model.canvas import CanvasModel, CardStatus  # noqa: E402
 from bazzite_scheduler.ui.model.document import (  # noqa: E402
     AddAction,
     RenameWorkflow,
     WorkflowDocument,
 )
 from bazzite_scheduler.ui.model.library import LibraryModel  # noqa: E402
-from bazzite_scheduler.ui.model.run_session import RunSession  # noqa: E402
+from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
+    RunSession,
+    UiRunState,
+)
+from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
+from bazzite_scheduler.ui.status_line import StatusBar  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, type_title  # noqa: E402
 
 PREFS_DELAY_MS = 400
+MENU = (
+    (("New Workflow", "app.new"), ("Import", "app.import"), ("Export", "win.export")),
+    (("Change Type", "win.change-type"), ("Show Log Pane", "win.toggle-bottom-pane")),
+    (("Keyboard Shortcuts", "app.shortcuts"), ("About Bazzite Scheduler", "app.about")),
+)
+
+
+def main_menu() -> Gio.Menu:
+    """The editor's main menu (FR-017); items whose action does not exist yet stay disabled."""
+    menu = Gio.Menu()
+    for section in MENU:
+        part = Gio.Menu()
+        for label, action in section:
+            part.append(label, action)
+        menu.append_section(None, part)
+    return menu
+
+
+def _button(icon: str, label: str, action: str, css: str | None = None) -> Gtk.Button:
+    button = Gtk.Button(
+        child=Adw.ButtonContent(icon_name=icon, label=label), action_name=action
+    )
+    if css:
+        button.add_css_class(css)
+    return button
 
 
 class EditorPage(Adw.NavigationPage):
@@ -39,7 +72,8 @@ class EditorPage(Adw.NavigationPage):
         prefs: EditorPreferences,
         update_prefs: Callable[..., None],
         workflow_choices: Callable[[], Sequence[tuple[str, str]]],
-        session: RunSession | None = None,
+        bridge: RunBridge,
+        list_records: Callable[[], list[RunRecord]],
         collapsed: set[str] | None = None,
         selected: str | None = None,
     ) -> None:
@@ -51,7 +85,10 @@ class EditorPage(Adw.NavigationPage):
         self.registry = registry
         self._update_prefs = update_prefs
         self._prefs_timer = 0
-        self.session = session if session is not None else RunSession()
+        self.bridge = bridge
+        self.session: RunSession = bridge.session(document.workflow.id)
+        # The window resyncs its win.run, win.step, win.stop, and win.copy-log actions through this.
+        self.run_state_changed: Callable[[], None] = lambda: None
         self.model = CanvasModel(document, registry, self.session, triggers.TYPE_RULES)
         self.model.collapsed = set(collapsed or ())
         self.model.selected = selected
@@ -73,6 +110,30 @@ class EditorPage(Adw.NavigationPage):
         self.library_toggle.connect("toggled", self._library_toggled)
         header.pack_start(back)
         header.pack_start(self.library_toggle)
+        self.menu_button = Gtk.MenuButton(
+            icon_name="open-menu-symbolic", menu_model=main_menu(), primary=True
+        )
+        self.menu_button.set_name("main-menu")
+        self.menu_button.update_property([Gtk.AccessibleProperty.LABEL], ["Main Menu"])
+        self.run_button = _button(
+            "media-playback-start-symbolic", "Run", "win.run", "suggested-action"
+        )
+        self.step_button = _button("media-skip-forward-symbolic", "Step", "win.step")
+        self.stop_button = _button("media-playback-stop-symbolic", "Stop", "win.stop")
+        for name, button in (
+            ("run", self.run_button),
+            ("step", self.step_button),
+            ("stop", self.stop_button),
+        ):
+            button.set_name(f"{name}-button")
+        # pack_end adds right to left: Run ends up last.
+        for widget in (
+            self.menu_button,
+            self.stop_button,
+            self.step_button,
+            self.run_button,
+        ):
+            header.pack_end(widget)
         self.name_label = Gtk.EditableLabel(text=document.workflow.name)
         self.name_label.set_name("workflow-name")
         self.name_label.update_property(
@@ -97,22 +158,72 @@ class EditorPage(Adw.NavigationPage):
         self.canvas = Canvas(
             self.model, document, self.context, workflow_choices, self.add_action_at
         )
+        self.log_pane = LogPane(self.session, list_records)
+        self.bottom_stack = Adw.ViewStack()
+        self.bottom_stack.set_name("bottom-stack")
+        self.bottom_stack.add_titled(self.log_pane, "log", "Log")
+        self.bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        self.bottom.set_name("bottom-pane")
+        self.bottom.append(
+            Adw.InlineViewSwitcher(
+                stack=self.bottom_stack,
+                margin_top=6,
+                margin_start=6,
+                halign=Gtk.Align.START,
+            )
+        )
+        self.bottom.append(self.bottom_stack)
+        self.bottom.set_visible(prefs.bottom_pane_shown)
+        self._bottom_height: int | None = prefs.bottom_pane_height
+        self._bottom_timer = 0
+        self.canvas_paned = Gtk.Paned(
+            orientation=Gtk.Orientation.VERTICAL,
+            start_child=self.canvas,
+            end_child=self.bottom,
+            resize_start_child=True,
+            resize_end_child=False,
+            shrink_start_child=False,
+            shrink_end_child=True,
+        )
+        self.canvas_paned.set_name("canvas-paned")
+        self.canvas_paned.connect("notify::position", self._bottom_position_changed)
+        self.canvas_paned.connect("notify::height", self._apply_bottom_height)
+        self.status = StatusBar(
+            self.set_bottom_pane_shown, self.show_first_warning, prefs.bottom_pane_shown
+        )
+        view.set_content(self.canvas_paned)
+        view.add_bottom_bar(self.status)
+
+        # Wide layout: library and content side by side; the narrow layout comes with the layout tasks.
+        self.library_slot = Adw.LayoutSlot.new("library")
+        self.content_slot = Adw.LayoutSlot.new("content")
         self.paned = Gtk.Paned(
             orientation=Gtk.Orientation.HORIZONTAL,
-            start_child=self.library,
-            end_child=self.canvas,
+            start_child=self.library_slot,
+            end_child=self.content_slot,
             resize_start_child=False,
             shrink_start_child=False,
             shrink_end_child=False,
             position=prefs.library_width,
         )
         self.paned.set_name("editor-paned")
+        self.library_slot.set_visible(prefs.library_shown)
         self.library.set_visible(prefs.library_shown)
         self.paned.connect("notify::position", self._position_changed)
-        view.set_content(self.paned)
-        self.set_child(view)
-        document.subscribe(self._document_changed)
+        self.multi_layout = Adw.MultiLayoutView()
+        self.multi_layout.set_name("multi-layout")
+        self.multi_layout.add_layout(Adw.Layout(content=self.paned, name="wide"))
+        self.multi_layout.set_child("library", self.library)
+        self.multi_layout.set_child("content", view)
+        self.multi_layout.set_layout_name("wide")
+        self.set_child(self.multi_layout)
+        self._unsubscribes = [self.session.watch(document)]
+        self._unsubscribes.append(document.subscribe(self._document_changed))
+        self._unsubscribes.append(self.session.subscribe(self._session_changed))
         self.library_model.subscribe(self._library_changed)
+        self._last_state = self.session.state
+        self._failed_announced: str | None = None
+        self._session_changed()
 
     def _library_changed(self) -> None:
         # Only a picked category is remembered, not the All Actions a search switches to.
@@ -124,6 +235,7 @@ class EditorPage(Adw.NavigationPage):
     # Header
 
     def _document_changed(self) -> None:
+        self._refresh_status()
         name = self.document.workflow.name
         self.set_title(name)
         if not self.name_label.get_editing() and self.name_label.get_text() != name:
@@ -155,6 +267,7 @@ class EditorPage(Adw.NavigationPage):
 
     def _library_toggled(self, toggle: Gtk.ToggleButton) -> None:
         shown = toggle.get_active()
+        self.library_slot.set_visible(shown)
         self.library.set_visible(shown)
         self._update_prefs(library_shown=shown)
 
@@ -169,6 +282,151 @@ class EditorPage(Adw.NavigationPage):
         self._prefs_timer = 0
         self._update_prefs(library_width=self.paned.get_position())
         return False
+
+    # Bottom pane (FR-043)
+
+    @property
+    def bottom_pane_shown(self) -> bool:
+        return bool(self.bottom.get_visible())
+
+    def set_bottom_pane_shown(self, shown: bool) -> None:
+        if shown != self.bottom.get_visible():
+            self.bottom.set_visible(shown)
+            self._update_prefs(bottom_pane_shown=shown)
+        self.status.set_bottom_pane_shown(shown)
+
+    def toggle_bottom_pane(self) -> None:
+        self.set_bottom_pane_shown(not self.bottom_pane_shown)
+
+    def _apply_bottom_height(self, *_args: object) -> None:
+        """Place the divider so the bottom pane has its remembered height (once the paned has a size)."""
+        height = self.canvas_paned.get_height()
+        if height > 0 and self._bottom_height is not None:
+            self.canvas_paned.set_position(max(0, height - self._bottom_height))
+            self._bottom_height = None
+
+    def _bottom_position_changed(self, *_args: object) -> None:
+        if self._bottom_height is not None or not self.bottom_pane_shown:
+            return
+        if self._bottom_timer:
+            GLib.source_remove(self._bottom_timer)
+        self._bottom_timer = GLib.timeout_add(PREFS_DELAY_MS, self._save_bottom_height)
+
+    def _save_bottom_height(self) -> bool:
+        self._bottom_timer = 0
+        height = self.canvas_paned.get_height() - self.canvas_paned.get_position()
+        if height > 0:
+            self._update_prefs(bottom_pane_height=height)
+        return False
+
+    # Running (FR-016, FR-049, FR-050)
+
+    def run(self) -> None:
+        """Run, or resume a paused run."""
+        if self.session.state is UiRunState.PAUSED:
+            self.bridge.resume(self.document.workflow.id)
+        else:
+            self._begin(step=False)
+
+    def step(self) -> None:
+        """Step: pause after the current action, run one action while paused, or start paused (FR-052)."""
+        if self.session.state in (UiRunState.RUNNING, UiRunState.PAUSED):
+            self.bridge.step(self.document.workflow.id)
+        else:
+            self._begin(step=True)
+
+    def stop(self) -> None:
+        self.bridge.stop(self.document.workflow.id)
+
+    def _begin(self, step: bool) -> None:
+        if not self.autosave.flush():
+            self._say("The workflow could not be saved, so it was not run.")
+            return
+        issues = [
+            i
+            for i in check(self.document.workflow, self.registry, triggers.TYPE_RULES)
+            if i.blocks_run
+        ]
+        if issues:
+            self._blocked(issues[0].message)
+            return
+        self.bridge.start(self.document.workflow.id, step=step)
+
+    def _blocked(self, message: str) -> None:
+        """Show the first problem card and say what is wrong (FR-050)."""
+        index = self.model.first_problem()
+        cards = self.model.cards
+        if index is not None:
+            self.model.select(cards[index].action_id)
+            GLib.idle_add(self._reveal, cards[index].action_id)
+        self._say(f"Not run. {message}")
+
+    def _say(self, text: str) -> None:
+        window = self.get_root()
+        toast = getattr(window, "toast", None)
+        if toast is not None:
+            toast(text)
+
+    def _announce(self, text: str) -> None:
+        announce = getattr(self.get_root(), "announce", None)
+        if announce is not None:
+            announce(text)
+
+    def show_first_warning(self) -> None:
+        """Select and scroll to the first card with a warning (FR-048)."""
+        for card in self.model.cards:
+            if card.warnings:
+                self.model.select(card.action_id)
+                GLib.idle_add(self._reveal, card.action_id)
+                return
+
+    def _session_changed(self) -> None:
+        session = self.session
+        # The canvas is read-only for as long as a run holds the workflow (FR-051).
+        self.document.set_read_only(not session.buttons().editable)
+        self._refresh_status()
+        self.log_pane.refresh()
+        self._announce_changes()
+        self.run_state_changed()
+
+    def _refresh_status(self) -> None:
+        session = self.session
+        active = session.state not in (UiRunState.IDLE, UiRunState.STARTING)
+        done = sum(1 for a in session.per_action.values() if a.outcome is not None)
+        progress = done / session.total if active and session.total else None
+        self.status.update(session.status_line(self.model.warning_count), progress)
+
+    def _announce_changes(self) -> None:
+        """Run started, paused, and a failed card are announced; the finished result is announced by the window (FR-054)."""
+        state, previous = self.session.state, self._last_state
+        self._last_state = state
+        if state is not previous:
+            if state is UiRunState.RUNNING and previous in (
+                UiRunState.IDLE,
+                UiRunState.STARTING,
+            ):
+                self._announce("Run started")
+            elif state is UiRunState.PAUSED:
+                self._announce("Workflow paused")
+        failed = next(
+            (c for c in self.model.cards if c.status is CardStatus.FAILED and c.error),
+            None,
+        )
+        if failed is None:
+            self._failed_announced = None
+        elif failed.action_id != self._failed_announced:
+            self._failed_announced = failed.action_id
+            self._announce(f"{failed.title} failed: {failed.error}")
+
+    def shown_log_text(self) -> str:
+        return self.log_pane.shown_text()
+
+    def copy_log(self) -> None:
+        self.log_pane.copy()
+
+    @property
+    def can_copy_log(self) -> bool:
+        return bool(self.log_pane.shown_rows())
 
     # Adding actions (FR-023)
 
@@ -194,6 +452,13 @@ class EditorPage(Adw.NavigationPage):
             GLib.source_remove(self._prefs_timer)
             self._prefs_timer = 0
             self._save_width()
+        if self._bottom_timer:
+            GLib.source_remove(self._bottom_timer)
+            self._bottom_timer = 0
+            self._save_bottom_height()
+        for unsubscribe in self._unsubscribes:
+            unsubscribe()
+        self.model.close()
         self.autosave.close()
 
 

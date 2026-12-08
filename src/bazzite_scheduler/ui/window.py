@@ -27,7 +27,7 @@ from bazzite_scheduler.storage.workflows import (  # noqa: E402
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.editor_page import EditorPage  # noqa: E402
 from bazzite_scheduler.ui.model.document import UNTITLED, WorkflowDocument  # noqa: E402
-from bazzite_scheduler.ui.model.run_session import RunSession  # noqa: E402
+from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
 from bazzite_scheduler.ui.start_page import StartPage  # noqa: E402
 from bazzite_scheduler.ui.type_picker import TypePicker  # noqa: E402
 
@@ -61,6 +61,7 @@ class MainWindow(Adw.ApplicationWindow):
         store: WorkflowStore,
         registry: Registry,
         sync: Callable[[str | None], None],
+        bridge: RunBridge,
     ) -> None:
         super().__init__(application=application, title="Bazzite Scheduler")
         self.set_name("main-window")
@@ -68,9 +69,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.store = store
         self.registry = registry
         self._sync = sync
+        self.bridge = bridge
         self.editor: EditorPage | None = None
-        # One editor session per workflow id for as long as the app runs: run state, selected card, collapsed cards (FR-038).
-        self.sessions: dict[str, tuple[RunSession, set[str], str | None]] = {}
+        # Per workflow id for as long as the app runs: collapsed cards and the selected card (FR-038); the run state lives in the bridge.
+        self.sessions: dict[str, tuple[set[str], str | None]] = {}
         self.set_size_request(600, 480)
         self.set_default_size(prefs.window_width, prefs.window_height)
         if prefs.window_maximized:
@@ -95,12 +97,38 @@ class MainWindow(Adw.ApplicationWindow):
             "activate", lambda *_: self.editor and self.editor.toggle_library()
         )
         self.add_action(self.library_action)
+        self.run_action = self._add("run", lambda e: e.run())
+        self.step_action = self._add("step", lambda e: e.step())
+        self.stop_action = self._add("stop", lambda e: e.stop())
+        self.copy_log_action = self._add("copy-log", lambda e: e.copy_log())
+        self.bottom_action = self._add(
+            "toggle-bottom-pane", lambda e: e.toggle_bottom_pane()
+        )
         self._sync_actions()
 
+    def _add(self, name: str, call: Callable[[EditorPage], None]) -> Gio.SimpleAction:
+        """A window action that acts on the open editor."""
+        action = Gio.SimpleAction.new(name, None)
+
+        def activate(*_args: object) -> None:
+            if self.editor is not None:
+                call(self.editor)
+
+        action.connect("activate", activate)
+        self.add_action(action)
+        return action
+
     def _sync_actions(self) -> None:
-        shown = self.editor is not None
+        editor = self.editor
+        shown = editor is not None
         self.back_action.set_enabled(shown)
         self.library_action.set_enabled(shown)
+        self.bottom_action.set_enabled(shown)
+        buttons = editor.session.buttons() if editor else None
+        self.run_action.set_enabled(bool(buttons and buttons.run))
+        self.step_action.set_enabled(bool(buttons and buttons.step))
+        self.stop_action.set_enabled(bool(buttons and buttons.stop))
+        self.copy_log_action.set_enabled(bool(editor and editor.can_copy_log))
 
     # Editor
 
@@ -138,9 +166,7 @@ class MainWindow(Adw.ApplicationWindow):
             )
             return
         document = WorkflowDocument(workflow, self.registry)
-        session, collapsed, selected = self.sessions.get(
-            workflow_id, (None, None, None)
-        )
+        collapsed, selected = self.sessions.get(workflow_id, (None, None))
         autosave = Autosave(document, self.store, self._sync)
         self.editor = EditorPage(
             document,
@@ -153,10 +179,12 @@ class MainWindow(Adw.ApplicationWindow):
                 for s in self.store.list()
                 if s.workflow is not None
             ],
-            session,
+            self.bridge,
+            lambda: self.store.runs.list(workflow_id),
             collapsed,
             selected,
         )
+        self.editor.run_state_changed = self._sync_actions
         self.navigation.push(self.editor)
         self._sync_actions()
         if focus_name:
@@ -174,7 +202,6 @@ class MainWindow(Adw.ApplicationWindow):
             editor = self.editor
             editor.close()
             self.sessions[editor.document.workflow.id] = (
-                editor.session,
                 editor.model.collapsed,
                 editor.model.selected,
             )
