@@ -39,6 +39,7 @@ from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
 from bazzite_scheduler.ui.model.variables import VariablesModel  # noqa: E402
 from bazzite_scheduler.ui.review_dialog import ReviewDialog  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
+from bazzite_scheduler.ui.run_dialogs import ShowWhenRunDialog  # noqa: E402
 from bazzite_scheduler.ui.setting_rows import insert_into_last_focused  # noqa: E402
 from bazzite_scheduler.ui.status_line import StatusBar  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, type_title  # noqa: E402
@@ -111,6 +112,8 @@ class EditorPage(Adw.NavigationPage):
         self._category = self.library_model.category
         self._merge_timer = 0
         self.review_dialog: ReviewDialog | None = None
+        self.question_dialog: ShowWhenRunDialog | None = None
+        self._workflow_choices = workflow_choices
 
         view = Adw.ToolbarView()
         header = Adw.HeaderBar(show_back_button=False)
@@ -475,8 +478,33 @@ class EditorPage(Adw.NavigationPage):
         self.document.set_read_only(not session.buttons().editable)
         self._refresh_status()
         self.log_pane.refresh()
+        self._sync_question()
         self._announce_changes()
         self.run_state_changed()
+
+    def _sync_question(self) -> None:
+        """Open the Show when run dialog for a pending question and close it when the run is over (FR-053)."""
+        pending = self.session.pending_question
+        if pending is None:
+            if self.question_dialog is not None:
+                self.question_dialog.close_for_run_end()
+                self.question_dialog = None
+            return
+        if self.question_dialog is not None or self.get_root() is None:
+            return
+        cards = self.model.cards
+        title = cards[pending.index].title if pending.index < len(cards) else "Action"
+        workflow_id = self.document.workflow.id
+        dialog = ShowWhenRunDialog(
+            title,
+            pending,
+            lambda: [v.name for v in self.document.workflow.variables],
+            lambda: [(i, n) for i, n in self._workflow_choices() if i != workflow_id],
+            lambda values: self.bridge.answer_show_when_run(workflow_id, values),
+        )
+        dialog.connect("closed", lambda _d: setattr(self, "question_dialog", None))
+        self.question_dialog = dialog
+        dialog.present(self)
 
     def _refresh_status(self) -> None:
         session = self.session

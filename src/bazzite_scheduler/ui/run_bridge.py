@@ -6,7 +6,7 @@
 import contextlib
 import queue
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import replace
 
 import gi
@@ -17,10 +17,19 @@ from gi.repository import GLib  # noqa: E402
 from bazzite_scheduler import triggers  # noqa: E402
 from bazzite_scheduler.engine import events  # noqa: E402
 from bazzite_scheduler.engine.launch import RunOutcome, start_run  # noqa: E402
-from bazzite_scheduler.engine.model import Trigger, Trust, Workflow  # noqa: E402
+from bazzite_scheduler.engine.model import (  # noqa: E402
+    SettingValue,
+    Trigger,
+    Trust,
+    Workflow,
+)
 from bazzite_scheduler.engine.questions import DialogAnswerer  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
-from bazzite_scheduler.engine.runner import RunControl  # noqa: E402
+from bazzite_scheduler.engine.runner import (  # noqa: E402
+    HIDDEN,
+    RunControl,
+    ShowAnswer,
+)
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import (  # noqa: E402
     WorkflowLoadError,
@@ -221,6 +230,26 @@ class RunBridge:
         control = self._controls.get(workflow_id)
         if control is not None:
             control.resume()
+
+    def answer_show_when_run(
+        self, workflow_id: str, values: Mapping[str, SettingValue] | None
+    ) -> None:
+        """Answer the Show when run question: `values` are the settings changed for this run, None cancels (FR-053).
+
+        The runner shows secret settings as `[hidden]`; that text must never go back as a value, or it would replace the saved secret.
+        """
+        control = self._controls.get(workflow_id)
+        session = self.session(workflow_id)
+        if control is None:
+            return
+        if values is None:
+            control.answer_show_when_run(ShowAnswer.cancel())
+            session.answered()
+            session.request_stop()
+            return
+        safe = {k: v for k, v in values.items() if v != HIDDEN}
+        control.answer_show_when_run(ShowAnswer.continue_with(safe))
+        session.answered()
 
     def step(self, workflow_id: str) -> None:
         """While running: pause after the current action; while paused: run one action (FR-052)."""

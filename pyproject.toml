@@ -73,5 +73,6 @@ module = [
     "bazzite_scheduler.ui.status_line",
     "bazzite_scheduler.ui.review_dialog",
     "bazzite_scheduler.ui.variables_pane",
+    "bazzite_scheduler.ui.run_dialogs",
 ]
 disallow_subclassing_any = false
