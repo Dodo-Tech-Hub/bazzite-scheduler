@@ -2,6 +2,7 @@
 
 import json
 import re
+from dataclasses import dataclass
 from time import monotonic, sleep
 
 from bazzite_scheduler.engine.contract import (
@@ -19,6 +20,8 @@ from bazzite_scheduler.engine.contract import (
     TouchKind,
 )
 from bazzite_scheduler.engine.model import ItemList, Kind
+from bazzite_scheduler.host import bridge
+from bazzite_scheduler.host.bridge import HostCommand
 
 CATEGORY = "Apps and System"
 APP_TOUCH = Touch(TouchKind.APP)
@@ -30,6 +33,49 @@ POLL_SECONDS = 0.5
 
 def _app_id(value: str) -> str:
     return value.removesuffix(".desktop")
+
+
+@dataclass(frozen=True)
+class InstalledApp:
+    id: str
+    name: str
+    icon: str
+
+
+# Prints `<file>:<Key>=<value>` for the keys of every desktop file the host's app menu may use.
+LIST_APPS = (
+    "for d in /usr/share/applications /var/lib/flatpak/exports/share/applications "
+    '"$HOME/.local/share/flatpak/exports/share/applications" '
+    '"$HOME/.local/share/applications"; do '
+    'grep -H -E "^(Name|Icon|NoDisplay|Hidden)=" "$d"/*.desktop 2>/dev/null; done; true'
+)
+
+
+def parse_apps(output: str) -> list[InstalledApp]:
+    """Apps from `LIST_APPS` output: the first value of each key per file wins, the first file of an id wins, NoDisplay and Hidden files are left out."""
+    files: dict[str, dict[str, str]] = {}
+    for line in output.splitlines():
+        path, found, rest = line.partition(".desktop:")
+        key, _, value = rest.partition("=")
+        if found:
+            files.setdefault(path, {}).setdefault(key, value)
+    apps: dict[str, InstalledApp] = {}
+    for path, keys in files.items():
+        app_id = path.rsplit("/", 1)[-1]
+        if "true" in (keys.get("NoDisplay"), keys.get("Hidden")) or not keys.get(
+            "Name"
+        ):
+            continue
+        apps.setdefault(
+            app_id, InstalledApp(app_id, keys["Name"], keys.get("Icon", ""))
+        )
+    return sorted(apps.values(), key=lambda a: a.name.casefold())
+
+
+def installed_apps() -> list[InstalledApp]:
+    """The apps in the host's app menu, by name; raises `HostError` when the host cannot be reached (editor App setting, research R5)."""
+    result = bridge.run(HostCommand("sh", ["-c", LIST_APPS], timeout=15))
+    return parse_apps(result.stdout)
 
 
 # 13. Launch Application
