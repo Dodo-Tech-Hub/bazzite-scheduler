@@ -6,8 +6,9 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
-from bazzite_scheduler.engine.model import Action, SettingValue, Workflow
+from bazzite_scheduler.engine.model import Action, SettingValue, Variable, Workflow
 from bazzite_scheduler.engine.registry import Registry
+from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
 
 UNTITLED = "Untitled Workflow"
 MAX_NAME = 100
@@ -221,6 +222,128 @@ class RenameWorkflow:
     def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
         name = self.name.strip()[:MAX_NAME].strip() or UNTITLED
         return replace(workflow, name=name)
+
+
+NAME_RULE = "Use letters, digits, and underscores, starting with a letter (at most 64 characters)."
+
+
+def check_variable_name(
+    workflow: Workflow, name: str, *, replacing: str | None = None
+) -> None:
+    """Raise ValueError with a plain message unless `name` can be a new variable name (001 Variable.name)."""
+    if not NAME_PATTERN.match(name):
+        raise ValueError(f'"{name}" is not a valid variable name. {NAME_RULE}')
+    if name in BUILTINS:
+        raise ValueError(f'"{name}" is the name of a built-in variable.')
+    if name != replacing and any(v.name == name for v in workflow.variables):
+        raise ValueError(f'There is already a variable named "{name}".')
+
+
+def _variable_at(workflow: Workflow, name: str) -> int:
+    for index, variable in enumerate(workflow.variables):
+        if variable.name == name:
+            return index
+    raise ValueError(f'There is no variable named "{name}".')
+
+
+def _with_variable(workflow: Workflow, index: int, variable: Variable) -> Workflow:
+    variables = (
+        *workflow.variables[:index],
+        variable,
+        *workflow.variables[index + 1 :],
+    )
+    return replace(workflow, variables=variables)
+
+
+@dataclass(frozen=True)
+class AddVariable:
+    """Append a variable; the name must be valid, unique, and not a built-in (FR-047)."""
+
+    name: str
+    value: str = ""
+    secret: bool = False
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        check_variable_name(workflow, self.name)
+        added = Variable(self.name, self.value, self.secret)
+        return replace(workflow, variables=(*workflow.variables, added))
+
+
+@dataclass(frozen=True)
+class RemoveVariable:
+    """Remove a variable; cards that use it then warn (FR-047)."""
+
+    name: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _variable_at(workflow, self.name)
+        return replace(
+            workflow,
+            variables=(*workflow.variables[:at], *workflow.variables[at + 1 :]),
+        )
+
+
+@dataclass(frozen=True)
+class RenameVariable:
+    """Change a variable's name; `${old}` in settings is not rewritten, those cards warn (FR-047)."""
+
+    old: str
+    new: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return ("var-name", self.old)
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _variable_at(workflow, self.old)
+        check_variable_name(workflow, self.new, replacing=self.old)
+        return _with_variable(
+            workflow, at, replace(workflow.variables[at], name=self.new)
+        )
+
+
+@dataclass(frozen=True)
+class SetVariableValue:
+    """Set the value a variable has at the start of a run; typing merges into one undo step."""
+
+    name: str
+    value: str
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return ("var-value", self.name)
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _variable_at(workflow, self.name)
+        return _with_variable(
+            workflow, at, replace(workflow.variables[at], value=self.value)
+        )
+
+
+@dataclass(frozen=True)
+class SetVariableSecret:
+    """Mark a variable secret or not; never merged."""
+
+    name: str
+    secret: bool
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        at = _variable_at(workflow, self.name)
+        return _with_variable(
+            workflow, at, replace(workflow.variables[at], secret=self.secret)
+        )
 
 
 class WorkflowDocument:
