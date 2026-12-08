@@ -161,3 +161,18 @@ def test_the_shortcuts_dialog_lists_every_shortcut_of_fr_066(
     assert isinstance(window.shortcuts_dialog, Adw.ShortcutsDialog)
     assert window.get_application().get_accels_for_action("app.shortcuts")
     window.shortcuts_dialog.close()
+
+
+def test_each_category_row_is_an_icon_with_the_category_as_tooltip_and_name(
+    window: Any, put_fixture: Any, wait_idle: Any, accessible: Any
+) -> None:
+    editor = open_editor(window, put_fixture, wait_idle, "two-card.json")
+    rows = []
+    row = editor.library.categories.get_first_child()
+    while row is not None:
+        rows.append(row)
+        row = row.get_next_sibling()
+    assert rows
+    for row in rows:
+        assert row.get_tooltip_text() == row.category
+        assert accessible(row)["label"] == row.category

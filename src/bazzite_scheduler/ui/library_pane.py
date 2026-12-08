@@ -78,7 +78,18 @@ class LibraryPane(Gtk.Box):
         self.categories.update_property([Gtk.AccessibleProperty.LABEL], ["Categories"])
         self.categories.connect("row-selected", self._category_selected)
         for name in model.categories:
-            row = Gtk.ListBoxRow(child=_label_row(icon_for(name), name))
+            # An icon-only rail: the column is too narrow for the names (they showed as "..."), so the name is the tooltip and the accessible name.
+            row = Gtk.ListBoxRow(
+                child=Gtk.Image(
+                    icon_name=icon_for(name),
+                    margin_top=9,
+                    margin_bottom=9,
+                    margin_start=9,
+                    margin_end=9,
+                ),
+                tooltip_text=name,
+            )
+            row.update_property([Gtk.AccessibleProperty.LABEL], [name])
             row.category = name
             self.categories.append(row)
 
@@ -103,7 +114,7 @@ class LibraryPane(Gtk.Box):
         self.category_column.append(
             Gtk.ScrolledWindow(
                 child=self.categories,
-                min_content_width=130,
+                min_content_width=48,
                 hscrollbar_policy=Gtk.PolicyType.NEVER,
             )
         )
