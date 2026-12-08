@@ -6,14 +6,17 @@ from bazzite_scheduler.actions import clash
 from bazzite_scheduler.actions.files import (
     FAIL,
     KEEP_BOTH,
+    READ,
     REPLACE,
     SKIP,
     WRITE,
     make_folder,
+    require_exists,
     text_of,
 )
 from bazzite_scheduler.engine.contract import (
     ActionDefinition,
+    ActionError,
     Description,
     FieldType,
     Option,
@@ -94,4 +97,60 @@ NEW_FILE = ActionDefinition(
         ),
     ),
     run=_new_file,
+)
+
+
+# 10. Read Text File
+
+MAX_READ_BYTES = 10_000_000
+
+
+@clash.plain_errors
+def _read_file(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+    lines: list[str] = []
+    whole: list[str] = []
+    for value in items.values:
+        path = require_exists(value)
+        if path.is_dir():
+            raise ActionError(f'"{path}" is a folder.')
+        if path.stat().st_size > MAX_READ_BYTES:
+            raise ActionError(f'"{path}" is larger than 10 MB.')
+        try:
+            body = path.read_bytes().decode("utf-8")
+        except UnicodeDecodeError as error:
+            raise ActionError(f'"{path}" is not UTF-8 text.') from error
+        whole.append(body)
+        lines.extend(body.splitlines())
+    ctx.log(f"Read {len(items.values)} file(s)")
+    return ItemList.of(Kind.TEXT, whole if settings["output"] == "file" else lines)
+
+
+READ_FILE = ActionDefinition(
+    id="text.read-file",
+    version=1,
+    name="Read Text File",
+    category=CATEGORY,
+    description=Description(
+        summary="Reads the text of the files.",
+        input="Text files, up to 10 MB each.",
+        result="One item per line, or one item per file.",
+        options="Output: lines or whole files.",
+    ),
+    keywords=("open", "contents", "lines", "load"),
+    accepts=frozenset({Kind.FILE}),
+    provides=Kind.TEXT,
+    settings=(
+        SettingField(
+            key="output",
+            label="Output",
+            type=FieldType.CHOICE,
+            default="lines",
+            options=(
+                Option("lines", "One item per line"),
+                Option("file", "One item per file"),
+            ),
+        ),
+    ),
+    input_touch=READ,
+    run=_read_file,
 )
