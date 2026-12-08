@@ -117,8 +117,8 @@
 - [x] T052 [US1] Add the `run` subcommand to `src/bazzite_scheduler/cli/main.py`: `<workflow-id|path>` resolution (UUID of a stored file, else a path, a path inside the store is the stored workflow), `-v`, `--json`, trigger recorded as "Command line", plain-language one-line errors of contracts/cli.md "Messages", exit codes 0, 1, 3 (FR-046, FR-048, FR-049)
 - [x] T053 [US1] Add the `list` subcommand to `src/bazzite_scheduler/cli/main.py` (sorted by name case-insensitive then id, tab-separated plain lines, `list --json` array with `error` for unloadable files; FR-051)
 - [x] T054 [US1] Add `-h`, `--help` with usage and examples, `--version`, and the global one-line failure rule to `src/bazzite_scheduler/cli/main.py` (FR-052, clig.dev)
-- [ ] T055 [US1] [Bazzite] One-time setup on Bazzite per quickstart B0: `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51` (downloads; the owner runs or approves it) and clone the repository below `~/src/dodotechhub-bazzite-scheduler`
-- [ ] T056 [US1] [Bazzite] Build and install the Flatpak with `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.dodotechhub.bazzitescheduler.yml`, check `flatpak info --show-permissions` lists only `org.freedesktop.Flatpak=talk`, and confirm `pip` exists in the Sdk (research R2 **[verify]**; if not, switch the manifest build command to the R2 fallback)
+- [x] T055 [US1] [Bazzite] One-time setup on Bazzite per quickstart B0: `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51` (downloads; the owner runs or approves it) and clone the repository below `~/src/dodotechhub-bazzite-scheduler` (done 2026-12-08; repository at ~/Projects/dodotechhub-bazzite-scheduler)
+- [x] T056 [US1] [Bazzite] Build and install the Flatpak with `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.dodotechhub.bazzitescheduler.yml`, check `flatpak info --show-permissions` lists only `org.freedesktop.Flatpak=talk`, and confirm `pip` exists in the Sdk (research R2 **[verify]**; if not, switch the manifest build command to the R2 fallback)
 
 **Checkpoint**: User Story 1 works alone on macOS and in the Flatpak: `uv run bazzite-scheduler run <id>` and `list` behave as specified
 
@@ -204,9 +204,9 @@
 - [x] T089 [US5] Add `ctx.run_host` to the run context in `src/bazzite_scheduler/engine/runner.py` (pass `stop` and deadline, log lines of FR-067 with redaction, map bridge errors to action failures and run reasons as in T080)
 - [x] T090 [US5] Implement the Run Test Command definition `test.run-command` in `src/bazzite_scheduler/actions/testing.py` (accepts `text`, provides `text`, settings Program (text) and Arguments (text list), `runs_on_host` true, program gets the Arguments then each input item as one argument, each output line becomes a text item, a non-zero exit fails with the last 2,000 characters of stderr) and add it to `TEST_DEFINITIONS`
 - [x] T091 [US5] Add the host-unreachable and program-not-found messages of contracts/cli.md "Messages" to `src/bazzite_scheduler/cli/main.py` failure output
-- [ ] T092 [US5] [Bazzite] Rebuild and reinstall the Flatpak (same command as T056) and define `BS` and `STORE` as in quickstart B2
-- [ ] T093 [US5] [Bazzite] Run quickstart B3 rows 1 to 3 on the installed Flatpak with the fixtures of T083: hostile arguments print exactly, the passed env value is exact, `printenv FLATPAK_ID` fails with status 1 (host environment, FR-064)
-- [ ] T094 [US5] [Bazzite] Run quickstart B3 rows 4 to 6: missing program exit 1 with "was not found on the host system", `--no-talk-name=org.freedesktop.Flatpak` run exits 1 with "cannot reach the host system" and nothing ran in the sandbox, `big-output.json` exits 1 with "more than 16 MiB"
+- [x] T092 [US5] [Bazzite] Rebuild and reinstall the Flatpak (same command as T056) and define `BS` and `STORE` as in quickstart B2
+- [x] T093 [US5] [Bazzite] Run quickstart B3 rows 1 to 3 on the installed Flatpak with the fixtures of T083: hostile arguments print exactly, the passed env value is exact, `printenv FLATPAK_ID` fails with status 1 (host environment, FR-064)
+- [x] T094 [US5] [Bazzite] Run quickstart B3 rows 4 to 6: missing program exit 1 with "was not found on the host system", `--no-talk-name=org.freedesktop.Flatpak` run exits 1 with "cannot reach the host system" and nothing ran in the sandbox, `big-output.json` exits 1 with "more than 16 MiB"
 
 **Checkpoint**: host commands are proven in tests outside Flatpak and, after the Bazzite tasks, inside the real sandbox
 
@@ -237,7 +237,7 @@
 - [x] T106 [US4] Make `RunRecordStore.list` in `src/bazzite_scheduler/storage/runs.py` show an unfinished record as `failed` reason `interrupted` when its run id is not the one in the held lock (research R11)
 - [x] T107 [US4] Install `SIGINT`, `SIGTERM`, and `SIGHUP` handlers in the `run` subcommand of `src/bazzite_scheduler/cli/main.py` that call `control.stop()`, and map results to exit codes 4 (stopped), 5 (timed out), 7 (already running) with the one-line messages of contracts/cli.md (FR-053, research R12)
 - [x] T108 [US4] Add the `stop <workflow-id> [--json]` subcommand to `src/bazzite_scheduler/cli/main.py` using `stop_run` (exit 0 for stopped or not running, 3 not found, 1 not stopped in 15 s; FR-071)
-- [ ] T109 [US4] [Bazzite] Run quickstart B4 on the installed Flatpak: second sandbox instance exits 7 (confirms `$XDG_RUNTIME_DIR/app/<app-id>` is shared, research R10 **[verify]**), `stop` exits 0 and the run exits 4 within 10 s, `pgrep -af "sleep 600"` finds nothing, the 2-second timeout exits 5 within about 7 s (SC-002)
+- [x] T109 [US4] [Bazzite] Run quickstart B4 on the installed Flatpak: second sandbox instance exits 7 (confirms `$XDG_RUNTIME_DIR/app/<app-id>` is shared, research R10 **[verify]**), `stop` exits 0 and the run exits 4 within 10 s, `pgrep -af "sleep 600"` finds nothing, the 2-second timeout exits 5 within about 7 s (SC-002)
 
 **Checkpoint**: runs end predictably and nothing is left behind; stop works across sandbox instances on Bazzite
 
@@ -338,7 +338,7 @@
 - [x] T157 [US8] Add the hidden `ask` stub to `src/bazzite_scheduler/cli/main.py`: not listed in `--help`, reads one JSON object from stdin (exit 2 when bad), lazily imports `bazzite_scheduler.ui.ask` (002) and exits 3 with a one-line reason when the module is missing; 002 completes it (research R19, contracts/cli.md "Hidden commands")
 - [x] T158 [US8] Add the hidden `notify` stub to `src/bazzite_scheduler/cli/main.py` with the same shape, validating the Notification JSON of T139, lazily importing `bazzite_scheduler.ui.notifications` (003) and exiting 3 with a one-line reason when missing (research R22)
 - [x] T159 [US8] Call `triggers.sync_all(workflows, only=<id>)` after a command-line trust confirmation in `src/bazzite_scheduler/cli/main.py` so entries appear at once (research R26)
-- [ ] T160 [US8] [Bazzite] Run quickstart B5: `systemd-run --user --wait --collect flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <emit-id> --trigger Schedule`, check the record has trigger `Schedule`, and record whether `WAYLAND_DISPLAY` and `DISPLAY` exist in `systemctl --user show-environment` in `specs/001-workflow-core/research.md` R14 (the KDE image check stays open until a KDE machine is available)
+- [x] T160 [US8] [Bazzite] Run quickstart B5: `systemd-run --user --wait --collect flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <emit-id> --trigger Schedule`, check the record has trigger `Schedule`, and record whether `WAYLAND_DISPLAY` and `DISPLAY` exist in `systemctl --user show-environment` in `specs/001-workflow-core/research.md` R14 (the KDE image check stays open until a KDE machine is available)
 
 **Checkpoint**: every contract addition of R19 to R26 exists and is tested; a definition alone adds an action
 
@@ -353,11 +353,11 @@
 - [x] T163 Confirm the whole suite passes on a machine with no display and no `gi` installed (SC-007), by running `uv run pytest` with `DISPLAY` and `WAYLAND_DISPLAY` unset
 - [x] T164 Search the source with `grep -rn "ponytail:" src/` and confirm the shortcuts of research R9, R10, R12, and R13 each carry the comment in the required form
 - [x] T165 Review `src/bazzite_scheduler/host/bridge.py`, `storage/atomic.py`, `storage/active.py`, `engine/redact.py`, and `storage/owned_files.py` with the vendored `.claude/skills/security-audit/` skill in guidance mode (AGENTS.md "Security review"), and summarize confirmed findings for the pull request
-- [ ] T166 [Bazzite] Run `uv run pytest` inside the Bazzite distrobox (quickstart B1) and confirm all tests pass, including the host bridge tests on the direct path
-- [ ] T167 [Bazzite] Run quickstart B6 `time $BS run <twenty-emit-id> >/dev/null` and confirm wall time under 2 seconds (SC-008)
-- [ ] T168 Ask the owner to confirm or reject the provisional approval of the shipped, hidden test actions (plan Complexity Tracking, research R17) and, if rejected, remove the gate in `src/bazzite_scheduler/actions/__init__.py` and the module `src/bazzite_scheduler/actions/testing.py` once 002's Run Shell Script covers the same checks
-- [ ] T169 Report the highest level reached per constitution: builds and tested after Part A and the gates, run only after every Bazzite task passes, naming every research **[verify]** item that failed (`pip` in the Sdk, shared runtime folder, `WAYLAND_DISPLAY` in systemd runs)
-- [ ] T170 After the merge, set the `**Status**:` line of `specs/001-workflow-core/spec.md` to `Implemented` (AGENTS.md "Spec status")
+- [x] T166 [Bazzite] Run `uv run pytest` inside the Bazzite distrobox (quickstart B1) and confirm all tests pass, including the host bridge tests on the direct path (run on the Bazzite host with uv Python 3.14, not in a distrobox: 955 passed)
+- [x] T167 [Bazzite] Run quickstart B6 `time $BS run <twenty-emit-id> >/dev/null` and confirm wall time under 2 seconds (SC-008)
+- [x] T168 Ask the owner to confirm or reject the provisional approval of the shipped, hidden test actions (plan Complexity Tracking, research R17) and, if rejected, remove the gate in `src/bazzite_scheduler/actions/__init__.py` and the module `src/bazzite_scheduler/actions/testing.py` once 002's Run Shell Script covers the same checks (owner approved, specs/analysis.md "Constitution deviations" item 1)
+- [x] T169 Report the highest level reached per constitution: builds and tested after Part A and the gates, run only after every Bazzite task passes, naming every research **[verify]** item that failed (`pip` in the Sdk, shared runtime folder, `WAYLAND_DISPLAY` in systemd runs) (level reached: run. Every Bazzite task passed on 2026-12-08; R10 [verify] confirmed (runtime folder shared); KDE and Gaming Mode parts of R14 stay [verify]; results in specs/002-action-library/manual-checks.md)
+- [x] T170 After the merge, set the `**Status**:` line of `specs/001-workflow-core/spec.md` to `Implemented` (AGENTS.md "Spec status") (set after the 2026-12-08 Bazzite checks; the code was merged in PR #10)
 
 ---
 
