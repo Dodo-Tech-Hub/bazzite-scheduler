@@ -16,6 +16,11 @@ def _xdg(variable: str, fallback: str) -> Path:
     return Path(value) if value else _real_home() / fallback
 
 
+def config_home() -> Path:
+    """The app's own config folder (editor preferences), inside the sandbox when sandboxed."""
+    return _xdg("XDG_CONFIG_HOME", ".config") / APP_FOLDER
+
+
 def data_home() -> Path:
     return _xdg("XDG_DATA_HOME", ".local/share") / APP_FOLDER
 

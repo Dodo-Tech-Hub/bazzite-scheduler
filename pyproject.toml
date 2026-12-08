@@ -19,7 +19,7 @@ dev = ["pytest", "ruff", "mypy"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-bazzite_scheduler = ["storage/schemas/*.json"]
+bazzite_scheduler = ["storage/schemas/*.json", "ui/style.css"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -27,6 +27,7 @@ addopts = "--strict-markers"
 markers = [
     "bazzite: needs the Bazzite test machine",
     "removable_drive: needs a removable drive",
+    "ui: widget test, skipped unless gi with Gtk 4 and Adw 1 is importable",
 ]
 
 [tool.ruff]
@@ -41,6 +42,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S603", "S607", "S105", "S106", "S108"]
+"tests/ui/**" = ["E402"]
 
 [tool.mypy]
 strict = true
@@ -50,5 +52,6 @@ mypy_path = "src"
 
 [[tool.mypy.overrides]]
 # PyGObject ships no stubs; it exists only in the Flatpak runtime
+# ponytail: pygobject-stubs does not build under uv (its sdist needs the custom option --config=Gtk4,Gdk4 that uv cannot pass), so gi stays untyped, revisit when the stubs ship a wheel with Gtk4.
 module = ["gi", "gi.*"]
 ignore_missing_imports = true
