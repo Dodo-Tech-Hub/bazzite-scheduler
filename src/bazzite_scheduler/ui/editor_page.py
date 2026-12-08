@@ -70,6 +70,8 @@ def _button(icon: str, label: str, action: str, css: str | None = None) -> Gtk.B
     button = Gtk.Button(
         child=Adw.ButtonContent(icon_name=icon, label=label), action_name=action
     )
+    button.set_tooltip_text(label)
+    button.update_property([Gtk.AccessibleProperty.LABEL], [label])
     if css:
         button.add_css_class(css)
     return button
@@ -357,6 +359,9 @@ class EditorPage(Adw.NavigationPage):
         if narrow == self.narrow:
             return
         self.narrow = narrow
+        # Step and Stop drop their labels so the header bar fits 600 px (FR-071); the tooltip and accessible name stay.
+        for button, label in ((self.step_button, "Step"), (self.stop_button, "Stop")):
+            button.get_child().set_label("" if narrow else label)
         if narrow:
             self.library.set_visible(True)
             self.split.set_show_sidebar(False)

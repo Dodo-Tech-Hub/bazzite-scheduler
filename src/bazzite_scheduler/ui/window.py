@@ -12,7 +12,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gtk  # noqa: E402
+from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow, WorkflowType  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
@@ -93,6 +93,10 @@ def load_css() -> None:
 
 
 class MainWindow(Adw.ApplicationWindow):
+    # Two properties the breakpoints set; the open editor follows them. Setters (not only signals) let Adw count the narrow layout when it works out the smallest window size.
+    narrow = GObject.Property(type=bool, default=False)
+    short = GObject.Property(type=bool, default=False)
+
     def __init__(
         self,
         application: Adw.Application,
@@ -118,10 +122,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.sessions: dict[str, tuple[set[str], str | None]] = {}
         self.set_size_request(600, 480)
         # The editor page is created later, so the breakpoints tell the open editor through their signals instead of holding setters on its widgets (R3).
-        self.narrow = False
-        self.short = False
         self.narrow_breakpoint = self._breakpoint("max-width: 860sp", "narrow")
         self.short_breakpoint = self._breakpoint("max-height: 560sp", "short")
+        self.connect("notify::narrow", lambda *_: self._size_state_changed())
+        self.connect("notify::short", lambda *_: self._size_state_changed())
         self.set_default_size(prefs.window_width, prefs.window_height)
         if prefs.window_maximized:
             self.maximize()
@@ -193,13 +197,11 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _breakpoint(self, condition: str, name: str) -> Adw.Breakpoint:
         breakpoint_ = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(condition))
-        breakpoint_.connect("apply", lambda _b: self._set_size_state(name, True))
-        breakpoint_.connect("unapply", lambda _b: self._set_size_state(name, False))
+        breakpoint_.add_setter(self, name, True)
         self.add_breakpoint(breakpoint_)
         return breakpoint_
 
-    def _set_size_state(self, name: str, active: bool) -> None:
-        setattr(self, name, active)
+    def _size_state_changed(self) -> None:
         if self.editor is not None:
             self._apply_size_state(self.editor)
 
