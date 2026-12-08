@@ -249,11 +249,11 @@ Loop in Ask mode needs the question dialog of User Story 3.
 
 **Purpose**: Whole-library checks and the final gates, run after every story phase.
 
-- [ ] T100 Write the library completeness test (exactly 23 definitions plus 001's hidden test actions, category strings and order, every description part present per SC-005, ids, kinds, flags, setting keys, types, defaults, `shown_when`, touches, and `input_touch` equal to the tables in contracts/actions.md, `can_show_when_run` false only for rows 17 and 18) in `tests/unit/actions/test_library.py`
-- [ ] T101 Write the hostile-value test (SC-003) that feeds `HOSTILE_VALUES` through every host and in-app command (Open URL, Launch, Quit, Run Shell Script, `available_shells`, Display Notification, `ask`) and asserts the exact `argv` entries in `tests/unit/actions/test_hostile_values.py`
-- [ ] T102 Write the restorable-removal test (SC-002) covering Move to Trash and every `replace` path of Copy, Move, Archive, New Text File, and Download in `tests/unit/actions/test_restorable_removal.py`
-- [ ] T103 Run the 001 architecture test and confirm no `gi` import outside `ui`, `ui` imported only lazily from `cli.main`, and no `subprocess` outside `host/bridge.py`, fixing any 002 import it reports, in `tests/unit/test_architecture.py`
-- [ ] T104 Search `src/bazzite_scheduler/` for `ponytail:` comments and confirm one exists for each shortcut named in research.md (A2, A3, A5, A11) and that none is missing a limit and upgrade path
+- [x] T100 Write the library completeness test (exactly 23 definitions plus 001's hidden test actions, category strings and order, every description part present per SC-005, ids, kinds, flags, setting keys, types, defaults, `shown_when`, touches, and `input_touch` equal to the tables in contracts/actions.md, `can_show_when_run` false only for rows 17 and 18) in `tests/unit/actions/test_library.py`
+- [x] T101 Write the hostile-value test (SC-003) that feeds `HOSTILE_VALUES` through every host and in-app command (Open URL, Launch, Quit, Run Shell Script, `available_shells`, Display Notification, `ask`) and asserts the exact `argv` entries in `tests/unit/actions/test_hostile_values.py`
+- [x] T102 Write the restorable-removal test (SC-002) covering Move to Trash and every `replace` path of Copy, Move, Archive, New Text File, and Download in `tests/unit/actions/test_restorable_removal.py`
+- [x] T103 Run the 001 architecture test and confirm no `gi` import outside `ui`, `ui` imported only lazily from `cli.main`, and no `subprocess` outside `host/bridge.py`, fixing any 002 import it reports, in `tests/unit/test_architecture.py`
+- [x] T104 Search `src/bazzite_scheduler/` for `ponytail:` comments and confirm one exists for each shortcut named in research.md (A2, A3, A5, A11) and that none is missing a limit and upgrade path
 - [ ] T105 Review the download, shell script, trash, and hidden `ask` and `notify` code in guidance mode with `.claude/skills/security-audit/` and summarize confirmed findings for the PR (AGENTS.md Security review)
 - [ ] T106 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report
 - [ ] T107 Run quickstart part A (A1 to A6) on macOS and record the level reached as tested
