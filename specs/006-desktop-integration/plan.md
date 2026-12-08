@@ -72,7 +72,7 @@ specs/006-desktop-integration/
 ### Source Code (repository root)
 
 ```text
-io.github.Dodo_Tech_Hub.BazziteScheduler.yml   # + 3 finish-args (spec table)
+io.github.dodotechhub.bazzitescheduler.yml   # + 3 finish-args (spec table)
 src/bazzite_scheduler/
 ├── triggers/
 │   ├── __init__.py                  # 001's plug-in points: + desktop_sync.sync in sync_all, TYPE_RULES for quick_action and application

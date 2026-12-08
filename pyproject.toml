@@ -1,0 +1,49 @@
+[build-system]
+requires = ["setuptools>=80"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bazzite-scheduler"
+version = "0.0.0"
+description = "Build, schedule, and run automation workflows on Bazzite without writing code."
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+bazzite-scheduler = "bazzite_scheduler.__main__:main"
+
+[dependency-groups]
+dev = ["pytest", "ruff", "mypy"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+bazzite_scheduler = ["storage/schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+markers = [
+    "bazzite: needs the Bazzite test machine",
+    "removable_drive: needs a removable drive",
+]
+
+[tool.ruff]
+target-version = "py314"
+line-length = 88
+extend-exclude = [".specify", ".claude", "specs", ".tools"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "N", "UP", "B", "SIM", "S", "RUF"]
+# Comments and docstrings are never hard-wrapped (AGENTS.md), the formatter wraps code.
+ignore = ["E501"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "S105", "S106", "S108"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]
+python_version = "3.14"
+mypy_path = "src"

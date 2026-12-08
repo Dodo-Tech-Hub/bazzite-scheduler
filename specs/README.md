@@ -35,7 +35,7 @@ Every spec MUST follow these. A spec that needs to change one says so in its own
 
 ### Product
 
-- Name: Bazzite Scheduler. Command: `bazzite-scheduler`. Flatpak app ID: `io.github.Dodo_Tech_Hub.BazziteScheduler`.
+- Name: Bazzite Scheduler. Command: `bazzite-scheduler`. Flatpak app ID: `io.github.dodotechhub.bazzitescheduler`.
 - Users: Bazzite owners on desktops, laptops, and handhelds who want to automate tasks without writing code. They know their desktop but may not know systemd or shell scripting.
 - Platforms: Bazzite desktop mode (KDE Plasma and GNOME images), x86_64. Steam Gaming Mode is not a target for the editor; scheduled and triggered runs still fire there (see Headless runs).
 - Distribution: a Flatpak bundle on GitHub Releases. Flathub is later and is not a design constraint now.

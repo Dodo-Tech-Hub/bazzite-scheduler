@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "id": "b2c3d4e5-0001-4000-8000-000000000001",
+  "name": "Hostile arguments",
+  "type": "manual",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000001",
+      "definition": "test.run-command",
+      "definition_version": 1,
+      "settings": {
+        "program": "printf",
+        "arguments": [
+          "%s\\n",
+          "a b",
+          "\"quoted\"",
+          "$(id)",
+          "line1\nline2",
+          "`id`",
+          "a;b",
+          "'s'",
+          "-n",
+          "--help",
+          "*",
+          "~",
+          "$HOME",
+          "; rm -rf ~",
+          "a&&b",
+          "a|b",
+          "\\n",
+          "  pad  ",
+          "\u00fc\u2713",
+          "%s",
+          "--"
+        ]
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {},
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

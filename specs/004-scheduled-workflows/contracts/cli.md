@@ -1,6 +1,6 @@
 # Contract: command-line additions
 
-Additions to `specs/001-workflow-core/contracts/cli.md`. Global options, output style, and exit codes there still apply. Calls from the Flatpak use `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler <command> ...`.
+Additions to `specs/001-workflow-core/contracts/cli.md`. Global options, output style, and exit codes there still apply. Calls from the Flatpak use `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler <command> ...`.
 
 ## `run … --trigger Schedule` (used only by the app's own units)
 

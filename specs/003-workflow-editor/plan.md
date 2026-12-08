@@ -20,7 +20,7 @@ The editor runs workflows with 001's `start_run` in a worker thread and forwards
 
 **Testing**: pytest for view-models (no display, every merge); widget tests with real GTK under `GDK_BACKEND=broadway` inside `org.gnome.Platform//51` on Bazzite; screenshots rendered to PNG; manual Orca, style, and size checks on the Bazzite GNOME session (research R14, R15).
 
-**Target Platform**: Bazzite desktop mode, KDE Plasma and GNOME images, Wayland, x86_64, as the Flatpak `io.github.Dodo_Tech_Hub.BazziteScheduler`. The test machine runs the GNOME image only **[probed]**.
+**Target Platform**: Bazzite desktop mode, KDE Plasma and GNOME images, Wayland, x86_64, as the Flatpak `io.github.dodotechhub.bazzitescheduler`. The test machine runs the GNOME image only **[probed]**.
 
 **Project Type**: desktop app; this feature is its window.
 
@@ -107,8 +107,8 @@ src/bazzite_scheduler/
         └── settings_form.py    # control choice, visible fields, Insert Variable rule
 
 data/
-├── io.github.Dodo_Tech_Hub.BazziteScheduler.desktop
-├── io.github.Dodo_Tech_Hub.BazziteScheduler.metainfo.xml
+├── io.github.dodotechhub.bazzitescheduler.desktop
+├── io.github.dodotechhub.bazzitescheduler.metainfo.xml
 └── icons/                      # scalable and symbolic app icon (own artwork)
 
 tests/

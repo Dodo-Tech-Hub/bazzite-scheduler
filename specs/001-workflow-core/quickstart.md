@@ -101,8 +101,8 @@ Expected: all pass. Host bridge tests run the direct (non-Flatpak) path with rea
 ### B2. Build and install the Flatpak
 
 ```bash
-flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml
-flatpak info --show-permissions io.github.Dodo_Tech_Hub.BazziteScheduler
+flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.dodotechhub.bazzitescheduler.yml
+flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler
 ```
 
 Expected: build succeeds (confirms `pip` in the Sdk, research R2); permissions show only `org.freedesktop.Flatpak=talk` under session bus policy for this feature.
@@ -110,8 +110,8 @@ Expected: build succeeds (confirms `pip` in the Sdk, research R2); permissions s
 Define once, for the commands below:
 
 ```bash
-BS="flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler"
-STORE=~/.var/app/io.github.Dodo_Tech_Hub.BazziteScheduler/data/bazzite-scheduler/workflows
+BS="flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler"
+STORE=~/.var/app/io.github.dodotechhub.bazzitescheduler/data/bazzite-scheduler/workflows
 ```
 
 Copy the fixtures used below into `$STORE` (create it with `mkdir -p`).
@@ -124,7 +124,7 @@ Copy the fixtures used below into `$STORE` (create it with `mkdir -p`).
 | `$BS run <env-id>` (program `printenv BS_VAR_dest`) | the exact value |
 | `$BS run <printenv-flatpak-id-id>` (program `printenv` with arg `FLATPAK_ID`) | run fails with status 1: host environment, not sandbox (FR-064) |
 | `$BS run <missing-program-id>` | exit 1, "…was not found on the host system." |
-| `flatpak run --no-talk-name=org.freedesktop.Flatpak --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <env-id>` | exit 1, "cannot reach the host system"; nothing ran in the sandbox |
+| `flatpak run --no-talk-name=org.freedesktop.Flatpak --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <env-id>` | exit 1, "cannot reach the host system"; nothing ran in the sandbox |
 | `$BS run <big-output-id>` (program `head -c 20000000 /dev/zero`) | exit 1, "more than 16 MiB" |
 
 ### B4. Stop and timeout across sandbox instances (US4, FR-069, FR-071, SC-002)
@@ -141,8 +141,8 @@ $BS run <timeout-2s-id>; echo "exit=$?"          # exit=5 within about 7 s; no l
 
 ```bash
 systemd-run --user --wait --collect \
-  flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <emit-id> --trigger Schedule
-ls ~/.var/app/io.github.Dodo_Tech_Hub.BazziteScheduler/.local/state/bazzite-scheduler/runs/<emit-id>/
+  flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <emit-id> --trigger Schedule
+ls ~/.var/app/io.github.dodotechhub.bazzitescheduler/.local/state/bazzite-scheduler/runs/<emit-id>/
 systemctl --user show-environment | grep -E "WAYLAND_DISPLAY|DISPLAY"
 ```
 

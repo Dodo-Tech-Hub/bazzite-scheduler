@@ -1,0 +1,17 @@
+id: io.github.dodotechhub.bazzitescheduler
+runtime: org.gnome.Platform
+runtime-version: '51'
+sdk: org.gnome.Sdk
+command: bazzite-scheduler
+finish-args:
+  # 001 host bridge; later features append theirs
+  - --talk-name=org.freedesktop.Flatpak
+modules:
+  - name: bazzite-scheduler
+    buildsystem: simple
+    build-commands:
+      - pip3 install --no-deps --no-build-isolation --prefix=/app .
+    sources:
+      - type: dir
+        path: .
+        skip: [.venv, .uv-cache, .tools, .git, build-dir, .flatpak-builder]

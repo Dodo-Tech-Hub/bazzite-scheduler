@@ -77,7 +77,7 @@ Move Files and New Text File share the write machinery of Copy Files and Create 
 - [ ] T021 [US1] Implement New Text File (`text.new-file`) in `src/bazzite_scheduler/actions/text.py` per contracts/actions.md row 9 and data-model.md `text.new-file.file_name`, `text.new-file.save_in`, `text.new-file.if_exists`
 - [ ] T022 [US1] Implement Display Notification (`dialogs.notification`) in `src/bazzite_scheduler/actions/dialogs.py` per contracts/actions.md row 16 and data-model.md `dialogs.notification.title`, `dialogs.notification.message`, using `engine/notifications.py` and `ctx.run_host(..., in_app=True)`
 - [ ] T023 [US1] Insert definitions 1, 4, 5, 8, 9, and 16 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
-- [ ] T024 [US1] Add `--filesystem=home`, `--filesystem=/run/media`, and `--filesystem=/var/mnt` to `finish-args` in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` (A15 in research.md)
+- [ ] T024 [US1] Add `--filesystem=home`, `--filesystem=/run/media`, and `--filesystem=/var/mnt` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (A15 in research.md)
 
 ### Validation for User Story 1
 
@@ -158,7 +158,7 @@ Ask for Text and Open URL have no story of their own in the spec and are built h
 - [ ] T060 [US3] Implement Quit Application (`apps.quit`) with its definition `check` in `src/bazzite_scheduler/actions/apps.py` per contracts/actions.md row 14 and data-model.md `apps.quit.app`, `apps.quit.how`, `apps.quit.wait` (A8 in research.md)
 - [ ] T061 [US3] Implement Open URL (`internet.open-url`) in `src/bazzite_scheduler/actions/internet.py` per contracts/actions.md row 11 and data-model.md `internet.open-url.addresses` (A6 in research.md)
 - [ ] T062 [US3] Insert definitions 11, 13, 14, 17, and 18 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
-- [ ] T063 [US3] Add `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, and `--device=dri` to `finish-args` in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` unless 003 already added them (research A15)
+- [ ] T063 [US3] Add `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, and `--device=dri` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` unless 003 already added them (research A15)
 
 ### Validation for User Story 3
 
@@ -197,7 +197,7 @@ Download URLs and Read Text File have no story of their own in the spec and are 
 - [ ] T078 [US4] Implement Download URLs (`internet.download`) in `src/bazzite_scheduler/actions/internet.py` per contracts/actions.md row 12 and data-model.md `internet.download.save_in`, `internet.download.if_exists` (A5 in research.md, with the `ponytail:` comment for missing proxy support)
 - [ ] T079 [US4] Implement Read Text File (`text.read-file`) in `src/bazzite_scheduler/actions/text.py` per contracts/actions.md row 10 and data-model.md `text.read-file.output`
 - [ ] T080 [US4] Insert definitions 10, 12, and 15 at their contract positions in `DEFINITIONS` in `src/bazzite_scheduler/actions/__init__.py`
-- [ ] T081 [US4] Add `--share=network` to `finish-args` in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` (A15 in research.md)
+- [ ] T081 [US4] Add `--share=network` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (A15 in research.md)
 
 ### Validation for User Story 4
 

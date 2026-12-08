@@ -88,7 +88,7 @@ src/bazzite_scheduler/
 └── cli/
     └── main.py              # + hidden "ask" subcommand (lazy import of ui.ask); run passes DialogAnswerer
 
-io.github.Dodo_Tech_Hub.BazziteScheduler.yml   # + finish-args of research A15
+io.github.dodotechhub.bazzitescheduler.yml   # + finish-args of research A15
 
 tests/
 ├── unit/actions/            # one test module per action module; trash, clash, file_rules

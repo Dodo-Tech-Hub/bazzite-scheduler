@@ -109,7 +109,7 @@ All events are frozen dataclasses with `run_id: str` and `time: datetime` (local
 | `ConversionApplied` | `index`, `from_kind`, `to_kind` | After `ActionStarted`, when a converter ran (FR-024) |
 | `LogEntry` | `index` (None for run-level), `depth` (0, +1 per `log_group`), `level`, `message` | Any log line, including host commands (FR-067), `Pass <n>` lines of `RepeatRun`, and child lines of `run_workflow` |
 | `ActionFinished` | `index`, `duration_ms`, `output: ItemList` (redacted) | Action returned |
-| `ActionSkipped` | `index` | Action is disabled |
+| `ActionSkipped` | `index`, `name` | Action is disabled |
 | `ActionFailed` | `index`, `duration_ms`, `message` | Action raised, returned a wrong kind, nobody could answer, or a run-time conversion failed |
 | `Paused` | `next_index` | Pause took effect |
 | `Resumed` | `next_index` | Resume or step |

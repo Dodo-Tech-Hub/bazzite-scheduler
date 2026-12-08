@@ -1,6 +1,6 @@
 # Quickstart: validate Event Triggers and Run Conditions (007)
 
-How to prove the feature works. Part A runs anywhere (macOS or the Bazzite distrobox) and reaches the "tested" level. Part B runs on the Bazzite test machine with the built Flatpak and is the only way to reach the "run" level (constitution, Testable Without a Desktop). Shapes and rules: [data-model.md](data-model.md), [contracts/](contracts/). Build and install commands: `AGENTS.md`. `BS` means `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`.
+How to prove the feature works. Part A runs anywhere (macOS or the Bazzite distrobox) and reaches the "tested" level. Part B runs on the Bazzite test machine with the built Flatpak and is the only way to reach the "run" level (constitution, Testable Without a Desktop). Shapes and rules: [data-model.md](data-model.md), [contracts/](contracts/). Build and install commands: `AGENTS.md`. `BS` means `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`.
 
 ## Part A: engine tests (no host needed)
 
@@ -36,11 +36,11 @@ Run each command on the host and inside the sandbox where noted; record the resu
 
 1. `gdbus call --session --dest org.gnome.Mutter.IdleMonitor --object-path /org/gnome/Mutter/IdleMonitor/Core --method org.gnome.Mutter.IdleMonitor.GetIdletime` while idle and active (E4); `... org.gnome.SessionManager.IsInhibited 8` while a video plays full screen.
 2. `nmcli -t -e yes -f NAME,TYPE,DEVICE connection show --active`, `nmcli -t -f GENERAL.METERED device show <dev>` (E6).
-3. `busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects` (E9); `ls /sys/class/bluetooth` inside the sandbox (`flatpak run --command=sh io.github.Dodo_Tech_Hub.BazziteScheduler -c 'ls /sys/class/bluetooth'`).
+3. `busctl --system --json=short call org.bluez / org.freedesktop.DBus.ObjectManager GetManagedObjects` (E9); `ls /sys/class/bluetooth` inside the sandbox (`flatpak run --command=sh io.github.dodotechhub.bazzitescheduler -c 'ls /sys/class/bluetooth'`).
 4. `lsblk -J -o UUID,LABEL,MOUNTPOINTS` with a USB stick in; `ls /run/media/$USER` inside the sandbox before and after inserting it (E9).
 5. Start a Steam game and stop it; watch `grep RunningAppID ~/.steam/registry.vdf` and the file's mtime (E8). If it is not updated within 5 s, use the `pgrep` fallback.
 6. `systemctl --user is-active graphical-session.target`; `systemctl --user show-environment | grep XDG_CURRENT_DESKTOP`; inside the sandbox `echo $XDG_CURRENT_DESKTOP` from a systemd-started unit (E8).
-7. `systemd-run --user --collect --quiet --unit=bazzite-scheduler-run-<32 hex> -- /usr/bin/flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler list` returns within 2 s and leaves no unit behind (E11).
+7. `systemd-run --user --collect --quiet --unit=bazzite-scheduler-run-<32 hex> -- /usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler list` returns within 2 s and leaves no unit behind (E11).
 
 ### B2. User stories
 

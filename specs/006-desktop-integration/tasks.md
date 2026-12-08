@@ -34,7 +34,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 **Purpose**: Permissions, fixtures, test helpers, and the one Bazzite check that gates every template.
 
-- [ ] T001 Add `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, and `--filesystem=xdg-data/applications:create` to `finish-args` in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml`, and no other filesystem permission (FR-010 to FR-012, spec table "Flatpak permissions").
+- [ ] T001 Add `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, and `--filesystem=xdg-data/applications:create` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml`, and no other filesystem permission (FR-010 to FR-012, spec table "Flatpak permissions").
 - [ ] T002 [P] Add a trusted Quick Action fixture (kind `images`, `dolphin_and_files`, name `Resize Photos`, one `test.emit-text` action) in `tests/fixtures/workflows/v1/quick-action-images.json`, valid against `$defs/desktop` of 001's workflow schema.
 - [ ] T003 [P] Add an untrusted Quick Action fixture (kind `files_and_folders`, `trust` untrusted, `trigger.enabled` false) in `tests/fixtures/workflows/v1/quick-action-untrusted.json`.
 - [ ] T004 [P] Add a Quick Action fixture with kind `nothing` (the hand-edited or imported case that must give a sync problem) in `tests/fixtures/workflows/v1/quick-action-nothing-kind.json`.
@@ -120,7 +120,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Checks on the Bazzite test machine and on KDE
 
-- [ ] T054 [US1] [Bazzite] Build and install the Flatpak on the test machine and check that `flatpak info --show-permissions io.github.Dodo_Tech_Hub.BazziteScheduler` lists the three `xdg-data/...:create` entries (quickstart part B).
+- [ ] T054 [US1] [Bazzite] Build and install the Flatpak on the test machine and check that `flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler` lists the three `xdg-data/...:create` entries (quickstart part B).
 - [ ] T055 [US1] [Bazzite] Make the Quick Action "List Input" (files and folders, Dolphin and Files) in the app, save, and check `ls -l ~/.local/share/nautilus/scripts` and `~/.local/share/kio/servicemenus` show `-rwx------` entries, within 5 seconds and without restarting Files (FR-013, FR-014, SC-001).
 - [ ] T056 [US1] [Bazzite] In Files select every file of the `~/bs-test` hostile-name folder, run Scripts, List Input, and check one run record with trigger `Quick Action (Files)` and every path unchanged and in order (US1.2, US1.6, SC-003).
 - [ ] T057 [US1] [Bazzite] In Files select all 1,000 files of `~/bs-test/many` and check one run with 1,000 items (SC-007).

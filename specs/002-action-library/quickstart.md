@@ -62,9 +62,9 @@ Start `stop-copy.json` (copy a 2 GB sparse file made with `mkfile -n 2g` or `tru
 Build and install as in [001 quickstart part B](../001-workflow-core/quickstart.md) (B0, B2). Then:
 
 ```bash
-flatpak info --show-permissions io.github.Dodo_Tech_Hub.BazziteScheduler
-BS="flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler"
-STORE=~/.var/app/io.github.Dodo_Tech_Hub.BazziteScheduler/data/bazzite-scheduler/workflows
+flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler
+BS="flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler"
+STORE=~/.var/app/io.github.dodotechhub.bazzitescheduler/data/bazzite-scheduler/workflows
 ```
 
 Expected permissions: 001's talk name plus `home`, `/run/media`, `/var/mnt`, `network`, and the four window permissions (research A15); nothing else. Copy the 002 fixtures into `$STORE` with their ids; workflow paths inside them use `~/bs-test/…`.
@@ -85,7 +85,7 @@ Expected: both succeed with no window and no prompt; `gio trash --list` on the h
 |-------|----------|
 | `$BS run <download-id>` with `https://example.com/` | `example.com` file in `~/bs-test/dl`; record has no secret or header values |
 | same with `http://example.com/` | fails "Only https:// addresses can be downloaded" |
-| `flatpak run --command=python3 io.github.Dodo_Tech_Hub.BazziteScheduler -c "import ssl; print(ssl.get_default_verify_paths())"` | CA file or folder under `/etc/ssl` exists (research A5 **[verify]**) |
+| `flatpak run --command=python3 io.github.dodotechhub.bazzitescheduler -c "import ssl; print(ssl.get_default_verify_paths())"` | CA file or folder under `/etc/ssl` exists (research A5 **[verify]**) |
 | Trash on a removable drive or `/var/mnt` disk, if one is mounted | item in `<mount>/.Trash-1000/files`; a read-only mount fails and the file stays |
 | `$BS run <script-in-app-id>` (`run_on` app, `bash`, prints `$BASH_VERSION`) | the runtime's bash version |
 | `available_shells` (through `$BS run <shells-id>` test fixture, or the editor once 003 exists) | host: `bash sh fish python3`; in app: `bash sh python3` (probed 2026-12-04) |
@@ -110,7 +110,7 @@ Run from a terminal on the Bazzite desktop (or `systemd-run --user`), not plain 
 | US3 workflow from a desktop terminal | presses Continue | test app quits; game launch requested |
 | same | presses Cancel or closes the window | nothing quits; exit 4, record `stopped` |
 | same with `--no-interaction` | nothing | exit 1, reason `nobody_can_answer`, nothing quits |
-| Ask for Text with Hide typing, answer `s3cr3t` | types and presses OK | `grep -r s3cr3t ~/.var/app/io.github.Dodo_Tech_Hub.BazziteScheduler/.local/state` prints nothing |
+| Ask for Text with Hide typing, answer `s3cr3t` | types and presses OK | `grep -r s3cr3t ~/.var/app/io.github.dodotechhub.bazzitescheduler/.local/state` prints nothing |
 | Ask for Confirmation, then `$BS stop <id>` from another terminal | nothing | dialog closes, exit 4 within 10 s |
 | Ask for Confirmation started by `systemd-run --user` | presses Continue | the dialog appears on the desktop (record whether it got focus, research A9 risk) |
 

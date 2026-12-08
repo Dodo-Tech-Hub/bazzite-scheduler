@@ -82,7 +82,7 @@
 ### Window shell
 
 - [ ] T031 [P] Create `src/bazzite_scheduler/ui/style.css` with only libadwaita named colors: card frame, selected highlight, notch pill states (normal, converted, warning), `drop-before` and `drop-after` markers, dimmed disabled card (contracts/ui-map.md CSS).
-- [ ] T032 Create `src/bazzite_scheduler/ui/app.py`: `Adw.Application` with id `io.github.Dodo_Tech_Hub.BazziteScheduler` (single instance, R16), loads the 002 registry, `WorkflowStore`, `RunRecordStore`, `EditorPreferences`, and `main()` that runs the application.
+- [ ] T032 Create `src/bazzite_scheduler/ui/app.py`: `Adw.Application` with id `io.github.dodotechhub.bazzitescheduler` (single instance, R16), loads the 002 registry, `WorkflowStore`, `RunRecordStore`, `EditorPreferences`, and `main()` that runs the application.
 - [ ] T033 Create `src/bazzite_scheduler/ui/window.py`: `Adw.ApplicationWindow` `main-window` (minimum 600x480, size and maximized state from preferences and saved on close), `Adw.ToastOverlay` `toasts`, `Adw.NavigationView` `navigation`, CSS provider for T031, and `announce(text)` using `Gtk.Accessible.announce` (FR-068).
 - [ ] T034 Create `src/bazzite_scheduler/ui/start_page.py`: `workflows` navigation page with header bar ([New] [Import] and main menu), a `workflow-list` boxed list built from T030, and row activation that asks the window to open the workflow (FR-001, FR-003, FR-005).
 - [ ] T035 [Bazzite] Create `tests/ui/conftest.py`: skip without `gi` and Adw 1, temporary `XDG_*` folders, `BAZZITE_SCHEDULER_TEST_ACTIONS=1` set before the registry loads, fixtures that copy files from `tests/fixtures/workflows/ui/` (and `tests/fixtures/workflows/invalid/`) into the store, an app and window fixture, `wait_idle()`, and `find_widget(name)` by `set_name` per contracts/ui-map.md.
@@ -97,7 +97,7 @@
 
 ### Packaging permissions
 
-- [ ] T041 Add `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, and `--device=dri` to `finish-args` in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` (FR-073, specs/README.md Permissions), with no other permission.
+- [ ] T041 Add `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, and `--device=dri` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (FR-073, specs/README.md Permissions), with no other permission.
 
 **Checkpoint**: Foundation ready. `uv run pytest` passes on macOS, and `T035` runs on Bazzite.
 
@@ -355,11 +355,11 @@
 
 - [ ] T176 [P] [Bazzite] Write `tests/ui/test_notification_actions.py`: `app.show-run` with target `<workflow-id>/<run-id>` opens the workflow on that run's log, `app.stop-run` with target `<workflow-id>` calls `engine.launch.stop_run`, and when the app is started only for an action it opens no window for `stop-run` and quits afterward (001 research R22).
 - [ ] T177 Implement `app.show-run` and `app.stop-run` (string targets, run in a worker for stop) in `src/bazzite_scheduler/ui/app.py` to pass T176.
-- [ ] T178 [P] Create `data/io.github.Dodo_Tech_Hub.BazziteScheduler.desktop` with `DBusActivatable=true`, the app name, icon, and categories.
-- [ ] T179 [P] Create `data/io.github.Dodo_Tech_Hub.BazziteScheduler.service` (D-Bus activation file for the app id) so notification buttons work with the window closed.
-- [ ] T180 [P] Create `data/io.github.Dodo_Tech_Hub.BazziteScheduler.metainfo.xml` (AppStream: name, summary, description, license, content rating, release entry, no real personal data).
-- [ ] T181 [P] Create the own-artwork scalable icon `data/icons/hicolor/scalable/apps/io.github.Dodo_Tech_Hub.BazziteScheduler.svg` and the symbolic icon `data/icons/hicolor/symbolic/apps/io.github.Dodo_Tech_Hub.BazziteScheduler-symbolic.svg` (no Apple artwork).
-- [ ] T182 Add `install -Dm644` lines for T178, T179, T180, and T181 to the module in `io.github.Dodo_Tech_Hub.BazziteScheduler.yml`.
+- [ ] T178 [P] Create `data/io.github.dodotechhub.bazzitescheduler.desktop` with `DBusActivatable=true`, the app name, icon, and categories.
+- [ ] T179 [P] Create `data/io.github.dodotechhub.bazzitescheduler.service` (D-Bus activation file for the app id) so notification buttons work with the window closed.
+- [ ] T180 [P] Create `data/io.github.dodotechhub.bazzitescheduler.metainfo.xml` (AppStream: name, summary, description, license, content rating, release entry, no real personal data).
+- [ ] T181 [P] Create the own-artwork scalable icon `data/icons/hicolor/scalable/apps/io.github.dodotechhub.bazzitescheduler.svg` and the symbolic icon `data/icons/hicolor/symbolic/apps/io.github.dodotechhub.bazzitescheduler-symbolic.svg` (no Apple artwork).
+- [ ] T182 Add `install -Dm644` lines for T178, T179, T180, and T181 to the module in `io.github.dodotechhub.bazzitescheduler.yml`.
 - [ ] T183 [Bazzite][manual] Run `desktop-file-validate` and `appstreamcli validate` on the installed files and check that the app icon and name appear in the app grid and in a notification.
 
 ### Spec edge cases
@@ -385,7 +385,7 @@
 - [ ] T199 Review `src/bazzite_scheduler/ui/` with the vendored `security-audit` skill in guidance mode: import and export bytes handling, no secret in Copy Log, toasts, or announcements, no subprocess in `ui`, and only the four window permissions.
 - [ ] T200 [Bazzite][manual] Check the second launch raises the same window and walk the Independent Test of every user story with the mouse, including real library drags and dropping a variable into a text setting (quickstart C steps 1 and 2, R6 verify).
 - [ ] T201 [Bazzite][manual] Run a workflow and switch to another app before it ends: a desktop notification shows the result (quickstart C step 6, FR-054).
-- [ ] T202 [Bazzite][manual] Start a run from a terminal with `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <id>`: the editor shows "Running from Command line", the run selector lists it, and Stop ends it as stopped (quickstart C step 7).
+- [ ] T202 [Bazzite][manual] Start a run from a terminal with `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <id>`: the editor shows "Running from Command line", the run selector lists it, and Stop ends it as stopped (quickstart C step 7).
 - [ ] T203 [Bazzite][manual] Close the window during an editor run: "Stop the run and close?" appears and Stop and Close leaves a run record with result stopped (quickstart C step 8).
 - [ ] T204 [Bazzite][manual] Run the usability test of SC-001 with five first-time users who know their desktop but not Automator: at least four build and run the 3-action workflow (choose files, copy them to a folder, show a notification) in under 5 minutes without help.
 - [ ] T205 [KDE] Repeat the Independent Test of stories 1 to 4 on a Bazzite KDE image (file chooser, notifications, dark style, text scale) when a KDE machine or VM is available (plan Risks).

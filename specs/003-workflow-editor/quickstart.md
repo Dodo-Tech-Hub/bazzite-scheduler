@@ -45,7 +45,7 @@ distrobox-host-exec flatpak run --filesystem="$PWD" \
   'gtk4-broadwayd :5 & sleep 1; GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 python3 -m pytest -m ui tests/ui; kill %1'
 ```
 
-**[verify]** on first run that a runtime can be started with `flatpak run` like this; if not, run the same inside `flatpak run org.flatpak.Builder --run build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml sh -c '...'`.
+**[verify]** on first run that a runtime can be started with `flatpak run` like this; if not, run the same inside `flatpak run org.flatpak.Builder --run build-dir io.github.dodotechhub.bazzitescheduler.yml sh -c '...'`.
 
 Expected: all `ui` tests pass. They use temporary XDG folders and fixture workflows (`tests/fixtures/workflows/ui/`), never the user's data, and cover at least:
 
@@ -85,7 +85,7 @@ Prerequisites: the installed app Flatpak; a person at the Bazzite machine in the
 4. Switch Settings, Appearance between light and dark while the editor is open: all regions follow, states stay readable by icon and text (FR-069). Turn on Large Text in Accessibility: the layout switches to narrow earlier rather than clipping.
 5. Resize the window to about 1280x800 and to 600 px wide; check FR-070 to FR-072. Take screenshots with Print Screen for the record.
 6. Run a workflow, switch to another app before it ends: a desktop notification shows the result (FR-054).
-7. Start a run of the open workflow from a terminal with `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <id>`: the editor shows "Running from Command line", the run selector lists it, and Stop ends it as stopped.
+7. Start a run of the open workflow from a terminal with `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <id>`: the editor shows "Running from Command line", the run selector lists it, and Stop ends it as stopped.
 8. Close the window during an editor run: "Stop the run and close?" appears; Stop and Close leaves a run record with result stopped.
 
 KDE Plasma (needs a KDE machine; the test machine runs the GNOME image): repeat steps 1 to 5 on a Bazzite KDE machine or VM when one is available (plan.md Risks).
