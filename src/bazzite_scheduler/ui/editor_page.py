@@ -538,6 +538,8 @@ class EditorPage(Adw.NavigationPage):
             return
         # Take the new trust into the open workflow and every undo step, so a later save or undo cannot write the old one back.
         self.document.merge_external(stored)
+        # Undo across the trust point would restore unreviewed content that stays trusted, so the history goes.
+        self.document.clear_history()
         self._say("Workflow trusted")
         if run:
             self._begin(step)

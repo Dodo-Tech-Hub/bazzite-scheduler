@@ -40,9 +40,18 @@ def untrusted_workflow() -> Workflow:
     )
 
 
-def test_groups_follow_run_order_and_skip_disabled_actions() -> None:
+def test_groups_follow_run_order_and_list_disabled_actions_as_disabled() -> None:
     view = build_review(untrusted_workflow(), load_registry(), triggers.TYPE_RULES)
-    assert [g.number for g in view.groups] == [1, 2, 3, 5, 6]
+    assert [g.number for g in view.groups] == [1, 2, 3, 4, 5, 6]
+    assert [g.disabled for g in view.groups] == [
+        False,
+        False,
+        False,
+        True,
+        False,
+        False,
+    ]
+    assert view.groups[3].accessible_name == "Step 4: Move to Trash (disabled)"
     assert [g.accessible_name for g in view.groups][:3] == [
         "Step 1: Get Specified Files",
         "Step 2: Run Shell Script",
@@ -91,7 +100,14 @@ def test_moving_to_the_trash_is_not_a_callout() -> None:
 
 def test_asks_a_person_flag_and_the_trigger_line() -> None:
     view = build_review(untrusted_workflow(), load_registry(), triggers.TYPE_RULES)
-    assert [g.needs_person for g in view.groups] == [False, False, False, True, True]
+    assert [g.needs_person for g in view.groups] == [
+        False,
+        False,
+        False,
+        False,
+        True,
+        True,
+    ]
     assert view.trigger_line == "Runs when you press Run or from the command line."
 
 

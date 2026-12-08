@@ -1,7 +1,7 @@
 """What the review dialog shows: one group per action in run order (data-model: ReviewView, FR-058)."""
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from bazzite_scheduler.engine.contract import FieldType, PathOperation, TouchKind
 from bazzite_scheduler.engine.hooks import TypeRules
@@ -44,6 +44,7 @@ class ReviewGroup:
     needs_person: bool
     touches: tuple[ReviewTouchView, ...]
     callouts: tuple[str, ...]
+    disabled: bool = False
 
 
 @dataclass(frozen=True)
@@ -71,7 +72,7 @@ def _touch(touch: ReviewTouch) -> ReviewTouchView:
     )
 
 
-def _group(entry: ReviewEntry) -> ReviewGroup:
+def _group(entry: ReviewEntry, disabled: bool) -> ReviewGroup:
     touches = [_touch(t) for t in entry.touches]
     if entry.input_touch is not None and entry.input_touch.operation is not None:
         operation = entry.input_touch.operation
@@ -92,14 +93,16 @@ def _group(entry: ReviewEntry) -> ReviewGroup:
     if any(t.callout == DELETES_PERMANENTLY for t in touches):
         callouts.append(DELETES_PERMANENTLY)
     number = entry.index + 1
+    suffix = " (disabled)" if disabled else ""
     return ReviewGroup(
         number,
         entry.name,
-        f"Step {number}: {entry.name}",
+        f"Step {number}: {entry.name}{suffix}",
         entry.runs_on_host,
         entry.needs_person,
         tuple(touches),
         tuple(callouts),
+        disabled,
     )
 
 
@@ -108,9 +111,19 @@ def build_review(
     registry: Registry,
     types: Mapping[WorkflowType, TypeRules] | None = None,
 ) -> ReviewView:
-    """Group `review_summary` per action, in run order; disabled actions never run, so they are not listed."""
-    summary = review_summary(workflow, registry, types)
-    return ReviewView(tuple(_group(e) for e in summary.entries), summary.trigger_line)
+    """Group `review_summary` per action, in run order.
+
+    Disabled actions are listed too, marked disabled: enabling one later must not be an unreviewed change.
+    """
+    # review_summary skips disabled actions, so summarise a copy with every action enabled.
+    enabled = replace(
+        workflow, actions=tuple(replace(a, disabled=False) for a in workflow.actions)
+    )
+    summary = review_summary(enabled, registry, types)
+    return ReviewView(
+        tuple(_group(e, workflow.actions[e.index].disabled) for e in summary.entries),
+        summary.trigger_line,
+    )
 
 
 __all__ = ["ReviewGroup", "ReviewTouchView", "ReviewView", "build_review"]

@@ -75,6 +75,7 @@ def _group(group: ReviewGroup) -> Adw.PreferencesGroup:
         for t, on in (
             ("Runs on the host", group.runs_on_host),
             (ASKS_A_PERSON, group.needs_person),
+            ("Disabled: does not run until it is enabled", group.disabled),
         )
         if on
     ]

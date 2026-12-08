@@ -461,6 +461,13 @@ class WorkflowDocument:
         self.dirty = True
         self._notify_edit()
 
+    def clear_history(self) -> None:
+        """Forget every undo and redo step (the workflow was trusted, so earlier content must not come back)."""
+        self.past.clear()
+        self.future.clear()
+        self.merge_key = None
+        self._notify()
+
     def end_merge(self) -> None:
         """The next edit starts a new undo step (focus left the field, or one second of rest)."""
         self.merge_key = None

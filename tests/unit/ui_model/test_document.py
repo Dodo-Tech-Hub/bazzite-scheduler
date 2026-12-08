@@ -179,3 +179,17 @@ def test_undo_and_redo_do_nothing_while_read_only() -> None:
     document.set_read_only(True)
     document.undo()
     assert document.workflow.name == "One" and document.can_undo
+
+
+def test_clear_history_drops_undo_and_redo() -> None:
+    from bazzite_scheduler.ui.model.document import RenameWorkflow
+
+    document = WorkflowDocument(make_workflow(), Registry([]))
+    document.apply(RenameWorkflow("One"))
+    document.end_merge()
+    document.apply(RenameWorkflow("Two"))
+    document.undo()
+    assert document.can_redo
+    document.clear_history()
+    assert not document.can_undo and not document.can_redo
+    assert document.workflow.name == "One"

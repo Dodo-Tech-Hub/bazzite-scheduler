@@ -228,7 +228,7 @@ def test_editing_keeps_the_workflow_untrusted(
     assert editor.banner.get_revealed()
 
 
-def test_undo_after_trusting_does_not_write_the_old_trust_back(
+def test_trusting_clears_the_undo_history(
     window: Any, store: Any, wait_idle: Any
 ) -> None:
     from bazzite_scheduler.engine.model import Trust
@@ -242,11 +242,14 @@ def test_undo_after_trusting_does_not_write_the_old_trust_back(
     wait_idle()
     editor.review_dialog.trust_button.emit("clicked")
     assert wait_idle(lambda: editor.document.workflow.trust is Trust.TRUSTED)
+    # Undo would bring back content nobody reviewed while it stays trusted.
+    assert not editor.document.can_undo
+    assert not editor.document.can_redo
     editor.document.undo()
     assert editor.document.workflow.trust is Trust.TRUSTED
     assert editor.autosave.flush()
     assert store.load(workflow_id).trust is Trust.TRUSTED
-    assert store.load(workflow_id).actions[0].settings["text"] == "one"
+    assert store.load(workflow_id).actions[0].settings["text"] == "edited"
 
 
 def test_a_file_that_changed_under_the_dialog_is_not_trusted(
