@@ -12,7 +12,7 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.actions import load_registry  # noqa: E402
 from bazzite_scheduler.engine.launch import RunOutcome, StopResult, active_run  # noqa: E402
-from bazzite_scheduler.engine.model import Workflow  # noqa: E402
+from bazzite_scheduler.engine.model import Workflow, is_uuid  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow, WorkflowStore  # noqa: E402
@@ -159,6 +159,8 @@ class Application(Adw.Application):
 
     def stop_run(self, workflow_id: str) -> None:
         """`app.stop-run`: stop the run of this workflow in any process. Started only for this action there is no window: the app is held while the worker waits and quits afterwards (R22)."""
+        if not is_uuid(workflow_id):
+            return  # the D-Bus argument is untrusted: it names files in the runtime folder
         session = self.bridge.sessions.get(workflow_id)
         if (
             session is not None

@@ -1,5 +1,6 @@
 """R22: app.show-run, app.stop-run, the running notification, and app.about (T176)."""
 
+import uuid
 from typing import Any
 
 import pytest
@@ -55,11 +56,12 @@ def test_stop_run_without_a_window_stops_in_a_worker_and_releases(
 
     app.bridge._stop = stop
     app.hold, app.release = counted_hold, counted_release
-    app.activate_action("stop-run", GLib.Variant("s", "wf-1"))
+    workflow_id = str(uuid.uuid4())
+    app.activate_action("stop-run", GLib.Variant("s", workflow_id))
     assert app.window is None
     assert holds[0] == 1
     assert wait_idle(lambda: holds[0] == 0)
-    assert calls == ["wf-1"]
+    assert calls == [workflow_id]
     assert app.window is None
 
 
@@ -79,3 +81,22 @@ def test_about_shows_the_dialog(app: Any, wait_idle: Any) -> None:
     assert wait_idle(lambda: app.about_dialog is not None)
     assert app.about_dialog.get_developer_name() == "Dodo Tech Hub"
     app.window.destroy()
+
+
+def test_stop_run_ignores_an_id_that_is_not_a_workflow_id(
+    app: Any, wait_idle: Any
+) -> None:
+    from gi.repository import GLib
+
+    calls: list[str] = []
+
+    def stop(workflow_id: str) -> str:
+        calls.append(workflow_id)
+        return "stopped"
+
+    app.bridge._stop = stop
+    for bad in ("../../x", "wf-1", "", "A" * 36):
+        app.activate_action("stop-run", GLib.Variant("s", bad))
+    wait_idle()
+    assert calls == []
+    assert app.window is None
