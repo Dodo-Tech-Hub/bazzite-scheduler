@@ -9,6 +9,7 @@ from pathlib import Path
 
 from bazzite_scheduler.engine import events
 from bazzite_scheduler.engine.checks import check, first_problem
+from bazzite_scheduler.engine.contract import ActionError
 from bazzite_scheduler.engine.events import Event, EventSink
 from bazzite_scheduler.engine.hooks import (
     RUN,
@@ -38,6 +39,7 @@ from bazzite_scheduler.engine.model import (
     format_time,
     is_uuid,
 )
+from bazzite_scheduler.engine.questions import Answerer
 from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.review import ReviewSummary, review_summary
@@ -181,6 +183,34 @@ def check_overrides(workflow: Workflow, overrides: Mapping[str, str]) -> list[st
     return problems
 
 
+def _loader(
+    registry: Registry,
+    store: WorkflowStore,
+    types: Mapping[WorkflowType, TypeRules] | None,
+) -> Callable[[str], Workflow]:
+    """Loads the target of `ctx.run_workflow`: a stored, trusted, valid workflow."""
+
+    def load(workflow_id: str) -> Workflow:
+        try:
+            workflow = open_workflow(workflow_id, registry, store)
+        except (WorkflowNotFound, WorkflowLoadError) as error:
+            raise ActionError(
+                f'The workflow "{workflow_id}" cannot be run: {error}'
+            ) from error
+        if workflow.trust is Trust.UNTRUSTED or not workflow.in_store:
+            raise ActionError(
+                f'"{workflow.name}" has not been reviewed. Run it once on its own first.'
+            )
+        issues = check(workflow, registry, types)
+        if any(i.blocks_run for i in issues):
+            raise ActionError(
+                f'"{workflow.name}" has problems: {first_problem(issues)}'
+            )
+        return workflow
+
+    return load
+
+
 def start_run(
     ref: str | Path,
     *,
@@ -197,6 +227,8 @@ def start_run(
     confirm_review: Callable[[ReviewSummary], bool] | None = None,
     hooks: TriggerHooks | None = None,
     types: Mapping[WorkflowType, TypeRules] | None = None,
+    no_interaction: bool = False,
+    answerer: Answerer | None = None,
 ) -> RunOutcome:
     store = store or WorkflowStore()
     runs = runs or RunRecordStore()
@@ -349,6 +381,9 @@ def start_run(
             control=control,
             start_paused=start_paused,
             external_stop=lambda: lock.stop_requested(run_id),
+            no_interaction=no_interaction,
+            answerer=answerer,
+            load_workflow=_loader(registry, store, types),
         )
     finally:
         lock.release()
