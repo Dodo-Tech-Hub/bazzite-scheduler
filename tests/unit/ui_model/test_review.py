@@ -154,3 +154,48 @@ def test_no_applied_edit_changes_trust() -> None:
     while document.can_redo:
         document.redo()
         assert document.workflow.trust is Trust.UNTRUSTED
+
+
+def test_hidden_and_direction_changing_characters_are_spelled_out_and_called_out() -> (
+    None
+):
+    from bazzite_scheduler.ui.model.review import HIDDEN_CHARACTERS, reveal
+
+    assert reveal("plain\ttext\nline") == ("plain\ttext\nline", False)
+    assert reveal("a‮b​c﻿\x07") == (
+        "a⟨U+202E⟩b⟨U+200B⟩c⟨U+FEFF⟩⟨U+0007⟩",
+        True,
+    )
+    workflow = make_workflow(
+        [
+            make_action(
+                "utilities.shell-script",
+                {"shell": "bash", "script": "echo ok‮ # evil", "run_on": "host"},
+            )
+        ],
+        trust=Trust.UNTRUSTED,
+    )
+    group = build_review(workflow, load_registry(), triggers.TYPE_RULES).groups[0]
+    script = next(t for t in group.touches if "⟨U+202E⟩" in t.value)
+    assert "‮" not in script.value
+    assert script.hidden_callout == HIDDEN_CHARACTERS
+    assert HIDDEN_CHARACTERS in group.callouts
+
+
+def test_a_card_title_with_a_direction_mark_is_spelled_out() -> None:
+    from bazzite_scheduler.ui.model.review import HIDDEN_CHARACTERS
+
+    action = make_action("test.emit-text", {"text": "x"})
+    from dataclasses import replace
+
+    workflow = make_workflow([replace(action, title="Mov‮ed")], trust=Trust.UNTRUSTED)
+    group = build_review(workflow, load_registry(), triggers.TYPE_RULES).groups[0]
+    assert group.title == "Mov⟨U+202E⟩ed"
+    assert HIDDEN_CHARACTERS in group.callouts
+
+
+def test_text_without_hidden_characters_has_no_hidden_callout() -> None:
+    group = build_review(
+        untrusted_workflow(), load_registry(), triggers.TYPE_RULES
+    ).groups[1]
+    assert all(t.hidden_callout is None for t in group.touches)

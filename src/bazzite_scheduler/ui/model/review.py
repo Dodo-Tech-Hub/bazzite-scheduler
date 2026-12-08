@@ -1,5 +1,6 @@
 """What the review dialog shows: one group per action in run order (data-model: ReviewView, FR-058)."""
 
+import unicodedata
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 
@@ -22,6 +23,22 @@ OPERATION_TEXTS = {
 MONOSPACE_FIELDS = frozenset({FieldType.SCRIPT, FieldType.COMMAND})
 INPUT_LABEL = "Items from the step above"
 INPUT_VALUE = "Every item it receives"
+HIDDEN_CHARACTERS = "Contains hidden or direction-changing characters"
+# Unicode categories shown as ⟨U+XXXX⟩: format (direction and zero-width marks), other controls, surrogates, private use, unassigned, line and paragraph separators. \n and \t stay.
+_INVISIBLE = frozenset({"Cf", "Cc", "Cs", "Co", "Cn", "Zl", "Zp"})
+
+
+def reveal(text: str) -> tuple[str, bool]:
+    """`text` with each non-printing character spelled out as ⟨U+202E⟩, and whether any was found (Trojan Source)."""
+    found = False
+    out: list[str] = []
+    for char in text:
+        if char not in "\n\t" and unicodedata.category(char) in _INVISIBLE:
+            found = True
+            out.append(f"⟨U+{ord(char):04X}⟩")
+        else:
+            out.append(char)
+    return "".join(out), found
 
 
 @dataclass(frozen=True)
@@ -33,6 +50,7 @@ class ReviewTouchView:
     operation: str | None
     monospace: bool
     callout: str | None
+    hidden_callout: str | None = None
 
 
 @dataclass(frozen=True)
@@ -63,12 +81,15 @@ def _touch(touch: ReviewTouch) -> ReviewTouchView:
         callout = DELETES_PERMANENTLY
     elif touch.kind is TouchKind.COMMAND or touch.field_type in MONOSPACE_FIELDS:
         callout = RUNS_ON_HOST
+    label, label_hidden = reveal(touch.label)
+    value, value_hidden = reveal(touch.value)
     return ReviewTouchView(
-        touch.label,
-        touch.value,
+        label,
+        value,
         OPERATION_TEXTS[touch.operation] if touch.operation else None,
         touch.field_type in MONOSPACE_FIELDS,
         callout,
+        HIDDEN_CHARACTERS if label_hidden or value_hidden else None,
     )
 
 
@@ -92,12 +113,15 @@ def _group(entry: ReviewEntry, disabled: bool) -> ReviewGroup:
         callouts.append(RUNS_ON_HOST)
     if any(t.callout == DELETES_PERMANENTLY for t in touches):
         callouts.append(DELETES_PERMANENTLY)
+    name, name_hidden = reveal(entry.name)
+    if name_hidden or any(t.hidden_callout for t in touches):
+        callouts.append(HIDDEN_CHARACTERS)
     number = entry.index + 1
     suffix = " (disabled)" if disabled else ""
     return ReviewGroup(
         number,
-        entry.name,
-        f"Step {number}: {entry.name}{suffix}",
+        name,
+        f"Step {number}: {name}{suffix}",
         entry.runs_on_host,
         entry.needs_person,
         tuple(touches),
@@ -122,7 +146,7 @@ def build_review(
     summary = review_summary(enabled, registry, types)
     return ReviewView(
         tuple(_group(e, workflow.actions[e.index].disabled) for e in summary.entries),
-        summary.trigger_line,
+        reveal(summary.trigger_line)[0],
     )
 
 

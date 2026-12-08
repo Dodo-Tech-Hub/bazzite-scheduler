@@ -66,6 +66,8 @@ def _touch_row(touch: ReviewTouchView) -> Gtk.Widget:
         )
     if touch.callout:
         box.append(_callout(touch.callout))
+    if touch.hidden_callout:
+        box.append(_callout(touch.hidden_callout))
     return Adw.PreferencesRow(child=box, activatable=False)
 
 
