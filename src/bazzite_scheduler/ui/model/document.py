@@ -6,7 +6,13 @@ from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from typing import Literal, Protocol
 
-from bazzite_scheduler.engine.model import Action, SettingValue, Variable, Workflow
+from bazzite_scheduler.engine.model import (
+    Action,
+    SettingValue,
+    Variable,
+    Workflow,
+    WorkflowType,
+)
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
 
@@ -222,6 +228,20 @@ class RenameWorkflow:
     def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
         name = self.name.strip()[:MAX_NAME].strip() or UNTITLED
         return replace(workflow, name=name)
+
+
+@dataclass(frozen=True)
+class ChangeType:
+    """Replace the workflow type and nothing else; the actions and variables stay (FR-014)."""
+
+    type: WorkflowType
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        return replace(workflow, type=self.type)
 
 
 NAME_RULE = "Use letters, digits, and underscores, starting with a letter (at most 64 characters)."
