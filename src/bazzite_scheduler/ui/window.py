@@ -28,12 +28,50 @@ from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.editor_page import EditorPage  # noqa: E402
 from bazzite_scheduler.ui.model.document import (  # noqa: E402
     UNTITLED,
+    ChangeType,
     RenameWorkflow,
     WorkflowDocument,
 )
 from bazzite_scheduler.ui.run_bridge import Poller, RunBridge  # noqa: E402
 from bazzite_scheduler.ui.start_page import RowCallbacks, StartPage  # noqa: E402
 from bazzite_scheduler.ui.type_picker import TypePicker  # noqa: E402
+from bazzite_scheduler.ui.types import TYPES, type_title  # noqa: E402
+
+# Every shortcut of FR-066 as (section, title, GTK accelerator); the editor's card shortcuts live on the canvas.
+SHORTCUTS = (
+    (
+        "Workflows",
+        (
+            ("New Workflow", "<Control>n"),
+            ("Import", "<Control>o"),
+            ("Back to Workflows", "<Alt>Left"),
+            ("Keyboard Shortcuts", "<Control>question"),
+        ),
+    ),
+    (
+        "Editor",
+        (
+            ("Search Library", "<Control>f"),
+            ("Show or Hide Library", "F9"),
+            ("Show or Hide Log Pane", "<Control>j"),
+            ("Run", "<Control>r"),
+            ("Step", "<Control><Shift>r"),
+            ("Stop", "<Control>period"),
+            ("Undo", "<Control>z"),
+            ("Redo", "<Control><Shift>z"),
+        ),
+    ),
+    (
+        "Cards",
+        (
+            ("Duplicate Card", "<Control>d"),
+            ("Remove Card", "Delete"),
+            ("Move Card Up", "<Alt>Up"),
+            ("Move Card Down", "<Alt>Down"),
+            ("Rename Card", "F2"),
+        ),
+    ),
+)
 
 _css_loaded = False
 
@@ -79,6 +117,11 @@ class MainWindow(Adw.ApplicationWindow):
         # Per workflow id for as long as the app runs: collapsed cards and the selected card (FR-038); the run state lives in the bridge.
         self.sessions: dict[str, tuple[set[str], str | None]] = {}
         self.set_size_request(600, 480)
+        # The editor page is created later, so the breakpoints tell the open editor through their signals instead of holding setters on its widgets (R3).
+        self.narrow = False
+        self.short = False
+        self.narrow_breakpoint = self._breakpoint("max-width: 860sp", "narrow")
+        self.short_breakpoint = self._breakpoint("max-height: 560sp", "short")
         self.set_default_size(prefs.window_width, prefs.window_height)
         if prefs.window_maximized:
             self.maximize()
@@ -130,6 +173,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.search_action = Gio.SimpleAction.new("search-library", None)
         self.search_action.connect("activate", lambda *_: self._search())
         self.add_action(self.search_action)
+        self.change_type_action = Gio.SimpleAction.new("change-type", None)
+        self.change_type_action.connect("activate", lambda *_: self.show_change_type())
+        self.add_action(self.change_type_action)
         self.export_action = Gio.SimpleAction.new("export", None)
         self.export_action.connect(
             "activate",
@@ -145,6 +191,22 @@ class MainWindow(Adw.ApplicationWindow):
         self.connect("destroy", lambda *_: self.poller.stop())
         self._sync_actions()
 
+    def _breakpoint(self, condition: str, name: str) -> Adw.Breakpoint:
+        breakpoint_ = Adw.Breakpoint.new(Adw.BreakpointCondition.parse(condition))
+        breakpoint_.connect("apply", lambda _b: self._set_size_state(name, True))
+        breakpoint_.connect("unapply", lambda _b: self._set_size_state(name, False))
+        self.add_breakpoint(breakpoint_)
+        return breakpoint_
+
+    def _set_size_state(self, name: str, active: bool) -> None:
+        setattr(self, name, active)
+        if self.editor is not None:
+            self._apply_size_state(self.editor)
+
+    def _apply_size_state(self, editor: EditorPage) -> None:
+        editor.set_narrow(self.narrow)
+        editor.set_short(self.short)
+
     def _poll(self) -> None:
         if self.editor is None:
             self.start_page.refresh()
@@ -153,7 +215,7 @@ class MainWindow(Adw.ApplicationWindow):
     def _search(self) -> None:
         """Ctrl+F: the library search in the editor, the workflow search on the start view."""
         if self.editor is not None:
-            self.editor.library.focus_search()
+            self.editor.open_search()
         else:
             self.start_page.search_bar.set_search_mode(True)
             self.start_page.search_entry.grab_focus()
@@ -182,6 +244,9 @@ class MainWindow(Adw.ApplicationWindow):
         self.stop_action.set_enabled(bool(buttons and buttons.stop))
         self.copy_log_action.set_enabled(bool(editor and editor.can_copy_log))
         self.export_action.set_enabled(shown)
+        self.change_type_action.set_enabled(
+            bool(buttons and buttons.editable and len(TYPES) > 1)
+        )
         self.undo_action.set_enabled(bool(editor and editor.can_undo))
         self.redo_action.set_enabled(bool(editor and editor.can_redo))
         self.review_action.set_enabled(bool(editor and editor.untrusted))
@@ -196,6 +261,44 @@ class MainWindow(Adw.ApplicationWindow):
 
     def show_type_picker(self) -> None:
         TypePicker(self.create_workflow).present(self)
+
+    def show_shortcuts(self) -> None:
+        """The Keyboard Shortcuts window (FR-066)."""
+        dialog = Adw.ShortcutsDialog()
+        for title, items in SHORTCUTS:
+            section = Adw.ShortcutsSection(title=title)
+            for label, accelerator in items:
+                section.add(Adw.ShortcutsItem.new(label, accelerator))
+            dialog.add(section)
+        self.shortcuts_dialog = dialog
+        dialog.present(self)
+
+    def show_change_type(self) -> None:
+        """Convert To (FR-014): the type picker opens with the current type selected."""
+        editor = self.editor
+        if editor is None or not self.change_type_action.get_enabled():
+            return
+        self.type_picker = TypePicker(
+            self.change_type,
+            types=TYPES,
+            title="Change Type",
+            create_label="Change",
+            current=editor.document.workflow.type,
+        )
+        self.type_picker.present(self)
+
+    def change_type(self, workflow_type: WorkflowType) -> None:
+        """Replace the type, save, and let the trigger sync add the new type's triggers and drop the old ones (trust is untouched)."""
+        editor = self.editor
+        if editor is None or workflow_type == editor.document.workflow.type:
+            return
+        if not editor.document.apply(ChangeType(workflow_type)):
+            return
+        # A save is always followed by a trigger sync (Autosave.flush).
+        if editor.autosave.flush():
+            self.toast(f"Changed to {type_title(workflow_type)}")
+        else:
+            self.toast("The type was changed but could not be saved.")
 
     def create_workflow(self, workflow_type: WorkflowType) -> None:
         """Save an empty trusted workflow and open it with the name field focused (FR-013)."""
@@ -241,6 +344,7 @@ class MainWindow(Adw.ApplicationWindow):
             selected,
         )
         self.editor.run_state_changed = self._sync_actions
+        self._apply_size_state(self.editor)
         self.navigation.push(self.editor)
         self._sync_actions()
         if focus_name:

@@ -19,12 +19,16 @@ class TypePicker(Adw.Dialog):
         types: Sequence[TypeSupport] | None = None,
         title: str = "New Workflow",
         create_label: str = "Create",
+        current: WorkflowType | None = None,
     ) -> None:
         super().__init__(title=title, content_width=520)
         self.set_name("type-picker")
         self._on_create = on_create
         self.types = list(types if types is not None else TYPES)
-        self.selected = self.types[0]
+        # Change Type opens with the workflow's own type selected.
+        self.selected = next(
+            (t for t in self.types if t.type == current), self.types[0]
+        )
         self.tiles: dict[WorkflowType, Gtk.ToggleButton] = {}
 
         tiles = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, homogeneous=True)
@@ -74,7 +78,7 @@ class TypePicker(Adw.Dialog):
         self.description = Gtk.Label(wrap=True, xalign=0, margin_top=12)
         self.description.set_name("type-description")
         self.description.set_label(self.selected.tile_description)
-        first.set_active(True)
+        self.tiles[self.selected.type].set_active(True)
 
         header = Adw.HeaderBar(
             show_end_title_buttons=False, show_start_title_buttons=False

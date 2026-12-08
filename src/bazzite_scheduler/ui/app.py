@@ -52,6 +52,10 @@ class Application(Adw.Application):
         import_action.connect("activate", lambda *_: self.import_workflow())
         self.add_action(import_action)
         self.set_accels_for_action("app.import", ["<Control>o"])
+        shortcuts = Gio.SimpleAction.new("shortcuts", None)
+        shortcuts.connect("activate", lambda *_: self.show_shortcuts())
+        self.add_action(shortcuts)
+        self.set_accels_for_action("app.shortcuts", ["<Control>question"])
         show_run = Gio.SimpleAction.new("show-run", GLib.VariantType.new("s"))
         show_run.connect("activate", self._show_run)
         self.add_action(show_run)
@@ -63,6 +67,7 @@ class Application(Adw.Application):
         self.set_accels_for_action("win.redo", ["<Control><Shift>z"])
         self.set_accels_for_action("win.toggle-bottom-pane", ["<Control>j"])
         self.set_accels_for_action("win.toggle-library", ["F9"])
+        self.set_accels_for_action("win.search-library", ["<Control>f"])
 
     def _all_workflows(self) -> list[Workflow]:
         return [s.workflow for s in self.store.list() if s.workflow is not None]
@@ -106,6 +111,12 @@ class Application(Adw.Application):
         self.activate()
         if self.window is not None:
             self.window.show_type_picker()
+
+    def show_shortcuts(self) -> None:
+        """Ctrl+?: list every shortcut (FR-066)."""
+        self.activate()
+        if self.window is not None:
+            self.window.show_shortcuts()
 
     def import_workflow(self) -> None:
         """Ctrl+O: choose a file and import it as an untrusted copy (FR-009)."""

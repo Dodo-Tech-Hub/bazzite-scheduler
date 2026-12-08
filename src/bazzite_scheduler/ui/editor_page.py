@@ -227,7 +227,7 @@ class EditorPage(Adw.NavigationPage):
         view.set_content(self.canvas_paned)
         view.add_bottom_bar(self.status)
 
-        # Wide layout: library and content side by side; the narrow layout comes with the layout tasks.
+        # Wide layout: library and content side by side; the narrow layout (R3) shows the library as an overlay sidebar.
         self.library_slot = Adw.LayoutSlot.new("library")
         self.content_slot = Adw.LayoutSlot.new("content")
         self.paned = Gtk.Paned(
@@ -240,12 +240,28 @@ class EditorPage(Adw.NavigationPage):
             position=prefs.library_width,
         )
         self.paned.set_name("editor-paned")
+        self._prefs_library_shown = prefs.library_shown
         self.library_slot.set_visible(prefs.library_shown)
         self.library.set_visible(prefs.library_shown)
         self.paned.connect("notify::position", self._position_changed)
         self.multi_layout = Adw.MultiLayoutView()
         self.multi_layout.set_name("multi-layout")
         self.multi_layout.add_layout(Adw.Layout(content=self.paned, name="wide"))
+        self.split = Adw.OverlaySplitView(
+            sidebar=Adw.LayoutSlot.new("library"),
+            content=Adw.LayoutSlot.new("content"),
+            collapsed=True,
+            show_sidebar=False,
+            min_sidebar_width=280,
+            max_sidebar_width=360,
+            sidebar_width_fraction=0.7,
+        )
+        self.split.set_name("editor-split")
+        self.split.connect("notify::show-sidebar", self._sidebar_changed)
+        self.multi_layout.add_layout(Adw.Layout(content=self.split, name="narrow"))
+        self.narrow = False
+        self.short = False
+        self._bottom_pref = prefs.bottom_pane_shown
         self.multi_layout.set_child("library", self.library)
         self.multi_layout.set_child("content", view)
         self.multi_layout.set_layout_name("wide")
@@ -291,6 +307,7 @@ class EditorPage(Adw.NavigationPage):
         self.run_state_changed()
         name = self.document.workflow.name
         self.set_title(name)
+        self.type_label.set_label(type_title(self.document.workflow.type))
         if not self.name_label.get_editing() and self.name_label.get_text() != name:
             self.name_label.set_text(name)
 
@@ -310,6 +327,8 @@ class EditorPage(Adw.NavigationPage):
 
     @property
     def library_shown(self) -> bool:
+        if self.narrow:
+            return bool(self.split.get_show_sidebar())
         return bool(self.library.get_visible())
 
     def set_library_shown(self, shown: bool) -> None:
@@ -320,12 +339,53 @@ class EditorPage(Adw.NavigationPage):
 
     def _library_toggled(self, toggle: Gtk.ToggleButton) -> None:
         shown = toggle.get_active()
+        if self.narrow:
+            self.split.set_show_sidebar(shown)
+            return
+        self._prefs_library_shown = shown
         self.library_slot.set_visible(shown)
         self.library.set_visible(shown)
         self._update_prefs(library_shown=shown)
 
-    def _position_changed(self, *_args: object) -> None:
+    def _sidebar_changed(self, *_args: object) -> None:
+        """The overlay sidebar closed itself (Escape, a click outside): keep the toggle in step."""
+        if self.narrow:
+            self.library_toggle.set_active(self.split.get_show_sidebar())
+
+    def set_narrow(self, narrow: bool) -> None:
+        """Switch between the wide Paned layout and the overlay sidebar layout (FR-071); the library starts hidden when narrow."""
+        if narrow == self.narrow:
+            return
+        self.narrow = narrow
+        if narrow:
+            self.library.set_visible(True)
+            self.split.set_show_sidebar(False)
+            self.multi_layout.set_layout_name("narrow")
+            self.library_toggle.set_active(False)
+        else:
+            self.split.set_show_sidebar(False)
+            self.multi_layout.set_layout_name("wide")
+            shown = self._prefs_library_shown
+            self.library.set_visible(shown)
+            self.library_slot.set_visible(shown)
+            self.library_toggle.set_active(shown)
+
+    def set_short(self, short: bool) -> None:
+        """A window too short for canvas and bottom pane collapses the pane to the status line (FR-072)."""
+        if short == self.short:
+            return
+        self.short = short
+        self.bottom.set_visible(self._bottom_pref and not short)
+        self.status.set_bottom_pane_shown(bool(self.bottom.get_visible()))
+
+    def open_search(self) -> None:
+        """Ctrl+F: show the library when it is hidden, then focus its search (FR-071)."""
         if not self.library_shown:
+            self.set_library_shown(True)
+        self.library.focus_search()
+
+    def _position_changed(self, *_args: object) -> None:
+        if self.narrow or not self.library_shown:
             return
         if self._prefs_timer:
             GLib.source_remove(self._prefs_timer)
@@ -343,7 +403,8 @@ class EditorPage(Adw.NavigationPage):
         return bool(self.bottom.get_visible())
 
     def set_bottom_pane_shown(self, shown: bool) -> None:
-        if shown != self.bottom.get_visible():
+        if shown != self._bottom_pref or shown != self.bottom.get_visible():
+            self._bottom_pref = shown
             self.bottom.set_visible(shown)
             self._update_prefs(bottom_pane_shown=shown)
         self.status.set_bottom_pane_shown(shown)
@@ -598,6 +659,8 @@ class EditorPage(Adw.NavigationPage):
             return False
         self.model.select(edit.action_id)
         GLib.idle_add(self._reveal, edit.action_id)
+        if self.narrow:
+            self.split.set_show_sidebar(False)
         return True
 
     def _reveal(self, action_id: str) -> bool:
