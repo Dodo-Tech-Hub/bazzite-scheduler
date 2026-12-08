@@ -1,2 +1,0 @@
-[console_scripts]
-bazzite-scheduler = bazzite_scheduler.__main__:main
