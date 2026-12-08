@@ -16,7 +16,7 @@ Add the 23 built-in actions of the MVP as `ActionDefinition` values in `src/bazz
 
 **Storage**: none of its own. Writes user files where the workflow says, the home or top-folder trash (research A2), and hidden partial outputs that never outlive the action (research A3).
 
-**Testing**: pytest unit tests per action and per edge case with temporary folders and a fake `RunContext`; the bridge, `http.client`, and the dialog process are mocked at the boundary (constitution, Relevant Tests); CLI integration tests run the US1, US2, US4, and US5 fixtures on macOS. Host, portal, dialog, and sandbox behavior are checked on Bazzite ([quickstart.md](quickstart.md) part B).
+**Testing**: pytest unit tests per action and per edge case with temporary folders and a fake `RunContext`; the bridge, `http.client`, and the dialog process are mocked at the boundary (constitution, Relevant Tests); CLI integration tests run the US1, US2, US4, and US5 fixtures without a display. Host, portal, dialog, and sandbox behavior are checked on Bazzite ([quickstart.md](quickstart.md) part B).
 
 **Target Platform**: Bazzite desktop mode, KDE Plasma and GNOME images, x86_64, as the 001 Flatpak.
 
@@ -46,7 +46,7 @@ Add the 23 built-in actions of the MVP as `ActionDefinition` values in `src/bazz
 | Native and Familiar UI | Dialog uses libadwaita; Automator-style categories and descriptions; every definition renders from its schema (001 FR-015). |
 | Safe Automation | Delete goes to the trash by default; Replace trashes first; no fallback to permanent deletion; scripts get values as arguments, stdin, or `BS_VAR_` only; every host call has the run deadline and stop; the review lists every touch of FR-024. |
 | Open Local Data | No new stored format; the `file_rules` value is a readable string array inside the existing settings object, so the workflow `schema_version` does not change. |
-| Testable Without a Desktop | `engine` and `actions` import no `gi`; all actions are unit tested on macOS; `ui/ask.py` is the only display code and is checked on Bazzite. |
+| Testable Without a Desktop | `engine` and `actions` import no `gi`; all actions are unit tested without a display; `ui/ask.py` is the only display code and is checked on Bazzite. |
 | Design Reference, Not Copy | Action names, descriptions, and texts are our own (spec), no Apple text or icons. |
 
 ## Project Structure
@@ -58,7 +58,7 @@ specs/002-action-library/
 ├── plan.md              # this file
 ├── research.md          # per-action technical decisions and Bazzite probes
 ├── data-model.md        # settings per action, shared value types
-├── quickstart.md        # validation on macOS and Bazzite
+├── quickstart.md        # validation in the Bazzite distrobox and on the desktop
 ├── contracts/
 │   └── actions.md       # every definition: id, category, kinds, flags, settings, touches, commands, errors
 └── tasks.md             # made by speckit-tasks
@@ -169,13 +169,13 @@ Done: [research.md](research.md). No open NEEDS CLARIFICATION. Items marked **[v
 
 - [data-model.md](data-model.md): settings of every action, name clash rule, filter rule grammar, Question and Answer, trash entry, partial output.
 - [contracts/actions.md](contracts/actions.md): every definition, settings schema, touches, host and in-app commands, the `ask` command, error messages.
-- [quickstart.md](quickstart.md): part A on macOS, part B on Bazzite.
+- [quickstart.md](quickstart.md): part A in the Bazzite distrobox, part B on the Bazzite desktop.
 
 ## Complexity Tracking
 
 | Deviation | Why needed | Simpler alternative rejected because |
 |-----------|------------|--------------------------------------|
 | `ui/` is created by 002 (one file) before the editor feature 003. Pending owner approval. | The Ask actions are part of this spec and need a window; scheduled runs have no editor. | A host `zenity`/`kdialog` is on only one image each (probed) and reads markup; GTK inside the CLI needs a main loop on the runner's thread. |
-| Open URL, Display Notification, and the dialog start a runtime program inside the app instead of calling the portal over D-Bus directly. Pending owner approval. | Keeps `gi` out of `actions` and `engine` (constitution, Testable Without a Desktop) and reuses the bridge's stop, timeout, and output limits. | PyGObject `call_sync` adds `gi` to the action layer and needs mocks of `gi` on macOS; `gdbus call` needs GVariant text encoding of user values. |
+| Open URL, Display Notification, and the dialog start a runtime program inside the app instead of calling the portal over D-Bus directly. Pending owner approval. | Keeps `gi` out of `actions` and `engine` (constitution, Testable Without a Desktop) and reuses the bridge's stop, timeout, and output limits. | PyGObject `call_sync` adds `gi` to the action layer and needs mocks of `gi` without a display; `gdbus call` needs GVariant text encoding of user values. |
 | Run Shell Script declares `runs_on_host = True` even in "Inside the app" mode. Pending owner approval. | 001's flag is static; listing it as a host action in the review is the safe side. | A `runs_on_host_when` field would add a contract field for a review line that only over-reports. |
 | Quit Application finds apps only through their systemd `app-*` units. Pending owner approval. | It is the only per-app grouping of processes shared by GNOME, Plasma, GLib launches, and Flatpak. | Process names do not map to desktop IDs (Flatpak apps run as `flatpak`); the action's note states the limit. |

@@ -1,10 +1,10 @@
 # Quickstart: validate the Action Library (002)
 
-Run guide that proves the feature end to end. Part A runs on macOS (or the Bazzite distrobox) without a display and reaches the "tested" level. Part B runs on the Bazzite test machine and is the only way to reach "run" for host, portal, dialog, and sandbox behavior (constitution, Testable Without a Desktop). Action definitions: [contracts/actions.md](contracts/actions.md); settings: [data-model.md](data-model.md); decisions: [research.md](research.md).
+Run guide that proves the feature end to end. Part A runs in the Bazzite distrobox without a display and reaches the "tested" level. Part B runs on the Bazzite test machine and is the only way to reach "run" for host, portal, dialog, and sandbox behavior (constitution, Testable Without a Desktop). Action definitions: [contracts/actions.md](contracts/actions.md); settings: [data-model.md](data-model.md); decisions: [research.md](research.md).
 
 Prerequisites: 001 is implemented, including the changes listed in [plan.md](plan.md) "Changes needed in 001". Test fixtures live in `tests/fixtures/workflows/002/` (one workflow file per scenario below, ids fixed in the file names).
 
-## Part A: macOS or distrobox (no display)
+## Part A: Bazzite distrobox (no display)
 
 ### A1. Gates
 
@@ -22,17 +22,17 @@ uv run bazzite-scheduler run tests/fixtures/workflows/002/us1-backup.json --no-i
 ls "$HOME/Backup"
 ```
 
-Expected: first run `saves.zip`, second run adds `saves (2).zip`, first archive unchanged; `unzip -l` shows the 3 files; the run log has one line per item; Display Notification logs a warning (the hidden `notify` command cannot send without a desktop session or `gi` on macOS) and the run succeeds (FR-015). Removing `$HOME/Saves` then running again: exit 1, the record names the missing path.
+Expected: first run `saves.zip`, second run adds `saves (2).zip`, first archive unchanged; `unzip -l` shows the 3 files; the run log has one line per item; Display Notification logs a warning (the hidden `notify` command cannot send without a desktop session) and the run succeeds (FR-015). Removing `$HOME/Saves` then running again: exit 1, the record names the missing path.
 
 ### A3. Clean up downloads into the trash (US2)
 
 ```bash
-mkdir -p "$HOME/Downloads" && touch -t $(date -v-40d +%Y%m%d0000) "$HOME/Downloads/old1" "$HOME/Downloads/old2" && touch -t $(date -v-10d +%Y%m%d0000) "$HOME/Downloads/new"
+mkdir -p "$HOME/Downloads" && touch -t $(date -d '-40 days' +%Y%m%d0000) "$HOME/Downloads/old1" "$HOME/Downloads/old2" && touch -t $(date -d '-10 days' +%Y%m%d0000) "$HOME/Downloads/new"
 uv run bazzite-scheduler run tests/fixtures/workflows/002/us2-cleanup.json --no-interaction
 ls "$HOME/.local/share/Trash/files" "$HOME/.local/share/Trash/info" "$HOME/Downloads"
 ```
 
-Expected: `old1` and `old2` in `Trash/files` with matching `.trashinfo` files (`Path=` the original absolute path), `new` still in Downloads. Run again: Move to Trash gets an empty list and the run succeeds. (On the distrobox use `date -d '-40 days'`.)
+Expected: `old1` and `old2` in `Trash/files` with matching `.trashinfo` files (`Path=` the original absolute path), `new` still in Downloads. Run again: Move to Trash gets an empty list and the run succeeds. Use `date -d '-40 days'` and `date -d '-10 days'` for the dates.
 
 ### A4. Own script with hostile names (US4)
 
@@ -55,7 +55,7 @@ Expected: stdout is exactly the 2 paths; nothing else runs. `us4-exit3.json`: ex
 
 ### A6. Stop during long actions (SC-007)
 
-Start `stop-copy.json` (copy a 2 GB sparse file made with `mkfile -n 2g` or `truncate -s 2G`) and `stop-archive.json`, stop each after 1 s. Expected: exit 4 within 2 s, no `.bs-part-` item left in the destination.
+Start `stop-copy.json` (copy a 2 GB sparse file made with `truncate -s 2G`) and `stop-archive.json`, stop each after 1 s. Expected: exit 4 within 2 s, no `.bs-part-` item left in the destination.
 
 ## Part B: Bazzite (`ssh dodolab@dodolab`)
 

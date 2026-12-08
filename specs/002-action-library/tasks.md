@@ -256,7 +256,7 @@ Loop in Ask mode needs the question dialog of User Story 3.
 - [x] T104 Search `src/bazzite_scheduler/` for `ponytail:` comments and confirm one exists for each shortcut named in research.md (A2, A3, A5, A11) and that none is missing a limit and upgrade path
 - [x] T105 Review the download, shell script, trash, and hidden `ask` and `notify` code in guidance mode with `.claude/skills/security-audit/` and summarize confirmed findings for the PR (AGENTS.md Security review)
 - [x] T106 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report
-- [ ] T107 Run quickstart part A (A1 to A6) on macOS and record the level reached as tested
+- [ ] T107 Run quickstart part A (A1 to A6) in the Bazzite distrobox and record the level reached as tested
 - [ ] T108 [Bazzite] Run quickstart part B (B1 to B4, plus B5 on a KDE machine) and report the level reached per section, every verify result, and the image used
 
 **Checkpoint**: All gates pass and the levels reached are reported.
