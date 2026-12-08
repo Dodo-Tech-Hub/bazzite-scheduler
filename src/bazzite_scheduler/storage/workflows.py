@@ -1,5 +1,6 @@
 """Workflow files: load, save, list, delete (FR-003, FR-004, FR-008, FR-011)."""
 
+import copy
 import json
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
@@ -17,7 +18,7 @@ from bazzite_scheduler.engine.model import (
     format_time,
     is_uuid,
 )
-from bazzite_scheduler.storage import schema
+from bazzite_scheduler.storage import migrations, schema
 from bazzite_scheduler.storage.atomic import write_atomic
 from bazzite_scheduler.storage.paths import data_home
 from bazzite_scheduler.storage.runs import RunRecordStore
@@ -140,6 +141,42 @@ def workflow_from_dict(
     )
 
 
+def _migrate(data: Any) -> tuple[dict[str, Any], int]:
+    """Validate a document against its own version, step it up, validate the result."""
+    version = data.get("schema_version") if isinstance(data, dict) else None
+    if isinstance(version, int) and not isinstance(version, bool):
+        if version > migrations.CURRENT_VERSION:
+            raise WorkflowLoadError(
+                "made by a newer version",
+                "This workflow was made by a newer version of Bazzite Scheduler.",
+            )
+        if version < 1:
+            version = None
+    else:
+        version = None
+    if version is None:
+        problem = schema.validate(
+            data, migrations.workflow_schema(migrations.CURRENT_VERSION)
+        )
+        raise WorkflowLoadError(
+            str(problem or "schema_version: expected a whole number")
+        )
+    problem = schema.validate(data, migrations.workflow_schema(version))
+    if problem:
+        raise WorkflowLoadError(str(problem))
+    current = copy.deepcopy(data)
+    for step in range(version, migrations.CURRENT_VERSION):
+        if step not in migrations.STEPS:
+            raise WorkflowLoadError(f"No migration from version {step}")
+        current = migrations.STEPS[step](current)
+    problem = schema.validate(
+        current, migrations.workflow_schema(migrations.CURRENT_VERSION)
+    )
+    if problem:
+        raise WorkflowLoadError(str(problem))
+    return current, version
+
+
 def _now() -> str:
     return format_time(datetime.now().astimezone())
 
@@ -171,12 +208,12 @@ class WorkflowStore:
             raise WorkflowLoadError(
                 f"Line {error.lineno}, column {error.colno}: {error.msg}"
             ) from error
-        problem = schema.validate(data, schema.load_packaged("workflow-v1"))
-        if problem:
-            raise WorkflowLoadError(str(problem))
+        data, version = _migrate(data)
         if in_store and data["id"] != path.stem:
             raise WorkflowLoadError("id: does not match the file name")
-        return workflow_from_dict(data, source_path=path, in_store=in_store)
+        return workflow_from_dict(
+            data, source_path=path, in_store=in_store, loaded_from_version=version
+        )
 
     def load_path(self, path: Path) -> Workflow:
         """Load a workflow file that is not in the store (untrusted for that run, FR-057)."""
@@ -209,12 +246,32 @@ class WorkflowStore:
             workflow, modified=modified, created=workflow.created or modified
         )
         data = workflow_to_dict(saved)
-        problem = schema.validate(data, schema.load_packaged("workflow-v1"))
+        problem = schema.validate(
+            data, migrations.workflow_schema(migrations.CURRENT_VERSION)
+        )
         if problem:
             raise ValueError(f"The workflow is not valid: {problem}")
         payload = json.dumps(data, indent=2, ensure_ascii=False) + "\n"
-        write_atomic(self.path(workflow.id), payload.encode("utf-8"))
+        path = self.path(workflow.id)
+        self._keep_backup(path)
+        write_atomic(path, payload.encode("utf-8"))
         return modified
+
+    @staticmethod
+    def _keep_backup(path: Path) -> None:
+        """Before the first save over an older file, keep it as `<id>.json.v<n>.bak` (FR-006)."""
+        try:
+            old = json.loads(path.read_text(encoding="utf-8"))["schema_version"]
+            raw = path.read_bytes()
+        except OSError, ValueError, KeyError, TypeError:
+            return
+        backup = path.with_name(f"{path.name}.v{old}.bak")
+        if (
+            isinstance(old, int)
+            and old < migrations.CURRENT_VERSION
+            and not backup.exists()
+        ):
+            write_atomic(backup, raw)
 
     def delete(self, id: str) -> None:
         path = self.path(id)
