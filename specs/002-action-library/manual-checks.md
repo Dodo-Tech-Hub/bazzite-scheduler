@@ -72,4 +72,36 @@ Build and install the Flatpak first ([quickstart](quickstart.md) part B intro). 
 
 ## Results
 
-(each session fills this in)
+### Bazzite GNOME, 2026-12-08
+
+Image `ghcr.io/ublue-os/bazzite-gnome:stable` 45.20261205, Flatpak built with `org.flatpak.Builder` and `org.gnome.Sdk//51`. The session ran on the host, not in a distrobox, so `flatpak` and `systemctl --user` ran directly. Fixtures were rendered with `@HOME@` set to `~/bs-test/home`, so the real `~/Downloads` was never touched. The download, shell, app, and URL checks used throwaway workflows in the store (not committed).
+
+| Task | Result |
+|------|--------|
+| T029 | Pass. Permissions: `shared=ipc;network`, `sockets=fallback-x11;wayland`, `devices=dri`, `filesystems=home;/var/mnt;/run/media`, session bus `org.freedesktop.Flatpak=talk`. Nothing broader. |
+| T030 | Pass. `us1-backup` through `systemd-run --user --wait --collect ... --trigger Schedule` exited 0 with no window, `Backup/saves.zip` and `Backup/copies/saves.zip` were written. `dbus-monitor` showed `org.freedesktop.portal.Notification.AddNotification` ("Backup", "Saved") forwarded to GNOME Shell `org.gtk.Notifications.AddNotification`, so the portal accepted it. The desktop file is not installed yet (`/app/share/applications` missing; 003 adds it). Seeing the banner on screen is in the owner checklist. |
+| T031 | Pass. `notify` with `{"id","title","body"}` on stdin exited 0 and reached `org.gtk.Notifications.AddNotification`. |
+| T045 | Pass. `us2-cleanup` by systemd exited 0; `gio trash --list` shows `old1.txt` and `old2.txt` with their real paths under `~/bs-test/home/Downloads`; the 10-day-old file stayed. |
+| T046 | Skipped: no removable drive and nothing mounted under `/var/mnt`. |
+| T066 | Pass. Launch `org.gnome.Calculator` exited 0 and `app-flatpak-org.gnome.Calculator-<n>.scope` existed; Quit (Ask) exited 0 within 1 s and the unit was gone; quitting again succeeded with "… was not running." |
+| T067 | Partly run. A non-number Steam App ID exits 3 with "The Steam App ID must be a number…"; Open URL with `file:///etc/passwd` fails with "Only https, http, and steam addresses can be opened". Not run (needs the owner at the desktop): launching an installed game, opening `steam://` and `https://`. |
+| T068 | Partly run. `us3-game --no-interaction` exits 1, result `failed`, reason `nobody_can_answer`. Not run: pressing Continue, Cancel, or closing the window. |
+| T069 | Not run (needs typing into the dialog). |
+| T070 | Pass after fix PR #15. Before it, every question failed with "The question could not be shown on the desktop." because `ui/ask.py` used `Adw.ApplicationFlags`, which does not exist. With the fix, the `ask` process started and `stop` exited 0; the run exited 4 within 1 s and no `ask` process was left. |
+| T071 | Not run (needs a press on Continue). |
+| T084 | Pass. `https://example.com/` was saved in `~/bs-test/dl` as `download` (the URL has no file name, so the code's fallback name is used; the quickstart's `example.com` was a guess); `http://example.com/` failed with "Only https:// addresses can be downloaded"; the record has no header values. Inside the Flatpak `ssl.get_default_verify_paths()` gives `/etc/pki/tls/cert.pem` and `/etc/pki/tls/certs`, both exist (A5: the quickstart's `/etc/ssl` is `/etc/pki` in this runtime). |
+| T085 | Pass. A `run_on` app bash script prints `5.3.20(1)-release` (runtime), the host one `5.3.15(1)-release`; `available_shells` gives `bash sh fish python3` on the host and `bash sh python3` in the app. |
+| T099 | Not run (needs presses in the Loop dialog). |
+| T108 | B1 run, B2 run except the removable drive, B3 partly run, B4 partly run (see rows). Level reached: run for B1 and B2; tested for B3 and B4 until the owner checklist is done. |
+
+001 Bazzite tasks, same session (001 quickstart part B):
+
+| Task | Result |
+|------|--------|
+| T055, T056, T092 | Pass. Builder and SDK installed per user, Flatpak built and installed (`pip` in the Sdk works, R2). |
+| T093 | Pass. Hostile arguments printed exactly (all 21 values, nothing ran); env value exact (`a b;$(id)`); `printenv FLATPAK_ID` exits 1 (host environment). |
+| T094 | Pass. Missing program exit 1 "was not found on the host system."; `--no-talk-name=org.freedesktop.Flatpak` exit 1 "cannot reach the host system."; 20 MB output exit 1 "more than 16 MiB". |
+| T109 | Pass. Second instance exit 7 "is already running" (R10 [verify]: the runtime folder is shared); `stop` exit 0, run exit 4 within 5 s; no `sleep 600` left; the 2-second timeout exit 5 after 2 s. |
+| T160 | Pass. The systemd-started run succeeded with trigger `Schedule` in its record; user manager has `WAYLAND_DISPLAY=wayland-0` and `DISPLAY=:0`. |
+| T166 | Pass, on the host with uv's Python 3.14 instead of a distrobox: 955 passed. A later full run had 2 flaky failures that passed on rerun (parallel load). |
+| T167 | Pass. Twenty Emit Text actions: 0.30 s, 0.39 s, 0.30 s. |

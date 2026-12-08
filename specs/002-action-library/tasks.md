@@ -85,9 +85,9 @@ Move Files and New Text File share the write machinery of Copy Files and Create 
 - [x] T026 [US1] Write the integration test for quickstart A2 (first run `saves.zip`, second run `saves (2).zip`, first unchanged, 3 files inside, notification warning without failure, missing save folder exits 1 naming the path) in `tests/integration/test_us1_backup.py`
 - [x] T027 [P] [US1] Create `stop-copy.json` (2 GB sparse file) and `stop-archive.json` in `tests/fixtures/workflows/002/`
 - [x] T028 [US1] Write the integration test for SC-007 (stop after 1 s, exit 4 within 2 s, no `.bs-part-` item left) in `tests/integration/test_stop_long_actions.py`
-- [ ] T029 [US1] [Bazzite] Build and install the Flatpak and check `flatpak info --show-permissions` lists `home`, `/run/media`, `/var/mnt` and nothing broader (quickstart part B intro)
-- [ ] T030 [US1] [Bazzite] Run `us1-backup` through `systemd-run --user --wait --collect` with `--trigger Schedule`, confirm no window or prompt, and confirm the notification appears on the desktop, recording whether the app's desktop file was installed (quickstart B1, research A10 verify)
-- [ ] T031 [US1] [Bazzite] Run the hidden `notify` command inside the Flatpak with a JSON body on stdin and confirm exit 0 and a portal notification (research R22 and A10)
+- [x] T029 [US1] [Bazzite] Build and install the Flatpak and check `flatpak info --show-permissions` lists `home`, `/run/media`, `/var/mnt` and nothing broader (quickstart part B intro)
+- [x] T030 [US1] [Bazzite] Run `us1-backup` through `systemd-run --user --wait --collect` with `--trigger Schedule`, confirm no window or prompt, and confirm the notification appears on the desktop, recording whether the app's desktop file was installed (quickstart B1, research A10 verify)
+- [x] T031 [US1] [Bazzite] Run the hidden `notify` command inside the Flatpak with a JSON body on stdin and confirm exit 0 and a portal notification (research R22 and A10)
 
 **Checkpoint**: User Story 1 works on its own from the command line and in a systemd-started run.
 
@@ -122,8 +122,8 @@ Rename Files has no story of its own in the spec and is built here with the othe
 
 - [x] T043 [US2] Create `us2-cleanup.json` (Get Specified Files, Get Folder Contents, Filter Files `modified more_than 30`, Move to Trash) in `tests/fixtures/workflows/002/`
 - [x] T044 [US2] Write the integration test for quickstart A3 (two 40-day files in `Trash/files` with matching `.trashinfo`, the 10-day file untouched, second run succeeds with an empty list) in `tests/integration/test_us2_cleanup.py`
-- [ ] T045 [US2] [Bazzite] Run `us2-cleanup` through `systemd-run --user --wait --collect` with `--trigger Schedule` and confirm `gio trash --list` shows the old files with real paths and no window or prompt appeared (quickstart B1, SC-006)
-- [ ] T046 [US2] [Bazzite] Check trash on a removable drive or `/var/mnt` disk when one is mounted (item in `<mount>/.Trash-1000/files`, a read-only mount fails and the file stays) and record it as skipped if no such disk exists (quickstart B2)
+- [x] T045 [US2] [Bazzite] Run `us2-cleanup` through `systemd-run --user --wait --collect` with `--trigger Schedule` and confirm `gio trash --list` shows the old files with real paths and no window or prompt appeared (quickstart B1, SC-006)
+- [ ] T046 [US2] [Bazzite] Check trash on a removable drive or `/var/mnt` disk when one is mounted (item in `<mount>/.Trash-1000/files`, a read-only mount fails and the file stays) and record it as skipped if no such disk exists (quickstart B2) (skipped 2026-12-08: no removable drive or /var/mnt disk)
 
 **Checkpoint**: User Stories 1 and 2 work, and no removal path loses a file.
 
@@ -164,11 +164,11 @@ Ask for Text and Open URL have no story of their own in the spec and are built h
 
 - [x] T064 [US3] Create `us3-game.json` (Ask for Confirmation, Quit Application, Launch Application with a Steam App ID) in `tests/fixtures/workflows/002/`
 - [x] T065 [US3] Write the integration test for US3 scenarios 1, 2, 3, and 4 with a scripted answerer and a fake bridge (Continue, Cancel exits 4 `stopped`, not running succeeds, `--no-interaction` exits 1 `nobody_can_answer` with nothing quit) in `tests/integration/test_us3_game.py`
-- [ ] T066 [US3] [Bazzite] Launch then Quit `org.gnome.Calculator` from a desktop terminal and confirm it opens, an `app-*Calculator*` unit exists, it closes within 10 s, and quitting a non-running app succeeds (quickstart B3, research A7 and A8)
+- [x] T066 [US3] [Bazzite] Launch then Quit `org.gnome.Calculator` from a desktop terminal and confirm it opens, an `app-*Calculator*` unit exists, it closes within 10 s, and quitting a non-running app succeeds (quickstart B3, research A7 and A8)
 - [ ] T067 [US3] [Bazzite] Check a Steam launch with a non-number App ID exits 3 `not_valid`, an installed game's App ID starts and returns at once, and Open URL opens `steam://` and `https://` while `file:///etc/passwd` fails (quickstart B3)
 - [ ] T068 [US3] [Bazzite] Run the US3 workflow from a desktop terminal and check Continue quits the test app, Cancel or closing the window exits 4 `stopped`, and `--no-interaction` exits 1 `nobody_can_answer` (quickstart B4)
 - [ ] T069 [US3] [Bazzite] Run Ask for Text with Hide typing, answer `s3cr3t`, and confirm `grep -r s3cr3t` over the app state folder prints nothing (quickstart B4, A14 in research.md)
-- [ ] T070 [US3] [Bazzite] Start Ask for Confirmation, run `stop <id>` from another terminal, and confirm the dialog closes and the run exits 4 within 10 s (quickstart B4)
+- [x] T070 [US3] [Bazzite] Start Ask for Confirmation, run `stop <id>` from another terminal, and confirm the dialog closes and the run exits 4 within 10 s (quickstart B4) (passed after fix PR #15)
 - [ ] T071 [US3] [Bazzite] Start Ask for Confirmation through `systemd-run --user`, press Continue, and record whether the dialog got focus on GNOME (quickstart B4, research A9 risk)
 - [ ] T072 [US3] [KDE] On a Bazzite KDE machine record `command -v gtk-launch` on the host and the Plasma app unit names, and confirm Quit Application matches them (quickstart B5, research A7 and A8 verify)
 - [ ] T073 [US3] [KDE] On a Bazzite KDE machine repeat the B3 and B4 checks and record dialog focus and the notification result (quickstart B5)
@@ -203,8 +203,8 @@ Download URLs and Read Text File have no story of their own in the spec and are 
 
 - [x] T082 [US4] Create `us4-args.json` and `us4-exit3.json` in `tests/fixtures/workflows/002/`
 - [x] T083 [US4] Write the integration test for quickstart A4 (exact 2 paths on stdout, nothing else runs, exit 3 script exits 1 with status 3 and the stderr tail logged) in `tests/integration/test_us4_script.py`
-- [ ] T084 [US4] [Bazzite] Download `https://example.com/` into `~/bs-test/dl`, confirm `http://example.com/` fails with "Only https:// addresses can be downloaded", and check `ssl.get_default_verify_paths()` inside the Flatpak points to an existing CA path (quickstart B2, research A5 verify)
-- [ ] T085 [US4] [Bazzite] Run a `run_on` app script printing `$BASH_VERSION` and confirm the runtime's bash, and check `available_shells` gives `bash sh fish python3` on the host and `bash sh python3` in the app (quickstart B2)
+- [x] T084 [US4] [Bazzite] Download `https://example.com/` into `~/bs-test/dl`, confirm `http://example.com/` fails with "Only https:// addresses can be downloaded", and check `ssl.get_default_verify_paths()` inside the Flatpak points to an existing CA path (quickstart B2, research A5 verify)
+- [x] T085 [US4] [Bazzite] Run a `run_on` app script printing `$BASH_VERSION` and confirm the runtime's bash, and check `available_shells` gives `bash sh fish python3` on the host and `bash sh python3` in the app (quickstart B2)
 
 **Checkpoint**: Scripts get values only as arguments, stdin, or `BS_VAR_` variables.
 

@@ -2,6 +2,7 @@
 
 import json
 import stat
+import time
 
 import pytest
 
@@ -28,6 +29,8 @@ def raw(store: WorkflowStore, id: str) -> dict[str, object]:
 def test_only_the_named_fields_and_modified_change() -> None:
     store, id = stored(Trust.UNTRUSTED)
     before = raw(store, id)
+    # `modified` has millisecond precision; a save and an update in the same millisecond would match
+    time.sleep(0.002)
     modified = store.update_fields(id, trust=Trust.TRUSTED, enabled=True)
     after = raw(store, id)
     assert modified == after["modified"] and modified != before["modified"]

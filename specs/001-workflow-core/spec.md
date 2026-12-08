@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: In progress
+**Status**: Implemented
 
 **Input**: User description: "The workflow engine without GUI: workflow model and JSON file format (schema_version, migration), action definition contract (name, category, description sections summary/input/result/options/requires/note, accepted and provided item kinds, settings schema with field types the editor renders automatically, needs a person, runs on host), action registry, typed item passing with kind matching and converters, Ignore input and Disable, variables (`${name}` substitution, built-in variables, `-D` overrides), the runner (sequential, stop, timeout, step and pause hooks for the editor, per-action log with durations, events the editor can observe), run records storage and retention, the headless command line (`bazzite-scheduler run <workflow-id|path> [-i items|-] [-D name=value] [-v] [--no-interaction] [--json]`, `list`, exit codes, clig.dev rules), untrusted import marking, and the host bridge (single module, argument arrays, environment variables, timeouts, stop). Actions themselves belong to 002; only the contract plus one or two trivial test actions."
 
