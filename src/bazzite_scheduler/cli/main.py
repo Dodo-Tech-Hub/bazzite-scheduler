@@ -1,7 +1,9 @@
 """Command line entry: argument parsing and output only (contracts/cli.md)."""
 
 import argparse
+import json
 import os
+import signal
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -16,12 +18,15 @@ from bazzite_scheduler.cli.output import (
     json_document,
 )
 from bazzite_scheduler.engine.launch import (
+    StopResult,
     check_overrides,
     open_workflow,
     parse_overrides,
     start_run,
+    stop_run,
 )
-from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger
+from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger, is_uuid
+from bazzite_scheduler.engine.runner import RunControl
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
     WorkflowNotFound,
@@ -91,6 +96,14 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--json", action="store_true", help="print one JSON document on stdout"
     )
+    stop = commands.add_parser(
+        "stop",
+        help="stop the active run of a workflow",
+        description="Stop the active run of a workflow in any process and wait for it to end.",
+        allow_abbrev=False,
+    )
+    stop.add_argument("workflow", metavar="<workflow-id>")
+    stop.add_argument("--json", action="store_true", help="print one JSON object")
     listing = commands.add_parser(
         "list",
         help="list stored workflows",
@@ -143,6 +156,9 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
     if not args.json:
         observers.append(PlainPrinter(sys.stdout, sys.stderr))
+    control = RunControl()
+    signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
+    previous = [signal.signal(n, lambda *_: control.stop()) for n in signals]
     try:
         outcome = start_run(
             args.workflow,
@@ -152,12 +168,43 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             overrides=overrides,
             observers=observers,
             working_dir=Path.cwd(),
+            control=control,
         )
     except (WorkflowNotFound, WorkflowLoadError) as error:
         return _fail(str(error), 3)
+    finally:
+        for number, handler in zip(signals, previous, strict=True):
+            signal.signal(number, handler)
     if args.json and outcome.record is not None:
         sys.stdout.write(json_document(outcome.record, outcome.output))
     return outcome.exit_code
+
+
+def _stop(args: argparse.Namespace) -> int:
+    store = WorkflowStore()
+    ref = args.workflow
+    if not is_uuid(ref) or not store.path(ref).is_file():
+        return _fail(f"No workflow with the id {ref}.", 3)
+    try:
+        name = store.load(ref).name
+    except WorkflowLoadError:
+        name = ref
+    result = stop_run(ref)
+    if args.json:
+        document = {
+            "workflow_id": ref,
+            "was_running": result is not StopResult.NOT_RUNNING,
+            "stopped": result is StopResult.STOPPED,
+        }
+        sys.stdout.write(json.dumps(document) + "\n")
+    match result:
+        case StopResult.NOT_RUNNING if not args.json:
+            sys.stdout.write(f'"{name}" is not running.\n')
+        case StopResult.STOPPED if not args.json:
+            sys.stdout.write(f'Stopped the run of "{name}".\n')
+        case StopResult.STILL_RUNNING:
+            return _fail("The run did not stop in time.", 1)
+    return 0
 
 
 def _list(args: argparse.Namespace) -> int:
@@ -166,8 +213,6 @@ def _list(args: argparse.Namespace) -> int:
         key=lambda s: ((s.workflow.name if s.workflow else s.id).casefold(), s.id)
     )
     if args.json:
-        import json
-
         rows = [
             {
                 "id": s.id,
@@ -207,4 +252,6 @@ def main(argv: Sequence[str]) -> int:
         return 2
     if args.command == "run":
         return _run(args, paths)
+    if args.command == "stop":
+        return _stop(args)
     return _list(args)

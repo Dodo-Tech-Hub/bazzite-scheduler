@@ -1,6 +1,7 @@
 """`ctx.run_host`: logging, stop and deadline, error mapping (FR-067, contracts/host-bridge.md)."""
 
 import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -93,13 +94,15 @@ def test_in_app_logs_running_in_app(monkeypatch: pytest.MonkeyPatch) -> None:
     assert fake.calls[0][0].in_app
 
 
-def test_passes_stop_event_and_a_deadline_slot(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_passes_stop_event_and_the_run_deadline(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     fake = FakeBridge(HostResult(0, "", ""))
     monkeypatch.setattr(bridge, "run", fake)
     go(host_action(timeout=5.0, cwd=Path("/tmp"), stdin="in", env={"A": "b"}))
     command, stop, deadline = fake.calls[0]
     assert isinstance(stop, threading.Event) and not stop.is_set()
-    assert deadline is None  # no run limit is set up in this test
+    assert deadline is not None and deadline > time.monotonic()  # the run's limit
     assert (command.timeout, command.cwd, command.stdin, command.env) == (
         5.0,
         Path("/tmp"),

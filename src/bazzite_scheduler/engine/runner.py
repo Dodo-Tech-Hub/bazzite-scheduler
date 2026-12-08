@@ -4,10 +4,11 @@ import os
 import shlex
 import threading
 import time
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
 from dataclasses import dataclass, replace
 from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
 from types import MappingProxyType
 
@@ -49,6 +50,7 @@ from bazzite_scheduler.host.bridge import (
     HostTimeout,
 )
 
+EXTERNAL_POLL = 0.25
 INTERNAL_ERROR = "The action stopped because of an internal error."
 
 
@@ -75,6 +77,62 @@ class RunSummary:
     actions: tuple[ActionLog, ...]
     log: tuple[LogEntry, ...]
     ended: datetime
+
+
+class RunState(StrEnum):
+    CHECKING = "checking"
+    RUNNING = "running"
+    PAUSED = "paused"
+    WAITING_FOR_ANSWER = "waiting_for_answer"
+    STOPPING = "stopping"
+    FINISHED = "finished"
+
+
+class RunControl:
+    """Pause, step, resume, and stop a run from any thread (contracts/runner-events.md)."""
+
+    def __init__(self) -> None:
+        self.cond = threading.Condition(threading.RLock())
+        self.stop_event = threading.Event()
+        self.pause_requested = False
+        self.steps = 0
+        self._state = RunState.CHECKING
+
+    @property
+    def state(self) -> RunState:
+        return self._state
+
+    def set_state(self, state: RunState) -> None:
+        with self.cond:
+            if self._state is not RunState.FINISHED and (
+                state is RunState.FINISHED or not self.stop_event.is_set()
+            ):
+                self._state = state
+
+    def pause(self) -> None:
+        with self.cond:
+            self.pause_requested = True
+
+    def step(self) -> None:
+        with self.cond:
+            if self._state is RunState.PAUSED:
+                self.steps = 1
+                self.cond.notify_all()
+            else:
+                self.pause_requested = True
+
+    def resume(self) -> None:
+        with self.cond:
+            self.pause_requested = False
+            self.steps = 0
+            self.cond.notify_all()
+
+    def stop(self) -> None:
+        with self.cond:
+            self.stop_event.set()
+            if self._state is not RunState.FINISHED:
+                self._state = RunState.STOPPING
+            self.cond.notify_all()
 
 
 class _RunEnd(ActionError):  # noqa: N818
@@ -108,7 +166,7 @@ class _Context:
         self.desktop_available = False
 
     def stop_requested(self) -> bool:
-        return False
+        return self._run.stop.is_set()
 
     def log(self, message: str, level: LogLevel = LogLevel.INFO) -> None:
         self._run.log(self.action_index, message, level)
@@ -180,6 +238,8 @@ class _Context:
 
 
 class _Run:
+    ABANDON_AFTER = 10.0
+
     def __init__(
         self,
         registry: Registry,
@@ -192,7 +252,12 @@ class _Run:
         vars: RunVariables,
         redactor: Redactor,
         home: Path,
+        control: RunControl,
+        external_stop: Callable[[], bool] | None,
     ) -> None:
+        self.control = control
+        self.external_stop = external_stop
+        self.last_external = 0.0
         self.vars = vars
         self.redactor = redactor
         self.home = home
@@ -203,9 +268,11 @@ class _Run:
         self.input = items
         self.working_dir = working_dir
         self.sink = sink
-        self.stop = threading.Event()
-        self.deadline: float | None = None  # time.monotonic() value, set by run control
-        self.end: _RunEnd | None = None
+        self.stop = control.stop_event
+        self.deadline: float | None = None  # a time.monotonic() value
+        self.ending: _RunEnd | None = None
+        self.ending_at = 0.0
+        self.closed = False
         self.depth = 0
         self.entries: list[LogEntry] = []
         self.logs: list[ActionLog] = []
@@ -220,11 +287,16 @@ class _Run:
         )
 
     def _emit(self, event: events.Event) -> None:
-        self.sink.emit(redact_event(event, self.redactor))
+        if (
+            not self.closed
+        ):  # an abandoned action thread must not write after the run ended
+            self.sink.emit(redact_event(event, self.redactor))
 
     def log(
         self, index: int | None, message: str, level: LogLevel = LogLevel.INFO
     ) -> None:
+        if self.closed:
+            return
         message = self.redactor.apply(message)
         moment = now()
         self.entries.append(LogEntry(moment, index, self.depth, level, message))
@@ -243,6 +315,8 @@ class _Run:
 
     def execute(self) -> RunSummary:
         workflow = self.workflow
+        self.deadline = time.monotonic() + workflow.timeout_seconds
+        self.control.set_state(RunState.RUNNING)
         self._emit(
             events.RunStarted(
                 self.run_id,
@@ -271,12 +345,13 @@ class _Run:
                 )
                 self._emit(events.ActionSkipped(self.run_id, now(), index, name))
                 continue
+            if not self._gate(index):
+                return self._ended()
             try:
                 current = self._run_action(index, action, definition, name, current)
             except _ActionFailure as failure:
-                if self.end is not None:
-                    end = self.end
-                    return self._summary(end.result, end.reason, str(end), None)
+                if self.ending is not None:
+                    return self._ended()
                 label = action_label(index, action, definition)
                 return self._summary(
                     RunResult.FAILED,
@@ -284,7 +359,65 @@ class _Run:
                     f"{label} failed: {failure.message}",
                     None,
                 )
+        if self._check_ending() is not None:
+            return self._ended()
         return self._summary(RunResult.SUCCEEDED, None, None, current)
+
+    def _ended(self) -> RunSummary:
+        ending = self.ending
+        assert ending is not None  # noqa: S101
+        return self._summary(ending.result, ending.reason, str(ending), None)
+
+    def _check_ending(self, *, paused: bool = False) -> _RunEnd | None:
+        """Decide whether the run must end now: stop, stop file, or deadline."""
+        if self.ending is not None:
+            return self.ending
+        end: _RunEnd | None = None
+        moment = time.monotonic()
+        if (
+            self.external_stop is not None
+            and not self.stop.is_set()
+            and moment - self.last_external >= EXTERNAL_POLL
+        ):
+            # ponytail: the stop file is polled every 250 ms, use inotify or a socket if stop latency matters (R10)
+            self.last_external = moment
+            if self.external_stop():
+                self.control.stop()
+        if self.stop.is_set():
+            end = _RunEnd(RunResult.STOPPED, None, "The run was stopped.")
+        elif not paused and self.deadline is not None and moment >= self.deadline:
+            end = _RunEnd(RunResult.FAILED, Reason.TIMED_OUT, self.timeout_message())
+        if end is not None:
+            self.ending = end
+            self.ending_at = moment
+            self.stop.set()  # after `ending`, so the action's own error cannot win
+        return end
+
+    def _gate(self, index: int) -> bool:
+        """Between actions: end, pause, or step. False when the run must end."""
+        control = self.control
+        paused_at: float | None = None
+        with control.cond:
+            while True:
+                if self._check_ending(paused=paused_at is not None) is not None:
+                    break
+                if not control.pause_requested:
+                    break
+                if control.steps:
+                    control.steps -= 1
+                    break
+                if paused_at is None:
+                    paused_at = time.monotonic()
+                    control.set_state(RunState.PAUSED)
+                    self._emit(events.Paused(self.run_id, now(), index))
+                control.cond.wait(0.1)
+            if paused_at is not None:
+                if self.deadline is not None:
+                    self.deadline += time.monotonic() - paused_at
+                if self.ending is None:
+                    control.set_state(RunState.RUNNING)
+                    self._emit(events.Resumed(self.run_id, now(), index))
+        return self.ending is None
 
     def _not_run(self, index: int, action: Action) -> ActionLog:
         definition = self.registry.get(action.definition)
@@ -359,6 +492,66 @@ class _Run:
             )
         return None
 
+    def _call(
+        self,
+        index: int,
+        action: Action,
+        definition: ActionDefinition,
+        received: ItemList,
+    ) -> tuple[ItemList, str | None]:
+        """Run the action's code; the output, or the failure message."""
+        output = ItemList.empty()
+        try:
+            settings = self._settings(action, definition)
+            returned = definition.run(received, settings, _Context(self, index))
+            if not isinstance(returned, ItemList):
+                return (
+                    output,
+                    "The action returned something that is not a list of items.",
+                )
+            message = self._wrong_kind(definition, returned)
+            if definition.provides is not None:
+                output = returned
+            return output, message
+        except ActionError as error:
+            if isinstance(error, _RunEnd) and self.ending is None:
+                self.ending = error
+                self.ending_at = time.monotonic()
+            return output, str(error)
+        except Exception as error:
+            self.log(index, f"Internal error: {type(error).__name__}", LogLevel.ERROR)
+            return output, INTERNAL_ERROR
+
+    def _supervised(
+        self,
+        index: int,
+        action: Action,
+        definition: ActionDefinition,
+        received: ItemList,
+    ) -> tuple[ItemList, str | None]:
+        """Run the action in its own thread; wake every 100 ms to watch stop and the deadline.
+
+        ponytail: an abandoned action thread keeps running until the process exits, run editor runs in a child process if that leaks (R12).
+        """
+        box: list[tuple[ItemList, str | None]] = []
+        thread = threading.Thread(
+            target=lambda: box.append(self._call(index, action, definition, received)),
+            daemon=True,
+        )
+        thread.start()
+        while thread.is_alive():
+            thread.join(0.1)
+            ending = self._check_ending()
+            if (
+                ending is not None
+                and time.monotonic() - self.ending_at >= self.ABANDON_AFTER
+            ):
+                break
+        if thread.is_alive():
+            message = self.ending.args[0] if self.ending else INTERNAL_ERROR
+            return ItemList.empty(), str(message)
+        return box[0]
+
     def _run_action(
         self,
         index: int,
@@ -384,26 +577,7 @@ class _Run:
             self.log(index, f"Converted {conversion[0].value} to {conversion[1].value}")
         output = ItemList.empty()
         if message is None:
-            try:
-                settings = self._settings(action, definition)
-                returned = definition.run(received, settings, _Context(self, index))
-                if not isinstance(returned, ItemList):
-                    message = (
-                        "The action returned something that is not a list of items."
-                    )
-                else:
-                    message = self._wrong_kind(definition, returned)
-                    if definition.provides is not None:
-                        output = returned
-            except ActionError as error:
-                if isinstance(error, _RunEnd):
-                    self.end = error
-                message = str(error)
-            except Exception as error:
-                self.log(
-                    index, f"Internal error: {type(error).__name__}", LogLevel.ERROR
-                )
-                message = INTERNAL_ERROR
+            output, message = self._supervised(index, action, definition, received)
         ended = now()
         duration = round((time.monotonic() - began) * 1000)
         if message is not None:
@@ -437,6 +611,7 @@ class _Run:
         message: str | None,
         output: ItemList | None,
     ) -> RunSummary:
+        self.closed = True
         return RunSummary(
             result,
             reason,
@@ -449,6 +624,8 @@ class _Run:
 
 
 class Runner:
+    ABANDON_AFTER = _Run.ABANDON_AFTER
+
     def __init__(self, registry: Registry) -> None:
         self.registry = registry
 
@@ -465,7 +642,13 @@ class Runner:
         home: Path | None = None,
         config_home: Path | None = None,
         redactor: Redactor | None = None,
+        control: RunControl | None = None,
+        start_paused: bool = False,
+        external_stop: Callable[[], bool] | None = None,
     ) -> RunSummary:
+        control = control or RunControl()
+        if start_paused:
+            control.pause()
         home = home or Path(os.environ.get("HOME") or Path.home())
         variables = RunVariables(
             workflow.variables,
@@ -477,7 +660,7 @@ class Runner:
         redactor = redactor or Redactor()
         for value in variables.secret_values():
             redactor.add(value)
-        return _Run(
+        run = _Run(
             self.registry,
             workflow,
             run_id,
@@ -488,4 +671,12 @@ class Runner:
             variables,
             redactor,
             home,
-        ).execute()
+            control,
+            external_stop,
+        )
+        run.ABANDON_AFTER = self.ABANDON_AFTER
+        try:
+            return run.execute()
+        finally:
+            run.closed = True
+            control.set_state(RunState.FINISHED)

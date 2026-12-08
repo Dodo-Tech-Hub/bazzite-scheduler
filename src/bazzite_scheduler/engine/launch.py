@@ -3,6 +3,8 @@
 import uuid
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from datetime import datetime
+from enum import StrEnum
 from pathlib import Path
 
 from bazzite_scheduler.engine import events
@@ -18,12 +20,15 @@ from bazzite_scheduler.engine.model import (
     RunResult,
     Trigger,
     Workflow,
+    format_time,
     is_uuid,
 )
 from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
-from bazzite_scheduler.engine.runner import Runner, now
+from bazzite_scheduler.engine.runner import RunControl, Runner, now
 from bazzite_scheduler.engine.variables import BUILTINS
+from bazzite_scheduler.storage import active
+from bazzite_scheduler.storage.active import RunLock
 from bazzite_scheduler.storage.paths import host_config_home
 from bazzite_scheduler.storage.runs import RunRecordStore
 from bazzite_scheduler.storage.workflows import (
@@ -31,6 +36,8 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+
+LOCK_RETRY = 0.5  # seconds a start retries the lock, so a short probe never refuses it
 
 EXIT_CODES: dict[tuple[RunResult, Reason | None], int] = {
     (RunResult.SUCCEEDED, None): 0,
@@ -50,6 +57,27 @@ EXIT_CODES: dict[tuple[RunResult, Reason | None], int] = {
     (RunResult.SKIPPED, Reason.NO_ANSWER): 0,
     (RunResult.SKIPPED, Reason.LOOP_GUARD): 0,
 }
+
+
+class StopResult(StrEnum):
+    NOT_RUNNING = "not_running"
+    STOPPED = "stopped"
+    STILL_RUNNING = "still_running"
+
+
+def active_run(workflow_id: str) -> str | None:
+    """The run id of the active run of this workflow, in any process, or None."""
+    return active.active_run(workflow_id)
+
+
+def stop_run(workflow_id: str, *, wait: float = 15.0) -> StopResult:
+    """Ask the active run to stop (any process) and wait for it to end."""
+    run_id = active_run(workflow_id)
+    if run_id is None:
+        return StopResult.NOT_RUNNING
+    active.request_stop(workflow_id, run_id)
+    ended = active.wait_until_free(workflow_id, wait)
+    return StopResult.STOPPED if ended else StopResult.STILL_RUNNING
 
 
 @dataclass(frozen=True)
@@ -127,6 +155,8 @@ def start_run(
     overrides: Mapping[str, str] | None = None,
     store: WorkflowStore | None = None,
     runs: RunRecordStore | None = None,
+    control: RunControl | None = None,
+    start_paused: bool = False,
 ) -> RunOutcome:
     store = store or WorkflowStore()
     runs = runs or RunRecordStore()
@@ -191,17 +221,41 @@ def start_run(
         input=redactor.apply_items(items),
     )
     runs.create(record)
-    summary = Runner(registry).run(
-        workflow,
-        run_id=run_id,
-        trigger=trigger,
-        items=items,
-        working_dir=working_dir or Path.home(),
-        sink=sink,
-        overrides=overrides,
-        config_home=host_config_home(),
-        redactor=redactor,
-    )
+    lock = RunLock(workflow.id)
+    if not lock.acquire(run_id, format_time(started), wait=LOCK_RETRY):
+        return _refuse(
+            runs,
+            sink,
+            run_id,
+            trigger,
+            items,
+            workflow.id,
+            workflow.name,
+            workflow.timeout_seconds,
+            (),
+            Reason.ALREADY_RUNNING,
+            f'"{workflow.name}" is already running.',
+            result=RunResult.SKIPPED,
+            started=started,
+        )
+    try:
+        runs.finalize_interrupted(workflow.id, keep=run_id)
+        summary = Runner(registry).run(
+            workflow,
+            run_id=run_id,
+            trigger=trigger,
+            items=items,
+            working_dir=working_dir or Path.home(),
+            sink=sink,
+            overrides=overrides,
+            config_home=host_config_home(),
+            redactor=redactor,
+            control=control,
+            start_paused=start_paused,
+            external_stop=lambda: lock.stop_requested(run_id),
+        )
+    finally:
+        lock.release()
     record = replace(
         record,
         ended=summary.ended,
@@ -239,17 +293,20 @@ def _refuse(
     actions: tuple[ActionLog, ...],
     reason: Reason,
     message: str,
+    *,
+    result: RunResult = RunResult.FAILED,
+    started: datetime | None = None,
 ) -> RunOutcome:
-    """End a run that never started: one failed record, only a RunFinished event."""
+    """End a run that never started: one record, only a RunFinished event."""
     moment = now()
     record = RunRecord(
         run_id=run_id,
         workflow_id=workflow_id,
         workflow_name=workflow_name,
         trigger=trigger,
-        started=moment,
+        started=started or moment,
         ended=moment,
-        result=RunResult.FAILED,
+        result=result,
         reason=reason,
         message=message,
         timeout_seconds=timeout_seconds,
@@ -257,9 +314,5 @@ def _refuse(
         actions=actions,
     )
     runs.finish(record)
-    sink.emit(
-        events.RunFinished(
-            run_id, moment, RunResult.FAILED, reason, message, moment, None
-        )
-    )
-    return RunOutcome(record, None, EXIT_CODES[(RunResult.FAILED, reason)])
+    sink.emit(events.RunFinished(run_id, moment, result, reason, message, moment, None))
+    return RunOutcome(record, None, EXIT_CODES[(result, reason)])

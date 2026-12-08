@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import replace
 from datetime import UTC
 from pathlib import Path
 from typing import Any
@@ -22,6 +23,7 @@ from bazzite_scheduler.engine.model import (
     parse_time,
 )
 from bazzite_scheduler.storage import schema
+from bazzite_scheduler.storage.active import active_run
 from bazzite_scheduler.storage.atomic import write_atomic
 from bazzite_scheduler.storage.paths import state_home
 
@@ -127,6 +129,17 @@ def _action_from_dict(data: dict[str, Any]) -> ActionLog:
     )
 
 
+def _interrupted(record: RunRecord) -> RunRecord:
+    last = record.log[-1].time if record.log else record.started
+    return replace(
+        record,
+        ended=last,
+        result=RunResult.FAILED,
+        reason=Reason.INTERRUPTED,
+        message="The run was interrupted before it finished.",
+    )
+
+
 def _file_name(record: RunRecord) -> str:
     utc = record.started.astimezone(UTC)
     stamp = f"{utc:%Y%m%dT%H%M%S}{utc.microsecond // 1000:03d}Z"
@@ -168,17 +181,39 @@ class RunRecordStore:
             return []
         return sorted(folder.glob("*.json"), key=lambda p: p.name, reverse=True)
 
+    @staticmethod
+    def _read(path: Path) -> RunRecord | None:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if schema.validate(data, schema.load_packaged("run-record-v1")):
+                return None
+            return record_from_dict(data)
+        except OSError, ValueError, KeyError:
+            return None  # ponytail: unreadable records are skipped silently, show them in the log view if people need it.
+
     def list(self, workflow_id: str) -> list[RunRecord]:
+        """Newest first; an unfinished record whose run does not hold the lock reads as interrupted."""
         records: list[RunRecord] = []
+        holder: str | None = None
+        looked = False
         for path in self._files(self._folder(workflow_id)):
-            try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-                if schema.validate(data, schema.load_packaged("run-record-v1")):
-                    continue
-                records.append(record_from_dict(data))
-            except OSError, ValueError, KeyError:
-                continue  # ponytail: unreadable records are skipped silently, show them in the log view if people need it.
+            record = self._read(path)
+            if record is None:
+                continue
+            if record.result is None:
+                if not looked:
+                    holder, looked = active_run(workflow_id), True
+                if holder != record.run_id:
+                    record = _interrupted(record)
+            records.append(record)
         return records
+
+    def finalize_interrupted(self, workflow_id: str, *, keep: str) -> None:
+        """Rewrite every unfinished record except run `keep`; call only while holding the lock."""
+        for path in self._files(self._folder(workflow_id)):
+            record = self._read(path)
+            if record is not None and record.result is None and record.run_id != keep:
+                self._write(_interrupted(record))
 
     def latest(self, workflow_id: str) -> RunRecord | None:
         records = self.list(workflow_id)
