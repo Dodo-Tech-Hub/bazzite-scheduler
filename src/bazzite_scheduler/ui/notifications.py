@@ -16,11 +16,18 @@ def _target(target: str) -> Any:
     return GLib.Variant("s", target)
 
 
-def send(notification: notifications.Notification) -> bool:
-    """Show `notification`; False when the desktop would not take it."""
-    application = Gio.Application.new(APP_ID, Gio.ApplicationFlags.NON_UNIQUE)
+def send(
+    notification: notifications.Notification,
+    application: Gio.Application | None = None,
+) -> bool:
+    """Show `notification`; False when the desktop would not take it.
+
+    The running app passes itself, so button actions reach its own `app.*` actions; the hidden `notify` command passes nothing and uses a short-lived application.
+    """
     try:
-        application.register(None)
+        if application is None:
+            application = Gio.Application.new(APP_ID, Gio.ApplicationFlags.NON_UNIQUE)
+            application.register(None)
         message = Gio.Notification.new(notification.title)
         message.set_body(notification.body)
         if notification.default_action is not None:
@@ -36,6 +43,21 @@ def send(notification: notifications.Notification) -> bool:
     except GLib.Error:
         return False
     return True
+
+
+def run_ended(
+    workflow_id: str, name: str, run_id: str | None, result: str, text: str
+) -> notifications.Notification:
+    """The notification of a finished editor run (FR-054, 001 research R22): ids `failed-`, `skipped-`, else `finished-<workflow id>`."""
+    prefix = result if result in ("failed", "skipped") else "finished"
+    target = f"{workflow_id}/{run_id}" if run_id else workflow_id
+    return notifications.Notification(
+        id=f"{prefix}-{workflow_id}",
+        title=name,
+        body=text,
+        default_action=notifications.NotificationAction("app.show-run", target),
+        buttons=(notifications.NotificationButton("Show Run", "app.show-run", target),),
+    )
 
 
 def run(data: dict[str, Any]) -> int:
