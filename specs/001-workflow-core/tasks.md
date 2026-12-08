@@ -437,3 +437,7 @@ Task: "Integration tests for run and list in tests/integration/test_cli_run_list
 6. The plan lists `engine/questions.py` and `engine/notifications.py` as "(002)" files, but R22 and R25 make their types part of the 001 contract.
 7. Spec US1 scenario 4 and US3 scenarios 7 and 8 need the host bridge (US5), so their tests sit in Phase 6, and US5 is ordered before US4.
 8. The two test actions ship in the package (spec says "not part of the shipped action library"); the deviation is approved only provisionally (T168).
+
+## Phase 12: Convergence
+
+- [ ] T171 Reject a NUL byte in the program, an argument, or the working folder in `HostCommand.__post_init__` (`src/bazzite_scheduler/host/bridge.py`) and make `ctx.run_host` turn the `ValueError` into an `ActionError` with a plain message, with a test in `tests/unit/test_host_bridge.py` and `tests/unit/test_runner_host.py`, per FR-061 (partial)
