@@ -34,6 +34,12 @@ class Application(Adw.Application):
         self.syncer = TriggerSyncer(self._all_workflows)
         self.window: MainWindow | None = None
         self.connect("startup", self._on_startup)
+        new = Gio.SimpleAction.new("new", None)
+        new.connect("activate", lambda *_: self.new_workflow())
+        self.add_action(new)
+        self.set_accels_for_action("app.new", ["<Control>n"])
+        self.set_accels_for_action("win.back", ["<Alt>Left"])
+        self.set_accels_for_action("win.toggle-library", ["F9"])
 
     def _all_workflows(self) -> list[Workflow]:
         return [s.workflow for s in self.store.list() if s.workflow is not None]
@@ -45,6 +51,12 @@ class Application(Adw.Application):
         # Reconcile units with the stored workflows once per start, silently (001 research R26).
         self.syncer.sync_triggers(None)
 
+    def new_workflow(self) -> None:
+        """Ctrl+N: ask for the type, then create and open the workflow (FR-011, FR-013)."""
+        self.activate()
+        if self.window is not None:
+            self.window.show_type_picker()
+
     def do_activate(self) -> None:
         if self.window is None:
             self.window = MainWindow(
@@ -55,6 +67,9 @@ class Application(Adw.Application):
                     None
                 ),  # ponytail: polling of active runs arrives with the start view tasks.
                 self.runs.latest,
+                self.store,
+                self.registry,
+                self.syncer.sync_triggers,
             )
         self.window.present()
 
