@@ -196,10 +196,10 @@ class CardRow(Gtk.ListBoxRow):
         # ponytail: a plain box instead of Adw.PreferencesGroup, because each setting row sits in its own boxed list (help and problem text go below it); switch to a group if the rows' help moves into subtitles only.
         self.group = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=12,
+            spacing=8,
             margin_start=12,
             margin_end=12,
-            margin_bottom=12,
+            margin_bottom=8,
         )
         body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         body.append(self.error_label)
@@ -213,13 +213,14 @@ class CardRow(Gtk.ListBoxRow):
         self.update(item.view, True)
 
     def _build_footer(self) -> Gtk.Widget:
-        stack = Adw.ViewStack()
+        # Not homogeneous: the empty Results page would otherwise be as tall as the Options page.
+        stack = Adw.ViewStack(vhomogeneous=False)
         self.results_box = Gtk.Box(
             orientation=Gtk.Orientation.VERTICAL,
-            spacing=4,
+            spacing=2,
             margin_start=12,
             margin_end=12,
-            margin_bottom=8,
+            margin_bottom=4,
         )
         stack.add_titled(self.results_box, "results", "Results")
         options = Gtk.ListBox(
@@ -246,8 +247,8 @@ class CardRow(Gtk.ListBoxRow):
             stack=stack,
             margin_start=12,
             margin_end=12,
-            margin_top=4,
-            margin_bottom=4,
+            margin_top=2,
+            margin_bottom=2,
             halign=Gtk.Align.START,
         )
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)

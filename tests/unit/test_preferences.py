@@ -27,7 +27,7 @@ def test_defaults_when_there_is_no_file() -> None:
     assert defaults.library_category == "All Actions"
     assert defaults.description_expanded is True
     assert defaults.bottom_pane_shown is True
-    assert defaults.bottom_pane_height == 180
+    assert defaults.bottom_pane_height == 120
 
 
 def test_save_then_load_round_trips() -> None:

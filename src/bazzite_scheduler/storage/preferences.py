@@ -19,7 +19,7 @@ class EditorPreferences:
     library_category: str = "All Actions"
     description_expanded: bool = True
     bottom_pane_shown: bool = True
-    bottom_pane_height: int = 180
+    bottom_pane_height: int = 120
 
 
 def _fits(default: Any, value: Any) -> bool:

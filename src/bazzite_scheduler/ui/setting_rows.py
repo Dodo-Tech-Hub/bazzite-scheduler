@@ -401,7 +401,7 @@ class TextViewSettingRow(SettingRow):
         self.view.get_buffer().set_enable_undo(False)
         self.view.update_property([Gtk.AccessibleProperty.LABEL], [field.label])
         scrolled = Gtk.ScrolledWindow(
-            child=self.view, min_content_height=90, has_frame=True
+            child=self.view, min_content_height=60, has_frame=True
         )
         box.append(header)
         box.append(scrolled)
