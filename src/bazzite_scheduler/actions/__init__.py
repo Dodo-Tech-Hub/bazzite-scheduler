@@ -2,7 +2,7 @@
 
 import os
 
-from bazzite_scheduler.actions import dialogs, files, text
+from bazzite_scheduler.actions import apps, dialogs, files, internet, text
 from bazzite_scheduler.actions.testing import EMIT_TEXT, RUN_COMMAND
 from bazzite_scheduler.engine.contract import ActionDefinition
 from bazzite_scheduler.engine.registry import Registry
@@ -17,7 +17,12 @@ DEFINITIONS: list[ActionDefinition] = [
     files.TRASH,
     files.ARCHIVE,
     text.NEW_FILE,
+    internet.OPEN_URL,
+    apps.LAUNCH,
+    apps.QUIT,
     dialogs.NOTIFICATION,
+    dialogs.CONFIRM,
+    dialogs.ASK_TEXT,
 ]
 TEST_DEFINITIONS: list[ActionDefinition] = [EMIT_TEXT, RUN_COMMAND]
 

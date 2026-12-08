@@ -50,7 +50,7 @@ class FakeAnswerer:
         self, question: Question, *, stop: threading.Event, deadline: float | None
     ) -> Answer:
         self.calls.append((question, deadline))
-        return Answer(self.value)
+        return Answer(True, self.value)
 
 
 @pytest.fixture(autouse=True)
@@ -188,7 +188,7 @@ def test_ask_goes_through_the_answerer_and_waiting_does_not_count() -> None:
     answerer = Slow("blue")
 
     def run(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
-        answers.append(ctx.ask(Question("Colour", "Pick")).value)
+        answers.append(ctx.ask(Question("Colour", "Pick")).text)
         time.sleep(0.3)
         return items
 

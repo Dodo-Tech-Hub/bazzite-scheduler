@@ -10,6 +10,11 @@ finish-args:
   - --filesystem=home
   - --filesystem=/run/media
   - --filesystem=/var/mnt
+  # question dialog window
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --share=ipc
+  - --device=dri
 modules:
   - name: bazzite-scheduler
     buildsystem: simple

@@ -31,6 +31,7 @@ from bazzite_scheduler.engine.launch import (
     stop_run,
 )
 from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger, is_uuid
+from bazzite_scheduler.engine.questions import DialogAnswerer, Question
 from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.engine.runner import RunControl
 from bazzite_scheduler.storage.workflows import (
@@ -237,6 +238,7 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 "working_dir": Path.cwd(),
                 "control": holder[0],
                 "no_interaction": args.no_interaction,
+                "answerer": DialogAnswerer(),
             }
             if trigger in DESKTOP_TRIGGERS:
                 outcome = _from_desktop(args.workflow, call)
@@ -307,8 +309,11 @@ def _hidden(name: str) -> int:
             notifications.from_dict(data)
         except ValueError as error:
             return _fail(str(error), 2)
-    elif not isinstance(data, dict):
-        return _fail("The input must be a JSON object.", 2)
+    else:
+        try:
+            Question.from_dict(data)
+        except ValueError as error:
+            return _fail(str(error), 2)
     module_name = "ui.ask" if name == "ask" else "ui.notifications"
     try:
         module = importlib.import_module(f"bazzite_scheduler.{module_name}")
