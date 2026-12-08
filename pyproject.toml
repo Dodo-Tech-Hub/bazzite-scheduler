@@ -59,5 +59,10 @@ ignore_missing_imports = true
 
 [[tool.mypy.overrides]]
 # Widgets subclass untyped gi classes.
-module = ["bazzite_scheduler.ui.app", "bazzite_scheduler.ui.window", "bazzite_scheduler.ui.start_page"]
+module = [
+    "bazzite_scheduler.ui.app",
+    "bazzite_scheduler.ui.window",
+    "bazzite_scheduler.ui.start_page",
+    "bazzite_scheduler.ui.setting_rows",
+]
 disallow_subclassing_any = false
