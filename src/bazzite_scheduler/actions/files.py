@@ -2,18 +2,22 @@
 
 import errno
 import os
+import re
 import shutil
+import time
 import zipfile
 from pathlib import Path
 
-from bazzite_scheduler.actions import clash
+from bazzite_scheduler.actions import clash, file_rules, trash
 from bazzite_scheduler.engine.contract import (
     ActionDefinition,
     ActionError,
+    CheckInput,
     Description,
     FieldType,
     Option,
     PathOperation,
+    Problem,
     RunContext,
     SettingField,
     Settings,
@@ -378,4 +382,414 @@ ARCHIVE = ActionDefinition(
     ),
     input_touch=READ,
     run=_archive,
+)
+
+
+# 2. Get Folder Contents
+
+
+def _list_folder(
+    folder: Path, subfolders: bool, hidden: bool, ctx: RunContext
+) -> list[str]:
+    found: list[str] = []
+    if not subfolders:
+        with os.scandir(folder) as entries:
+            names = sorted((e.name for e in entries), key=str.casefold)
+        return [str(folder / n) for n in names if hidden or not n.startswith(".")]
+    for root, folders, names in os.walk(folder, followlinks=False):
+        if ctx.stop_requested():
+            raise clash.stopped()
+        folders[:] = sorted(
+            (f for f in folders if hidden or not f.startswith(".")), key=str.casefold
+        )
+        found.extend(str(Path(root) / n) for n in folders)
+        found.extend(
+            str(Path(root) / n)
+            for n in sorted(names, key=str.casefold)
+            if hidden or not n.startswith(".")
+        )
+    return found
+
+
+@clash.plain_errors
+def _get_folder_contents(
+    items: ItemList, settings: Settings, ctx: RunContext
+) -> ItemList:
+    result: list[str] = []
+    for value in items.values:
+        path = require_exists(value)
+        if not path.is_dir():
+            ctx.log(f'"{path}" is not a folder, so it was skipped.', LogLevel.WARNING)
+            continue
+        result.extend(
+            _list_folder(
+                path, bool(settings["subfolders"]), bool(settings["hidden"]), ctx
+            )
+        )
+    ctx.log(f"Found {len(result)} item(s)")
+    return ItemList.of(Kind.FILE, result)
+
+
+GET_FOLDER_CONTENTS = ActionDefinition(
+    id="files.get-folder-contents",
+    version=1,
+    name="Get Folder Contents",
+    category=CATEGORY,
+    description=Description(
+        summary="Lists what is inside the folders.",
+        input="Folders.",
+        result="The files and folders inside, in name order.",
+        options="Include subfolders and Include hidden items.",
+    ),
+    keywords=("list", "folder", "directory", "browse"),
+    accepts=frozenset({Kind.FILE}),
+    provides=Kind.FILE,
+    settings=(
+        SettingField(
+            key="subfolders",
+            label="Include subfolders",
+            type=FieldType.SWITCH,
+            default=False,
+        ),
+        SettingField(
+            key="hidden",
+            label="Include hidden items",
+            type=FieldType.SWITCH,
+            default=False,
+        ),
+    ),
+    input_touch=READ,
+    run=_get_folder_contents,
+)
+
+
+# 3. Filter Files
+
+
+def _rules_of(settings: Settings | dict[str, object]) -> list[str]:
+    rules = settings["rules"]
+    return [str(r) for r in rules] if isinstance(rules, list) else []
+
+
+def _filter(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+    rules = [file_rules.parse(r) for r in _rules_of(settings)]
+    combine = all if settings["match"] == "all" else any
+    started = time.time()
+    kept: list[str] = []
+    for value in items.values:
+        path = Path(value)
+        try:
+            info = os.stat(path)
+        except OSError:
+            ctx.log(f'"{path}" is gone, so it was dropped.', LogLevel.WARNING)
+            continue
+        if combine(file_rules.matches(r, path, info, started) for r in rules):
+            kept.append(value)
+    ctx.log(f"{len(kept)} of {len(items.values)} item(s) match")
+    return ItemList.of(Kind.FILE, kept)
+
+
+def _check_filter(check: CheckInput) -> list[Problem]:
+    rules = _rules_of(check.settings)
+    if not rules:
+        return [Problem("Add at least one rule.")]
+    problems: list[Problem] = []
+    for rule in rules:
+        try:
+            file_rules.parse(rule)
+        except file_rules.RuleError as error:
+            problems.append(Problem(str(error)))
+    return problems
+
+
+FILTER = ActionDefinition(
+    id="files.filter",
+    version=1,
+    name="Filter Files",
+    category=CATEGORY,
+    description=Description(
+        summary="Keeps only the files and folders that fit the rules.",
+        input="Files and folders.",
+        result="The items that fit, in the same order.",
+        options="Match: all rules or any rule. Rules: name, extension, kind, size, or modified.",
+    ),
+    keywords=("find", "search", "select", "where"),
+    accepts=frozenset({Kind.FILE}),
+    provides=Kind.FILE,
+    settings=(
+        SettingField(
+            key="match",
+            label="Match",
+            type=FieldType.CHOICE,
+            default="all",
+            options=(Option("all", "All rules"), Option("any", "Any rule")),
+        ),
+        SettingField(
+            key="rules",
+            label="Rules",
+            type=FieldType.FILE_RULES,
+            default=[],
+            required=True,
+        ),
+    ),
+    input_touch=READ,
+    check=_check_filter,
+    run=_filter,
+)
+
+
+# 6. Rename Files
+
+
+def _title_case(text: str) -> str:
+    return text.title()
+
+
+def _new_stem(
+    stem: str, extension: str, settings: Settings, count: int
+) -> tuple[str, str]:
+    """The new (stem, extension) for one item; `count` is the item's place for numbering."""
+    match settings["mode"]:
+        case "add_text":
+            text = str(settings["text"])
+            return (
+                text + stem if settings["add_where"] == "before" else stem + text
+            ), extension
+        case "replace_text":
+            pattern = re.compile(
+                re.escape(str(settings["find"])),
+                0 if settings["match_case"] else re.IGNORECASE,
+            )
+            new = str(settings["replace_with"])
+            if pattern.search(stem) or not pattern.search(stem + extension):
+                return pattern.sub(lambda _: new, stem), extension
+            return pattern.sub(lambda _: new, stem + extension), ""
+        case "change_case":
+            case = settings["case"]
+            change = {"lower": str.lower, "upper": str.upper, "title": _title_case}[
+                str(case)
+            ]
+            return change(stem), extension
+        case _:
+            number = str(int(str(settings["start_at"])) + count).zfill(
+                int(str(settings["digits"]))
+            )
+            base = str(settings["base_name"])
+            joined = (
+                f"{number} {base}"
+                if settings["number_where"] == "before"
+                else f"{base} {number}"
+            )
+            return joined, extension
+
+
+@clash.plain_errors
+def _rename(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+    done: list[str] = []
+    for count, value in enumerate(items.values):
+        if ctx.stop_requested():
+            raise clash.stopped()
+        source = require_exists(value)
+        folder_item = source.is_dir() and not source.is_symlink()
+        stem, extension = (
+            (source.name, "") if folder_item else os.path.splitext(source.name)
+        )
+        stem, extension = _new_stem(stem, extension, settings, count)
+        name = clash.validate_name(stem + extension, source)
+        if name == source.name:
+            done.append(str(source))
+            continue
+        target = clash.decide(
+            source.parent, name, text_of(settings, "if_exists"), folder_item=folder_item
+        )
+        if target is None:
+            ctx.log(f'Skipped "{source}": the name "{name}" exists')
+            continue
+        os.rename(source, target.path)
+        ctx.log(f'Renamed "{source}" to "{target.path.name}"')
+        done.append(str(target.path))
+    return ItemList.of(Kind.FILE, done)
+
+
+def _mode_field(key: str, label: str, mode: str, **more: object) -> SettingField:
+    return SettingField(key=key, label=label, shown_when=("mode", mode), **more)  # type: ignore[arg-type]
+
+
+RENAME = ActionDefinition(
+    id="files.rename",
+    version=1,
+    name="Rename Files",
+    category=CATEGORY,
+    description=Description(
+        summary="Gives the files and folders new names.",
+        input="Files and folders.",
+        result="The renamed items.",
+        options="Mode: add text, replace text, change case, or number in order.",
+    ),
+    keywords=("name", "batch", "case", "number"),
+    accepts=frozenset({Kind.FILE}),
+    provides=Kind.FILE,
+    settings=(
+        SettingField(
+            key="mode",
+            label="Mode",
+            type=FieldType.CHOICE,
+            default="add_text",
+            options=(
+                Option("add_text", "Add text"),
+                Option("replace_text", "Replace text"),
+                Option("change_case", "Change case"),
+                Option("number", "Number in order"),
+            ),
+        ),
+        _mode_field(
+            "text", "Text", "add_text", type=FieldType.TEXT, default="", required=True
+        ),
+        _mode_field(
+            "add_where",
+            "Where",
+            "add_text",
+            type=FieldType.CHOICE,
+            default="after",
+            options=(Option("before", "Before name"), Option("after", "After name")),
+        ),
+        _mode_field(
+            "find",
+            "Find",
+            "replace_text",
+            type=FieldType.TEXT,
+            default="",
+            required=True,
+        ),
+        _mode_field(
+            "replace_with",
+            "Replace with",
+            "replace_text",
+            type=FieldType.TEXT,
+            default="",
+        ),
+        _mode_field(
+            "match_case",
+            "Match case",
+            "replace_text",
+            type=FieldType.SWITCH,
+            default=False,
+        ),
+        _mode_field(
+            "case",
+            "To",
+            "change_case",
+            type=FieldType.CHOICE,
+            default="lower",
+            options=(
+                Option("lower", "lower case"),
+                Option("upper", "UPPER CASE"),
+                Option("title", "Title Case"),
+            ),
+        ),
+        _mode_field(
+            "base_name",
+            "Base name",
+            "number",
+            type=FieldType.TEXT,
+            default="",
+            required=True,
+        ),
+        _mode_field(
+            "start_at",
+            "Start at",
+            "number",
+            type=FieldType.NUMBER,
+            default=1,
+            integer=True,
+            minimum=0,
+        ),
+        _mode_field(
+            "digits",
+            "Digits",
+            "number",
+            type=FieldType.NUMBER,
+            default=2,
+            integer=True,
+            minimum=1,
+            maximum=9,
+        ),
+        _mode_field(
+            "number_where",
+            "Where",
+            "number",
+            type=FieldType.CHOICE,
+            default="after",
+            options=(Option("after", "After name"), Option("before", "Before name")),
+        ),
+        if_exists_field(KEEP_BOTH, SKIP, FAIL),
+    ),
+    input_touch=Touch(TouchKind.PATH, PathOperation.MOVE),
+    run=_rename,
+)
+
+
+# 7. Move to Trash
+
+
+@clash.plain_errors
+def _trash(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+    for value in items.values:
+        if ctx.stop_requested():
+            raise clash.stopped()
+        path = Path(value)
+        if not os.path.lexists(path):
+            ctx.log(f'"{path}" is already gone, so it was skipped.', LogLevel.WARNING)
+            continue
+        if settings["permanently"]:
+            if path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+            else:
+                path.unlink()
+            ctx.log(f'Deleted "{path}" for good')
+        else:
+            ctx.log(f'Moved "{path}" to the trash as "{trash.move_to_trash(path)}"')
+    return ItemList.empty()
+
+
+def _check_trash(check: CheckInput) -> list[Problem]:
+    if check.settings.get("permanently"):
+        return [
+            Problem(
+                "Files will be deleted for good and cannot be restored.",
+                blocks_run=False,
+            )
+        ]
+    return []
+
+
+TRASH = ActionDefinition(
+    id="files.trash",
+    version=1,
+    name="Move to Trash",
+    category=CATEGORY,
+    description=Description(
+        summary="Moves the files and folders to the trash, so you can restore them.",
+        input="Files and folders.",
+        result="Nothing.",
+        options="Delete permanently instead: removes them for good.",
+    ),
+    keywords=("delete", "remove", "clean", "bin"),
+    accepts=frozenset({Kind.FILE}),
+    provides=None,
+    settings=(
+        SettingField(
+            key="permanently",
+            label="Delete permanently instead",
+            type=FieldType.SWITCH,
+            default=False,
+        ),
+    ),
+    input_touch=Touch(
+        TouchKind.PATH,
+        PathOperation.MOVE_TO_TRASH,
+        when=("permanently", True, PathOperation.DELETE_PERMANENTLY),
+    ),
+    check=_check_trash,
+    run=_trash,
 )

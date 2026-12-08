@@ -9,8 +9,12 @@ from bazzite_scheduler.engine.registry import Registry
 
 DEFINITIONS: list[ActionDefinition] = [
     files.GET_SPECIFIED,
+    files.GET_FOLDER_CONTENTS,
+    files.FILTER,
     files.COPY,
     files.MOVE,
+    files.RENAME,
+    files.TRASH,
     files.ARCHIVE,
     text.NEW_FILE,
     dialogs.NOTIFICATION,

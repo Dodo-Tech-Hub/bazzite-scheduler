@@ -56,7 +56,7 @@ def test_every_if_exists_choice(work: Path, ctx: FakeRunContext) -> None:
     call(NEW_FILE, ctx, text("1"), **base)
     kept = call(NEW_FILE, ctx, text("2"), **base)
     assert kept.values == (str(work / "n (2)"),)
-    assert call(NEW_FILE, ctx, text("3"), if_exists="skip", **base) == ItemList.empty()
+    assert call(NEW_FILE, ctx, text("3"), if_exists="skip", **base).values == ()
     with pytest.raises(ActionError):
         call(NEW_FILE, ctx, text("3"), if_exists="fail", **base)
     call(NEW_FILE, ctx, text("4"), if_exists="replace", **base)

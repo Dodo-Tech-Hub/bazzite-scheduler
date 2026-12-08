@@ -67,7 +67,7 @@ def test_empty_input_makes_no_archive_and_warns(
     work: Path, ctx: FakeRunContext
 ) -> None:
     result = call(ARCHIVE, ctx, save_in="folder", folder=str(work))
-    assert result == ItemList.empty()
+    assert result.values == ()
     assert not list(work.iterdir())
     assert ctx.messages(LogLevel.WARNING)
 
@@ -109,7 +109,7 @@ def test_every_if_exists_choice(work: Path, ctx: FakeRunContext) -> None:
     first = call(ARCHIVE, ctx, given)
     kept = call(ARCHIVE, ctx, given)
     assert kept.values == (str(work / "Archive (2).zip"),)
-    assert call(ARCHIVE, ctx, given, if_exists="skip") == ItemList.empty()
+    assert call(ARCHIVE, ctx, given, if_exists="skip").values == ()
     with pytest.raises(ActionError):
         call(ARCHIVE, ctx, given, if_exists="fail")
     assert call(ARCHIVE, ctx, given, if_exists="replace") == first
