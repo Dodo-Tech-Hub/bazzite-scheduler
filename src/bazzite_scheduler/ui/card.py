@@ -42,6 +42,7 @@ NOTCH_ICONS = {
     NotchState.NO_INPUT: "dialog-warning-symbolic",
 }
 NOTCH_CLASSES = {
+    NotchState.IGNORED: "neutral",
     NotchState.CONVERTED: "converted",
     NotchState.MISMATCH: "warning",
     NotchState.NO_INPUT: "warning",

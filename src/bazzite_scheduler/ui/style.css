@@ -39,3 +39,7 @@ row.card.drop-after {
   background-color: alpha(@warning_bg_color, 0.25);
   color: @warning_color;
 }
+
+.notch.neutral {
+  opacity: 0.7;
+}
