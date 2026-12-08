@@ -14,6 +14,7 @@ from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     LEVEL_LABELS,
     LogRow,
     RunSession,
+    UiRunState,
     format_duration,
     log_text,
     rows_from_record,
@@ -198,10 +199,19 @@ class LogPane(Gtk.Box):
         # The stored records change only when a run starts or ends.
         key = (session.run_id, session.state)
         if key != getattr(self, "_records_key", None) or not self._entries:
+            if session.state is UiRunState.RUNNING and session.run_id is None:
+                previous = None  # a run of another process began: show it at once
             self._records_key = key
             self._records = self._list_records()
             self._rebuild_selector(previous)
         self._update_rows()
+
+    def show_run(self, run_id: str) -> bool:
+        """Pick the stored run `run_id` in the selector (the Show Run notification button); False when it is not listed."""
+        self._records = self._list_records()
+        self._rebuild_selector(run_id)
+        self._update_rows()
+        return run_id in self._entries
 
     def _current_entry(self) -> str | None:
         position = self.selector.get_selected()

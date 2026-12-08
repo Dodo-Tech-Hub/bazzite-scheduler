@@ -1,6 +1,6 @@
 """The `editor` navigation page: header bar, library, canvas, bottom pane, and status line.
 
-The save failed banner arrives with a later task.
+The save failed banner shows while the last save failed (FR-062).
 """
 
 from collections.abc import Callable, Sequence
@@ -33,6 +33,7 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
 from bazzite_scheduler.ui.model.library import LibraryModel  # noqa: E402
 from bazzite_scheduler.ui.model.review import build_review  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
+    RunOrigin,
     RunSession,
     UiRunState,
 )
@@ -174,6 +175,10 @@ class EditorPage(Adw.NavigationPage):
         )
         self.banner.set_name("untrusted-banner")
         view.add_top_bar(self.banner)
+        self.save_banner = Adw.Banner(title="", button_label="Try Again")
+        self.save_banner.set_name("save-error-banner")
+        self.save_banner.connect("button-clicked", lambda _b: self.autosave.flush())
+        view.add_top_bar(self.save_banner)
 
         self.library = LibraryPane(
             self.library_model,
@@ -281,6 +286,19 @@ class EditorPage(Adw.NavigationPage):
         self._failed_announced: str | None = None
         self._session_changed()
         self.banner.set_revealed(document.workflow.trust is Trust.UNTRUSTED)
+        autosave.on_reloaded = self._reloaded
+        self._update_save_banner()
+
+    def _reloaded(self) -> None:
+        """The file changed elsewhere and was loaded again; the history is empty (R10)."""
+        self._variables_changed()
+        self._say("Workflow changed on disk and was reloaded")
+
+    def _update_save_banner(self) -> None:
+        error = self.document.save_error
+        if error:
+            self.save_banner.set_title(f"Changes could not be saved: {error}")
+        self.save_banner.set_revealed(bool(error))
 
     def _library_changed(self) -> None:
         # Only a picked category is remembered, not the All Actions a search switches to.
@@ -306,6 +324,7 @@ class EditorPage(Adw.NavigationPage):
         self.variables_pane.set_editable(not self.document.read_only)
         self._refresh_status()
         self.banner.set_revealed(self.document.workflow.trust is Trust.UNTRUSTED)
+        self._update_save_banner()
         self.run_state_changed()
         name = self.document.workflow.name
         self.set_title(name)
@@ -359,6 +378,7 @@ class EditorPage(Adw.NavigationPage):
         if narrow == self.narrow:
             return
         self.narrow = narrow
+        # ponytail: the narrow layout's library toggle is not saved to the preferences, save it as a second preference if people ask to keep it open when narrow.
         # Step and Stop drop their labels so the header bar fits 600 px (FR-071); the tooltip and accessible name stay.
         for button, label in ((self.step_button, "Step"), (self.stop_button, "Stop")):
             button.get_child().set_label("" if narrow else label)
@@ -455,7 +475,15 @@ class EditorPage(Adw.NavigationPage):
             self._begin(step=True)
 
     def stop(self) -> None:
-        self.bridge.stop(self.document.workflow.id)
+        workflow_id = self.document.workflow.id
+        session = self.session
+        if (
+            session.origin is RunOrigin.ELSEWHERE
+            and session.state is not UiRunState.IDLE
+        ):
+            self.bridge.stop_elsewhere(workflow_id)
+        else:
+            self.bridge.stop(workflow_id)
 
     def _begin(self, step: bool) -> None:
         if not self.autosave.flush():
@@ -600,6 +628,11 @@ class EditorPage(Adw.NavigationPage):
         elif failed.action_id != self._failed_announced:
             self._failed_announced = failed.action_id
             self._announce(f"{failed.title} failed: {failed.error}")
+
+    def show_run(self, run_id: str) -> None:
+        """Show that run's log (a notification button)."""
+        self.log_pane.show_run(run_id)
+        self.set_bottom_pane_shown(True)
 
     def shown_log_text(self) -> str:
         return self.log_pane.shown_text()

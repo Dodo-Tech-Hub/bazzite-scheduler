@@ -31,18 +31,40 @@ def send(
         message = Gio.Notification.new(notification.title)
         message.set_body(notification.body)
         if notification.default_action is not None:
-            message.set_default_action_and_target_value(
+            message.set_default_action_and_target(
                 notification.default_action.action,
                 _target(notification.default_action.target),
             )
         for button in notification.buttons:
-            message.add_button_with_target_value(
+            message.add_button_with_target(
                 button.label, button.action, _target(button.target)
             )
         application.send_notification(notification.id, message)
     except GLib.Error:
         return False
     return True
+
+
+def withdraw(application: Gio.Application, notification_id: str) -> None:
+    """Remove a notification that is no longer true (the running one after the run ended)."""
+    application.withdraw_notification(notification_id)
+
+
+def running(
+    workflow_id: str, name: str, run_id: str | None
+) -> notifications.Notification:
+    """Shown while a run goes on and the window is not focused: Stop and Show Run buttons (001 research R22)."""
+    target = f"{workflow_id}/{run_id}" if run_id else workflow_id
+    return notifications.Notification(
+        id=f"running-{workflow_id}",
+        title=name,
+        body="Running",
+        default_action=notifications.NotificationAction("app.show-run", target),
+        buttons=(
+            notifications.NotificationButton("Stop", "app.stop-run", workflow_id),
+            notifications.NotificationButton("Show Run", "app.show-run", target),
+        ),
+    )
 
 
 def run_ended(

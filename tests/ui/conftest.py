@@ -128,7 +128,8 @@ def window(app: Any, wait_idle: Callable[..., bool]) -> Iterator[Any]:
     wait_idle()
     assert app.window is not None
     yield app.window
-    app.window.destroy()
+    if app.window is not None:
+        app.window.destroy()
 
 
 def find_widget(root: Any, name: str) -> Any | None:

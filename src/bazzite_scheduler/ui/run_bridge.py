@@ -16,8 +16,15 @@ from gi.repository import GLib  # noqa: E402
 
 from bazzite_scheduler import triggers  # noqa: E402
 from bazzite_scheduler.engine import events  # noqa: E402
-from bazzite_scheduler.engine.launch import RunOutcome, start_run  # noqa: E402
+from bazzite_scheduler.engine.launch import (  # noqa: E402
+    RunOutcome,
+    StopResult,
+    start_run,
+    stop_run,
+)
 from bazzite_scheduler.engine.model import (  # noqa: E402
+    Reason,
+    RunResult,
     SettingValue,
     Trigger,
     Trust,
@@ -113,6 +120,8 @@ class RunBridge:
         post: Post = post_to_main_loop,
         run: Callable[..., RunOutcome] = start_run,
         sync: Callable[[str | None], None] = lambda _id: None,
+        refused: Callable[[str], None] = lambda _id: None,
+        stop: Callable[[str], StopResult] = stop_run,
     ) -> None:
         self.registry = registry
         self.store = store
@@ -121,6 +130,8 @@ class RunBridge:
         self._post = post
         self._run = run
         self._sync = sync
+        self._refused = refused
+        self._stop = stop
         self.sessions: dict[str, RunSession] = {}
         self._controls: dict[str, RunControl] = {}
 
@@ -215,6 +226,12 @@ class RunBridge:
         elif outcome.record is not None:
             # The stored record replaces the live log (FR-044).
             session.finish_with_record(outcome.record)
+            record = outcome.record
+            if (
+                record.result is RunResult.SKIPPED
+                and record.reason is Reason.ALREADY_RUNNING
+            ):
+                self._refused(workflow_id)
         if self._finished is not None:
             self._finished(workflow_id, session, outcome)
 
@@ -225,6 +242,32 @@ class RunBridge:
         if control is not None:
             session.request_stop()
             control.stop()
+
+    def has_active(self) -> bool:
+        """True while any run of this editor has a thread."""
+        return bool(self._controls)
+
+    def stop_all(self) -> None:
+        for workflow_id in list(self._controls):
+            self.stop(workflow_id)
+
+    def stop_elsewhere(
+        self, workflow_id: str, done: Callable[[StopResult], None] | None = None
+    ) -> None:
+        """Stop a run of another process (or any run) through the lock, on a worker thread because it waits for the run to end (R22).
+
+        `done` runs on the main loop with the result.
+        """
+
+        def work() -> None:
+            try:
+                result = self._stop(workflow_id)
+            except Exception:  # nothing may escape the worker thread
+                result = StopResult.STILL_RUNNING
+            if done is not None:
+                self._post(lambda: done(result))
+
+        threading.Thread(target=work, daemon=True).start()
 
     def resume(self, workflow_id: str) -> None:
         control = self._controls.get(workflow_id)
