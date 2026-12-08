@@ -1,3 +1,7 @@
+from typing import Any
+
+import pytest
+
 from bazzite_scheduler.actions import load_registry
 from bazzite_scheduler.engine import events
 from bazzite_scheduler.engine.model import ItemList, Kind, RunResult
@@ -181,3 +185,34 @@ def test_an_edit_clears_the_last_run_states_on_the_cards() -> None:
 
 def test_unknown_category_icon_falls_back() -> None:
     assert icon_for("Somewhere Else") == FALLBACK_ICON
+
+
+def test_cards_are_built_once_per_change(monkeypatch: pytest.MonkeyPatch) -> None:
+    from bazzite_scheduler.ui.model import canvas as canvas_module
+
+    calls: list[int] = []
+    real = canvas_module.build_cards
+
+    def counting(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(canvas_module, "build_cards", counting)
+    action = make_action("test.text-out")
+    registry = REGISTRY
+    document = WorkflowDocument(make_workflow([action]), registry)
+    session = RunSession()
+    model = CanvasModel(document, registry, session)
+    first = model.cards
+    assert model.cards is first and model.first_problem() is None
+    assert model.warning_count == 0
+    assert len(calls) == 1
+    session.begin()
+    assert model.cards is not first
+    assert len(calls) == 2
+    model.toggle_collapsed(action.id)
+    _ = model.cards
+    assert len(calls) == 3
+    document.apply(SetSwitch(action.id, "disabled", True))
+    assert model.cards[0].disabled
+    assert len(calls) == 4

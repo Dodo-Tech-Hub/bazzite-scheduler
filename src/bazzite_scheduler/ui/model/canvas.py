@@ -332,6 +332,7 @@ class CanvasModel:
         self.types = types
         self.selected: str | None = None
         self.collapsed: set[str] = set()
+        self._cards: list[CardView] | None = None
         self._subscribers: list[Callable[[], None]] = []
         self._unsubscribes = [
             document.subscribe(self._changed),
@@ -353,18 +354,22 @@ class CanvasModel:
         )
 
     def _changed(self) -> None:
+        self._cards = None
         for callback in list(self._subscribers):
             callback()
 
     @property
     def cards(self) -> list[CardView]:
-        return build_cards(
-            self.document.workflow,
-            self.registry,
-            self.session,
-            self.types,
-            self.collapsed,
-        )
+        """Built once per change of the document or the session (every run event used to rebuild them several times)."""
+        if self._cards is None:
+            self._cards = build_cards(
+                self.document.workflow,
+                self.registry,
+                self.session,
+                self.types,
+                self.collapsed,
+            )
+        return self._cards
 
     def select(self, action_id: str | None) -> None:
         self.selected = action_id
