@@ -160,8 +160,7 @@ class RunBridge:
     def trust(self, workflow_id: str, reviewed: Workflow) -> Workflow:
         """Mark the stored workflow trusted after a confirmed review, then resync its triggers (FR-059).
 
-        Only the explicit Trust button of the review dialog gets here. What was reviewed must still be what is stored,
-        or the file changed under the dialog and nothing is trusted.
+        Only the explicit Trust button of the review dialog gets here. What was reviewed must still be what is stored, or the file changed under the dialog and nothing is trusted.
         """
         stored = self.store.load(workflow_id)
         same = replace(

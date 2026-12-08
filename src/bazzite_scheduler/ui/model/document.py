@@ -498,9 +498,7 @@ class WorkflowDocument:
     def merge_external(self, on_disk: Workflow) -> None:
         """Take `trust` and `trigger.enabled` written by someone else (001 research R21).
 
-        A value the user did not change since the last save is replaced by the one on disk,
-        in the open workflow and in every undo snapshot, so a later save cannot write the
-        old value back. A value the user changed stays; the file's value becomes the saved one.
+        A value the user did not change since the last save is replaced by the one on disk, in the open workflow and in every undo snapshot, so a later save cannot write the old value back. A value the user changed stays; the file's value becomes the saved one.
         """
         old = self.saved
 
