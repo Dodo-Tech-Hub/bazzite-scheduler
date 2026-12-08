@@ -29,23 +29,23 @@
 
 **Purpose**: Repository skeleton for the whole app: packaging, tool configuration, package layout, architecture test, Flatpak manifest
 
-- [ ] T001 Set the `**Status**:` line of `specs/001-workflow-core/spec.md` to `In progress` (AGENTS.md "Spec status")
-- [ ] T002 Create `pyproject.toml` with the setuptools backend, package `bazzite_scheduler` under `src/`, `requires-python = ">=3.14"`, no runtime dependencies, console script `bazzite-scheduler = "bazzite_scheduler.__main__:main"`, package data for `storage/schemas/*.json`, and a dev dependency group of `pytest`, `ruff`, `mypy` (research R2, R3, R4)
-- [ ] T003 Add the pytest configuration to `pyproject.toml` (`testpaths = ["tests"]`, strict markers)
-- [ ] T004 Add the Ruff configuration to `pyproject.toml` (`target-version = "py314"`, line length 88, select `E F W I N UP B SIM S RUF`, ignore `S101` under `tests/`; research R5)
-- [ ] T005 Add the mypy configuration to `pyproject.toml` (`strict = true`, `files = ["src", "tests"]`, `python_version = "3.14"`; research R4)
-- [ ] T006 [P] Create `.python-version` containing `3.14`
-- [ ] T007 [P] Append the missing entries `build-dir/`, `.flatpak-builder/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/` to `.gitignore` without touching existing lines
-- [ ] T008 Generate `uv.lock` for the dev tools with `UV_CACHE_DIR=.uv-cache uv lock` and confirm `uv run python -c "import bazzite_scheduler"` works after the package skeleton exists (lockfile is committed; Security Baseline "Dependencies")
-- [ ] T009 [P] Create the Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` from the research R2 outline (runtime `org.gnome.Platform` `51`, one `simple` module running `pip3 install --no-deps --no-build-isolation --prefix=/app .`, `skip` list for `.venv .uv-cache .tools .git build-dir .flatpak-builder`, `finish-args` holding only `--talk-name=org.freedesktop.Flatpak`)
-- [ ] T010 [P] Create `src/bazzite_scheduler/__init__.py` exposing `__version__`
-- [ ] T011 [P] Create empty `__init__.py` files for the six sub-packages `engine`, `actions`, `host`, `storage`, `triggers`, `cli` under `src/bazzite_scheduler/` (no `ui` package in this feature)
-- [ ] T012 Create `src/bazzite_scheduler/cli/main.py` with `main(argv: Sequence[str]) -> int` that prints usage to stderr and returns 2 when no command is given (contracts/cli.md: a build without `ui` and no command exits 2)
-- [ ] T013 Create `src/bazzite_scheduler/__main__.py` with `main()` that calls `cli.main.main(sys.argv[1:])` and exits with its code, runnable as `python -m bazzite_scheduler` (no command opens an editor in this feature; `ui` is imported lazily only by 003)
-- [ ] T014 [P] Create `tests/conftest.py` with fixtures that point `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`, and `HOME` at per-test temporary folders and set `BAZZITE_SCHEDULER_TEST_ACTIONS=1` (research R17)
-- [ ] T015 Create `tests/unit/test_architecture.py` enforcing the research R23 import rules by parsing source with `ast`: `gi` only under `ui/` and never under `ui/model/`, `ui` imported only lazily (inside a function) by `__main__` and by `cli/main.py` handlers, only `host/bridge.py` imports `subprocess` or calls `os.system`, `os.exec*`, `os.spawn*`, `os.posix_spawn`, and `engine` imports nothing from `actions`, `storage`, `cli`, `triggers`, `ui` except `engine/launch.py` (which may import `storage` and `actions`)
-- [ ] T016 Extend `tests/unit/test_architecture.py` to fail on catch-all module names (`utils`, `helpers`, `misc`) anywhere under `src/` (constitution, Clear Structure)
-- [ ] T017 Run the four local gate commands on the empty skeleton and fix configuration until all pass (`uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`)
+- [x] T001 Set the `**Status**:` line of `specs/001-workflow-core/spec.md` to `In progress` (AGENTS.md "Spec status")
+- [x] T002 Create `pyproject.toml` with the setuptools backend, package `bazzite_scheduler` under `src/`, `requires-python = ">=3.14"`, no runtime dependencies, console script `bazzite-scheduler = "bazzite_scheduler.__main__:main"`, package data for `storage/schemas/*.json`, and a dev dependency group of `pytest`, `ruff`, `mypy` (research R2, R3, R4)
+- [x] T003 Add the pytest configuration to `pyproject.toml` (`testpaths = ["tests"]`, strict markers)
+- [x] T004 Add the Ruff configuration to `pyproject.toml` (`target-version = "py314"`, line length 88, select `E F W I N UP B SIM S RUF`, ignore `S101` under `tests/`; research R5)
+- [x] T005 Add the mypy configuration to `pyproject.toml` (`strict = true`, `files = ["src", "tests"]`, `python_version = "3.14"`; research R4)
+- [x] T006 [P] Create `.python-version` containing `3.14`
+- [x] T007 [P] Append the missing entries `build-dir/`, `.flatpak-builder/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/` to `.gitignore` without touching existing lines
+- [x] T008 Generate `uv.lock` for the dev tools with `UV_CACHE_DIR=.uv-cache uv lock` and confirm `uv run python -c "import bazzite_scheduler"` works after the package skeleton exists (lockfile is committed; Security Baseline "Dependencies")
+- [x] T009 [P] Create the Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` from the research R2 outline (runtime `org.gnome.Platform` `51`, one `simple` module running `pip3 install --no-deps --no-build-isolation --prefix=/app .`, `skip` list for `.venv .uv-cache .tools .git build-dir .flatpak-builder`, `finish-args` holding only `--talk-name=org.freedesktop.Flatpak`)
+- [x] T010 [P] Create `src/bazzite_scheduler/__init__.py` exposing `__version__`
+- [x] T011 [P] Create empty `__init__.py` files for the six sub-packages `engine`, `actions`, `host`, `storage`, `triggers`, `cli` under `src/bazzite_scheduler/` (no `ui` package in this feature)
+- [x] T012 Create `src/bazzite_scheduler/cli/main.py` with `main(argv: Sequence[str]) -> int` that prints usage to stderr and returns 2 when no command is given (contracts/cli.md: a build without `ui` and no command exits 2)
+- [x] T013 Create `src/bazzite_scheduler/__main__.py` with `main()` that calls `cli.main.main(sys.argv[1:])` and exits with its code, runnable as `python -m bazzite_scheduler` (no command opens an editor in this feature; `ui` is imported lazily only by 003)
+- [x] T014 [P] Create `tests/conftest.py` with fixtures that point `XDG_DATA_HOME`, `XDG_STATE_HOME`, `XDG_RUNTIME_DIR`, and `HOME` at per-test temporary folders and set `BAZZITE_SCHEDULER_TEST_ACTIONS=1` (research R17)
+- [x] T015 Create `tests/unit/test_architecture.py` enforcing the research R23 import rules by parsing source with `ast`: `gi` only under `ui/` and never under `ui/model/`, `ui` imported only lazily (inside a function) by `__main__` and by `cli/main.py` handlers, only `host/bridge.py` imports `subprocess` or calls `os.system`, `os.exec*`, `os.spawn*`, `os.posix_spawn`, and `engine` imports nothing from `actions`, `storage`, `cli`, `triggers`, `ui` except `engine/launch.py` (which may import `storage` and `actions`)
+- [x] T016 Extend `tests/unit/test_architecture.py` to fail on catch-all module names (`utils`, `helpers`, `misc`) anywhere under `src/` (constitution, Clear Structure)
+- [x] T017 Run the four local gate commands on the empty skeleton and fix configuration until all pass (`uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`)
 
 **Checkpoint**: skeleton installs, gates are green, architecture rules are enforced from the first commit
 
