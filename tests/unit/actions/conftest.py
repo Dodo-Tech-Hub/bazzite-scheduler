@@ -9,6 +9,7 @@ from typing import Any
 
 import pytest
 
+from bazzite_scheduler.engine.contract import CheckInput, Problem
 from bazzite_scheduler.engine.model import ItemList, LogLevel
 from bazzite_scheduler.engine.questions import Answer, Question
 from bazzite_scheduler.engine.variables import VariableValue
@@ -157,3 +158,11 @@ def work(tmp_path: Path) -> Path:
 def trash_home(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     monkeypatch.setenv("HOST_XDG_DATA_HOME", str(tmp_path / "hostdata"))
     return tmp_path / "hostdata" / "Trash"
+
+
+def run_check(definition: Any, **settings: Any) -> list[Problem]:
+    """The definition's check on one action with these settings, as the editor would call it."""
+    from tests.unit.builders import make_workflow
+
+    values = {f.key: f.default for f in definition.settings} | settings
+    return list(definition.check(CheckInput(values, make_workflow(), 0)))

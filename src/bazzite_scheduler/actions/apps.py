@@ -2,7 +2,7 @@
 
 import json
 import re
-import time
+from time import monotonic, sleep
 
 from bazzite_scheduler.engine.contract import (
     ActionDefinition,
@@ -191,15 +191,15 @@ def _quit(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
         return items
     signal = "SIGKILL" if settings["how"] == "force" else "SIGTERM"
     ctx.run_host("systemctl", ["--user", "kill", f"--signal={signal}", "--", *units])
-    end = time.monotonic() + float(str(settings["wait"]))
+    end = monotonic() + float(str(settings["wait"]))
     while True:
         active = ctx.run_host("systemctl", ["--user", "is-active", "--", *units])
         if not any(line == "active" for line in active.stdout.split()):
             ctx.log(f'"{app}" quit.')
             return items
-        if time.monotonic() >= end or ctx.stop_requested():
+        if monotonic() >= end or ctx.stop_requested():
             break
-        time.sleep(POLL_SECONDS)
+        sleep(POLL_SECONDS)
     if settings["how"] == "force":
         ctx.log(f'"{app}" is still running after the wait.')
         return items
