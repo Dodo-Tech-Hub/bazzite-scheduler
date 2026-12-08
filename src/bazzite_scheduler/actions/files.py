@@ -289,7 +289,7 @@ def _add_item(archive: zipfile.ZipFile, path: Path, arc: str, ctx: RunContext) -
     if not path.is_dir():
         _add_file(archive, path, arc, ctx)
         return
-    archive.mkdir(zipfile.ZipInfo.from_file(path, arc + "/"))
+    archive.mkdir(arc)
     for root, folders, files in os.walk(path, followlinks=False):
         relative = Path(root).relative_to(path)
         for name in sorted(folders):
@@ -297,9 +297,7 @@ def _add_item(archive: zipfile.ZipFile, path: Path, arc: str, ctx: RunContext) -
                 raise clash.stopped()
             child = Path(root) / name
             if not child.is_symlink():
-                archive.mkdir(
-                    zipfile.ZipInfo.from_file(child, f"{arc}/{relative / name}/")
-                )
+                archive.mkdir(f"{arc}/{relative / name}")
         for name in sorted(files):
             _add_file(archive, Path(root) / name, f"{arc}/{relative / name}", ctx)
 
