@@ -11,5 +11,5 @@ def require_gtk() -> None:
 
         gi.require_version("Gtk", "4.0")
         gi.require_version("Adw", "1")
-    except (ValueError, ImportError):
+    except ValueError, ImportError:
         pytest.skip("GTK 4 and libadwaita 1 are not available", allow_module_level=True)

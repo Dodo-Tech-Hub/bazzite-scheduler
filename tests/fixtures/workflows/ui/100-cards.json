@@ -1,0 +1,1114 @@
+{
+  "schema_version": 1,
+  "id": "c3d4e5f6-0003-4000-8000-000000000008",
+  "name": "A Hundred Cards",
+  "type": "manual",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000001",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 1"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000002",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 2"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000003",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 3"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000004",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 4"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000005",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 5"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000006",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 6"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000007",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 7"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000008",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 8"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000009",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 9"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000010",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 10"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000011",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 11"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000012",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 12"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000013",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 13"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000014",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 14"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000015",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 15"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000016",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 16"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000017",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 17"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000018",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 18"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000019",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 19"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000020",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 20"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000021",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 21"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000022",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 22"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000023",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 23"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000024",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 24"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000025",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 25"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000026",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 26"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000027",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 27"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000028",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 28"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000029",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 29"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000030",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 30"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000031",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 31"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000032",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 32"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000033",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 33"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000034",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 34"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000035",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 35"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000036",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 36"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000037",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 37"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000038",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 38"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000039",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 39"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000040",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 40"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000041",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 41"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000042",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 42"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000043",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 43"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000044",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 44"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000045",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 45"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000046",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 46"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000047",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 47"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000048",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 48"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000049",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 49"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000050",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 50"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000051",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 51"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000052",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 52"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000053",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 53"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000054",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 54"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000055",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 55"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000056",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 56"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000057",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 57"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000058",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 58"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000059",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 59"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000060",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 60"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000061",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 61"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000062",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 62"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000063",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 63"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000064",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 64"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000065",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 65"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000066",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 66"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000067",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 67"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000068",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 68"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000069",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 69"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000070",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 70"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000071",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 71"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000072",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 72"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000073",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 73"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000074",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 74"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000075",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 75"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000076",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 76"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000077",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 77"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000078",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 78"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000079",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 79"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000080",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 80"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000081",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 81"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000082",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 82"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000083",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 83"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000084",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 84"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000085",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 85"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000086",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 86"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000087",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 87"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000088",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 88"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000089",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 89"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000090",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 90"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000091",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 91"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000092",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 92"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000093",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 93"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000094",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 94"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000095",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 95"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000096",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 96"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000097",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 97"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000098",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 98"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000099",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 99"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    },
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-000000000100",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "card 100"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {},
+  "created": "2026-12-08T10:00:00.000+01:00",
+  "modified": "2026-12-08T10:00:00.000+01:00"
+}
