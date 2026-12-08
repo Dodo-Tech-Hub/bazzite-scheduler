@@ -355,17 +355,17 @@
 
 - [ ] T176 [P] [Bazzite] Write `tests/ui/test_notification_actions.py`: `app.show-run` with target `<workflow-id>/<run-id>` opens the workflow on that run's log, `app.stop-run` with target `<workflow-id>` calls `engine.launch.stop_run`, and when the app is started only for an action it opens no window for `stop-run` and quits afterward (001 research R22).
 - [ ] T177 Implement `app.show-run` and `app.stop-run` (string targets, run in a worker for stop) in `src/bazzite_scheduler/ui/app.py` to pass T176.
-- [ ] T178 [P] Create `data/io.github.dodotechhub.bazzitescheduler.desktop` with `DBusActivatable=true`, the app name, icon, and categories.
-- [ ] T179 [P] Create `data/io.github.dodotechhub.bazzitescheduler.service` (D-Bus activation file for the app id) so notification buttons work with the window closed.
-- [ ] T180 [P] Create `data/io.github.dodotechhub.bazzitescheduler.metainfo.xml` (AppStream: name, summary, description, license, content rating, release entry, no real personal data).
-- [ ] T181 [P] Create the own-artwork scalable icon `data/icons/hicolor/scalable/apps/io.github.dodotechhub.bazzitescheduler.svg` and the symbolic icon `data/icons/hicolor/symbolic/apps/io.github.dodotechhub.bazzitescheduler-symbolic.svg` (no Apple artwork).
-- [ ] T182 Add `install -Dm644` lines for T178, T179, T180, and T181 to the module in `io.github.dodotechhub.bazzitescheduler.yml`.
+- [x] T178 [P] Create `data/io.github.dodotechhub.bazzitescheduler.desktop` with `DBusActivatable=true`, the app name, icon, and categories.
+- [x] T179 [P] Create `data/io.github.dodotechhub.bazzitescheduler.service` (D-Bus activation file for the app id) so notification buttons work with the window closed.
+- [x] T180 [P] Create `data/io.github.dodotechhub.bazzitescheduler.metainfo.xml` (AppStream: name, summary, description, license, content rating, release entry, no real personal data).
+- [x] T181 [P] Create the own-artwork scalable icon `data/icons/hicolor/scalable/apps/io.github.dodotechhub.bazzitescheduler.svg` and the symbolic icon `data/icons/hicolor/symbolic/apps/io.github.dodotechhub.bazzitescheduler-symbolic.svg` (no Apple artwork).
+- [x] T182 Add `install -Dm644` lines for T178, T179, T180, and T181 to the module in `io.github.dodotechhub.bazzitescheduler.yml`.
 - [ ] T183 [Bazzite][manual] Run `desktop-file-validate` and `appstreamcli validate` on the installed files and check that the app icon and name appear in the app grid and in a notification.
 
 ### Spec edge cases
 
-- [ ] T184 [P] [Bazzite] Write `tests/ui/test_unknown_action.py` with the unknown-action fixture: the card shows "Unknown action: <id>" with its settings as read-only rows, shows an error, and Run is blocked.
-- [ ] T185 Implement the unknown-action card in `src/bazzite_scheduler/ui/card.py` and `src/bazzite_scheduler/ui/setting_rows.py`: read-only `Adw.ActionRow`s of key and value and an error mark (spec edge case).
+- [x] T184 [P] [Bazzite] Write `tests/ui/test_unknown_action.py` with the unknown-action fixture: the card shows "Unknown action: <id>" with its settings as read-only rows, shows an error, and Run is blocked.
+- [x] T185 Implement the unknown-action card in `src/bazzite_scheduler/ui/card.py` and `src/bazzite_scheduler/ui/setting_rows.py`: read-only `Adw.ActionRow`s of key and value and an error mark (spec edge case).
 - [ ] T186 [P] [Bazzite] Write `tests/ui/test_save_failure.py`: a failing save keeps the changes, shows `save-error-banner` with Try Again, and leaving or closing shows "Save failed" with Try Again, Export, and Cancel (FR-062).
 - [ ] T187 Implement the `save-error-banner` in `src/bazzite_scheduler/ui/editor_page.py` and the "Save failed" `Adw.AlertDialog` in `src/bazzite_scheduler/ui/window.py`, using `mark_save_failed` and `flush()` (FR-062).
 - [ ] T188 [P] [Bazzite] Write `tests/ui/test_external_change.py`: a changed file reloads with the toast "Workflow changed on disk and was reloaded" and empty undo when there are no unsaved edits, and with unsaved edits only `trust` and `trigger.enabled` are taken from disk (R10, R21).

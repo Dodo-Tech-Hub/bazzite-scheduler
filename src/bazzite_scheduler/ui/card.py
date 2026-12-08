@@ -98,6 +98,11 @@ class CardServices:
     remove: Callable[[str], None]
 
 
+UNKNOWN_ERROR = (
+    "This action is not available in this version. Its settings are shown read-only."
+)
+
+
 class CardRow(Gtk.ListBoxRow):
     """The widget of one card; `update` brings it to a new `CardView` without rebuilding unchanged parts."""
 
@@ -354,8 +359,9 @@ class CardRow(Gtk.ListBoxRow):
     def _update_body(self, view: CardView) -> None:
         action = self.services.get_action(view.action_id)
         definition = self.services.registry.get(action.definition) if action else None
-        self.error_label.set_label(view.error or "")
-        self.error_label.set_visible(bool(view.error))
+        error = view.error or (UNKNOWN_ERROR if view.unknown else "")
+        self.error_label.set_label(error)
+        self.error_label.set_visible(bool(error))
         if action is None:
             return
         if definition is None:
