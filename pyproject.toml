@@ -24,6 +24,7 @@ bazzite_scheduler = ["storage/schemas/*.json", "ui/style.css"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 addopts = "--strict-markers"
+filterwarnings = ["ignore::DeprecationWarning:gi.events"]
 markers = [
     "bazzite: needs the Bazzite test machine",
     "removable_drive: needs a removable drive",
@@ -55,3 +56,8 @@ mypy_path = "src"
 # ponytail: pygobject-stubs does not build under uv (its sdist needs the custom option --config=Gtk4,Gdk4 that uv cannot pass), so gi stays untyped, revisit when the stubs ship a wheel with Gtk4.
 module = ["gi", "gi.*"]
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+# Widgets subclass untyped gi classes.
+module = ["bazzite_scheduler.ui.app", "bazzite_scheduler.ui.window", "bazzite_scheduler.ui.start_page"]
+disallow_subclassing_any = false
