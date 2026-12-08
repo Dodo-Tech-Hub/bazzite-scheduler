@@ -2,6 +2,7 @@
 
 from bazzite_scheduler.engine.contract import (
     ActionDefinition,
+    ActionError,
     Description,
     FieldType,
     RunContext,
@@ -30,4 +31,46 @@ EMIT_TEXT = ActionDefinition(
         ),
     ),
     run=_emit_text,
+)
+
+
+STDERR_TAIL = 2000
+
+
+def _run_command(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
+    listed = settings["arguments"]
+    args = [str(a) for a in listed] if isinstance(listed, list) else []
+    result = ctx.run_host(
+        str(settings["program"]),
+        [*args, *(str(v) for v in items.values)],
+        env=ctx.script_env(),
+    )
+    if result.exit_status != 0:
+        tail = result.stderr.strip()[-STDERR_TAIL:]
+        detail = f" {tail}" if tail else ""
+        raise ActionError(
+            f"The program exited with status {result.exit_status}.{detail}"
+        )
+    return ItemList.of(Kind.TEXT, result.stdout.splitlines())
+
+
+RUN_COMMAND = ActionDefinition(
+    id="test.run-command",
+    version=1,
+    name="Run Test Command",
+    category="Utilities",
+    description=Description(
+        summary="Runs a program on the host. Each input item is one more argument."
+    ),
+    accepts=frozenset({Kind.TEXT}),
+    input_optional=True,
+    provides=Kind.TEXT,
+    settings=(
+        SettingField(key="program", label="Program", type=FieldType.TEXT, default=""),
+        SettingField(
+            key="arguments", label="Arguments", type=FieldType.TEXT_LIST, default=[]
+        ),
+    ),
+    runs_on_host=True,
+    run=_run_command,
 )

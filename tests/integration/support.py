@@ -22,6 +22,14 @@ def install_fixture(name: str, folder: str = "v1") -> str:
     return str(data["id"])
 
 
+def install_data(data: dict[str, Any]) -> str:
+    """Write a workflow dictionary into the workflow store and return its id."""
+    target = data_home() / "workflows" / f"{data['id']}.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(json.dumps(data), encoding="utf-8")
+    return str(data["id"])
+
+
 def run_cli(
     *args: str,
     stdin: str | None = None,

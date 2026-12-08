@@ -1,6 +1,8 @@
 """The sequential runner (FR-034, FR-035, FR-040, FR-041)."""
 
 import os
+import shlex
+import threading
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import AbstractContextManager, contextmanager
@@ -39,9 +41,23 @@ from bazzite_scheduler.engine.variables import (
     VariableValue,
     prepare_settings,
 )
-from bazzite_scheduler.host.bridge import HostResult
+from bazzite_scheduler.host import bridge
+from bazzite_scheduler.host.bridge import (
+    HostCommand,
+    HostResult,
+    HostStopped,
+    HostTimeout,
+)
 
 INTERNAL_ERROR = "The action stopped because of an internal error."
+
+
+def describe_duration(seconds: int) -> str:
+    for unit, size in (("hour", 3600), ("minute", 60)):
+        if seconds >= size and seconds % size == 0:
+            count = seconds // size
+            return f"{count} {unit}{'s' if count != 1 else ''}"
+    return f"{seconds} second{'s' if seconds != 1 else ''}"
 
 
 def now() -> datetime:
@@ -59,6 +75,15 @@ class RunSummary:
     actions: tuple[ActionLog, ...]
     log: tuple[LogEntry, ...]
     ended: datetime
+
+
+class _RunEnd(ActionError):  # noqa: N818
+    """An action failure that ends the whole run with this result (stop or run timeout)."""
+
+    def __init__(self, result: RunResult, reason: Reason | None, message: str) -> None:
+        super().__init__(message)
+        self.result = result
+        self.reason = reason
 
 
 class _ActionFailure(Exception):  # noqa: N818
@@ -116,7 +141,36 @@ class _Context:
         timeout: float | None = None,
         in_app: bool = False,
     ) -> HostResult:
-        raise NotImplementedError
+        run = self._run
+        command = HostCommand(
+            program,
+            tuple(args),
+            dict(env or {}),
+            cwd or run.working_dir,
+            stdin,
+            timeout,
+            in_app,
+        )
+        where = "in app" if in_app else "on host"
+        self.log(f"Running {where}: {shlex.join([program, *args])}")
+        began = time.monotonic()
+        try:
+            result = bridge.run(command, stop=run.stop, deadline=run.deadline)
+        except HostTimeout as error:
+            if error.by_deadline:
+                raise _RunEnd(
+                    RunResult.FAILED, Reason.TIMED_OUT, run.timeout_message()
+                ) from error
+            raise ActionError(str(error)) from error
+        except HostStopped as error:
+            raise _RunEnd(RunResult.STOPPED, None, "The run was stopped.") from error
+        except bridge.HostError as error:
+            raise ActionError(str(error)) from error
+        except FileNotFoundError as error:
+            raise ActionError(str(error)) from error
+        spent = round((time.monotonic() - began) * 1000)
+        self.log(f"Finished with status {result.exit_status} in {spent} ms")
+        return result
 
     def ask(self, question: Question) -> Answer:
         raise NotImplementedError
@@ -149,11 +203,20 @@ class _Run:
         self.input = items
         self.working_dir = working_dir
         self.sink = sink
+        self.stop = threading.Event()
+        self.deadline: float | None = None  # time.monotonic() value, set by run control
+        self.end: _RunEnd | None = None
         self.depth = 0
         self.entries: list[LogEntry] = []
         self.logs: list[ActionLog] = []
         self.sink.on_observer_error = lambda message: self.log(
             None, message, LogLevel.ERROR
+        )
+
+    def timeout_message(self) -> str:
+        return (
+            f"The run took longer than {describe_duration(self.workflow.timeout_seconds)}"
+            " and was stopped."
         )
 
     def _emit(self, event: events.Event) -> None:
@@ -211,6 +274,9 @@ class _Run:
             try:
                 current = self._run_action(index, action, definition, name, current)
             except _ActionFailure as failure:
+                if self.end is not None:
+                    end = self.end
+                    return self._summary(end.result, end.reason, str(end), None)
                 label = action_label(index, action, definition)
                 return self._summary(
                     RunResult.FAILED,
@@ -330,6 +396,8 @@ class _Run:
                     if definition.provides is not None:
                         output = returned
             except ActionError as error:
+                if isinstance(error, _RunEnd):
+                    self.end = error
                 message = str(error)
             except Exception as error:
                 self.log(
