@@ -34,7 +34,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 gi.require_version("Gsk", "4.0")
-from gi.repository import Adw, Gdk, Gio, GLib, Gsk, Gtk
+gi.require_version("Graphene", "1.0")
+from gi.repository import Adw, Gdk, Gio, GLib, Graphene, Gsk, Gtk
 
 SIZES = ((1280, 800), (600, 700))
 SCHEMES = (("light", Adw.ColorScheme.FORCE_LIGHT), ("dark", Adw.ColorScheme.FORCE_DARK))
@@ -65,6 +66,10 @@ def render(widget: Gtk.Widget, path: Path) -> tuple[int, int]:
     # A widget draws nothing until its first frame has gone through the frame clock, which can take a moment.
     for _ in range(100):
         snapshot = Gtk.Snapshot()
+        # The window paints its own background, which a snapshot of its content leaves out: the picture would be transparent there, and light text on a transparent PNG looks like a broken dark mode.
+        found, color = widget.get_style_context().lookup_color("window_bg_color")
+        if found:
+            snapshot.append_color(color, Graphene.Rect().init(0, 0, width, height))
         paintable.snapshot(snapshot, width, height)
         node = snapshot.to_node()
         if node is not None:
