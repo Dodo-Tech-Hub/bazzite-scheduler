@@ -38,7 +38,7 @@ Every calendar timer also gets `AccuracySec=1s` (systemd's default of 1 minute w
 
 ## S3. Service unit and the `ExecStart` line
 
-- **Decision**: `Type=exec`, `ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <workflow-id> --trigger Schedule`, `TimeoutStopSec=30`. Template in [contracts/units.md](contracts/units.md).
+- **Decision**: `Type=exec`, `ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <workflow-id> --trigger Schedule`, `TimeoutStopSec=30`. Template in [contracts/units.md](contracts/units.md).
 - **Safety**: the only variable parts of `ExecStart` are the workflow ID, which must match the UUID v4 pattern of 001 before any rendering (else the render raises), and constants. No `%` specifier, no quoting, no shell. The only user text in any unit is `Description=`, made safe by S12.
 - **Why `Type=exec`**: with `Type=oneshot` an At login service would hold `default.target` until the whole workflow ends (targets order themselves after the units they want). `exec` is active as soon as the program started, and systemd still tracks the run until it exits.
 - **`/usr/bin/flatpak`**: absolute path **[probed]**; it is part of the Bazzite image and survives rpm-ostree updates (FR-041).

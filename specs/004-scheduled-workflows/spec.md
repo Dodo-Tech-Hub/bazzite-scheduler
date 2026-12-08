@@ -301,7 +301,7 @@ sequenceDiagram
 
 **System units and their life cycle**
 
-- **FR-030**: For each Scheduled workflow, the app MUST manage one timer unit and one service unit in the user's systemd unit folder, named with the app prefix and the workflow ID (for example `bazzite-scheduler-<workflow-id>.timer`), whose service runs the headless runner through `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <workflow-id>` (`specs/README.md`, Headless runs). The app MUST NOT create, change, or remove any other unit.
+- **FR-030**: For each Scheduled workflow, the app MUST manage one timer unit and one service unit in the user's systemd unit folder, named with the app prefix and the workflow ID (for example `bazzite-scheduler-<workflow-id>.timer`), whose service runs the headless runner through `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <workflow-id>` (`specs/README.md`, Headless runs). The app MUST NOT create, change, or remove any other unit.
 - **FR-031**: The header MUST show a "Managed by systemd" diagnostics section: unit names, whether the timer is active, the last and next trigger time as systemd reports them, and a "Copy diagnostics" button. It MUST NOT need a terminal.
 - **FR-032**: On save of a trusted Scheduled workflow, the app MUST write or update its units, reload the user manager, and enable and start the timer if the schedule is on, or stop and disable it if off.
 - **FR-033**: Renaming a workflow MUST NOT change its unit names (they use the ID); the unit description MUST be updated on save.

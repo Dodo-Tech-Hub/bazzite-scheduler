@@ -26,7 +26,7 @@ Expected to pass, at minimum:
 
 ## Part B: on Bazzite (`ssh dodolab@dodolab`)
 
-Build and install the Flatpak as in `AGENTS.md`. `BS` below means `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`. Use test workflows only (001 test actions with `BAZZITE_SCHEDULER_TEST_ACTIONS=1`, or 002 actions when present). Clean up with `BS schedules remove-all --yes` at the end.
+Build and install the Flatpak as in `AGENTS.md`. `BS` below means `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`. Use test workflows only (001 test actions with `BAZZITE_SCHEDULER_TEST_ACTIONS=1`, or 002 actions when present). Clean up with `BS schedules remove-all --yes` at the end.
 
 ### B1. Verify the open systemd facts first ([verify] items of research)
 

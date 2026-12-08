@@ -22,7 +22,7 @@ After=graphical-session.target
 
 [Service]
 Type=exec
-ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler watch-events
+ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=10
@@ -41,7 +41,7 @@ No user text in the file. Fallback if `graphical-session.target` is not reached 
 | Turn off | `systemctl --user disable --now bazzite-scheduler-events.service` |
 | Pick up a changed file | `systemctl --user daemon-reload`, then `systemctl --user try-restart bazzite-scheduler-events.service` |
 | Diagnostics (FR-014) | `systemctl --user show bazzite-scheduler-events.service --timestamp=unix -p ActiveState,SubState,UnitFileState,NRestarts,ExecMainStartTimestamp,CPUUsageNSec,MemoryCurrent` |
-| Start an event run | `systemd-run --user --collect --quiet --unit=bazzite-scheduler-run-<token> -- /usr/bin/flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <workflow-id> --trigger Event --event <token>` |
+| Start an event run | `systemd-run --user --collect --quiet --unit=bazzite-scheduler-run-<token> -- /usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <workflow-id> --trigger Event --event <token>` |
 
 `<workflow-id>` must match the UUID v4 pattern and `<token>` `^[0-9a-f]{32}$`, else the call raises before any host process starts. Every argument is a separate `argv` entry.
 

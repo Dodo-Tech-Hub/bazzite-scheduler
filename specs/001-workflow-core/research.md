@@ -13,13 +13,13 @@ This plan also fixes the architecture, layout, and tooling that 002 to 006 build
 
 ## R2. Build and packaging system
 
-- **Decision**: plain `pyproject.toml` with the **setuptools** build backend (present in the GNOME 51 runtime, **[probed]** in the Platform; **[verify]** `pip` in the Sdk). The Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` at the repository root uses one module with `buildsystem: simple` and the build command `pip3 install --no-deps --no-build-isolation --prefix=/app .`. Later features add their desktop file, metainfo, and icons with `install -Dm644` lines in the same module. Builds use the Flathub app `org.flatpak.Builder`, because Bazzite has no host `flatpak-builder` **[probed]**.
+- **Decision**: plain `pyproject.toml` with the **setuptools** build backend (present in the GNOME 51 runtime, **[probed]** in the Platform; **[verify]** `pip` in the Sdk). The Flatpak manifest `io.github.dodotechhub.bazzitescheduler.yml` at the repository root uses one module with `buildsystem: simple` and the build command `pip3 install --no-deps --no-build-isolation --prefix=/app .`. Later features add their desktop file, metainfo, and icons with `install -Dm644` lines in the same module. Builds use the Flathub app `org.flatpak.Builder`, because Bazzite has no host `flatpak-builder` **[probed]**.
 - **Rationale**: one file (`pyproject.toml`) declares the package, the `bazzite-scheduler` entry point, and the configuration of pytest, Ruff, and mypy. The same file drives `uv` on macOS and in the Bazzite distrobox, so there is one way to install the package everywhere. The app has no compiled code, no GSettings schema, and no GResource, so nothing needs meson.
 - **Alternatives considered**: meson (the GNOME app template): adds a second build description, a launcher script template, and a meson install on the Mac for development; its gains (GResource, gettext, Blueprint compilation) are not needed by any spec so far. If 003 decides to use Blueprint or GResource, or a feature adds translations, switching to meson is a planned restructure. `flatpak-pip-generator` modules: only needed for third-party runtime packages, and there are none. Host `flatpak-builder`: not installed on Bazzite and cannot be layered (immutable system).
 - **Manifest outline** (implementation writes the file):
 
 ```yaml
-id: io.github.Dodo_Tech_Hub.BazziteScheduler
+id: io.github.dodotechhub.bazzitescheduler
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk
@@ -170,8 +170,8 @@ Probes on Bazzite with `org.gnome.Platform//51` and `--talk-name=org.freedesktop
 | Test | `uv run pytest` |
 | Lint, format check, types | `uv run ruff check . && uv run ruff format --check . && uv run mypy` |
 | Run from source | `uv run bazzite-scheduler list` |
-| Build and install Flatpak (Bazzite) | `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml` |
-| Run installed app | `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler list` |
+| Build and install Flatpak (Bazzite) | `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.dodotechhub.bazzitescheduler.yml` |
+| Run installed app | `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler list` |
 
 - **[verify]** one-time setup on Bazzite needs `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51` (downloads; the owner runs or approves it).
 

@@ -497,7 +497,7 @@ No other permission is added. The workflow store and run records live in the app
 - The setting "Show this action when the workflow runs" is the Show when run switch (FR-002, FR-074); 003 shows its dialog and 002 says which actions opt out.
 - Stopping a run that runs in another process (for example the editor stopping a scheduled run) uses `bazzite-scheduler stop <workflow-id>` (FR-071); 004 defines when the app uses it. A command-line run also stops by Ctrl-C or a termination signal, and an in-process run stops through the runner.
 - Runs started by the app's own systemd units and desktop entries record their trigger with `--trigger` (FR-047, FR-073); plain command-line runs are recorded with the trigger "Command line".
-- From a terminal, users start the command through `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler`; a shorter host wrapper is not part of this feature.
+- From a terminal, users start the command through `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`; a shorter host wrapper is not part of this feature.
 - A workflow file given by path must be readable inside the sandbox; files elsewhere in the home folder become readable once 002 adds its file permission. Until then such a path fails with "cannot read the file" (exit code 3).
 - Hand-editing a stored workflow file does not change its trust state: the store sits in the app's private data folder, so only the user can change it.
 - Values given with `-D` may be visible to other processes of the same user in the process list; users should not pass secrets that way. This is documented in the command help.

@@ -63,7 +63,7 @@ def fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
     """Pretend to be inside Flatpak with the talk permission; returns the call log."""
     info = tmp_path / "flatpak-info"
     info.write_text(
-        "[Application]\nname=io.github.Dodo_Tech_Hub.BazziteScheduler\n\n"
+        "[Application]\nname=io.github.dodotechhub.bazzitescheduler\n\n"
         "[Session Bus Policy]\norg.freedesktop.Flatpak=talk\n"
     )
     monkeypatch.setattr(bridge, "FLATPAK_INFO", info)

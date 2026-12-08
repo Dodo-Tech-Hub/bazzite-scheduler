@@ -168,7 +168,7 @@ Facts marked **[probed]** were checked on 2026-12-04: on the Bazzite test machin
 
 ## R16. App identity, single instance, and launching
 
-- **Decision**: `Adw.Application(application_id="io.github.Dodo_Tech_Hub.BazziteScheduler")` with default flags; a second launch activates the first, which presents its window (FR-010). 003 adds the app's own desktop file, AppStream metainfo, and a scalable and symbolic icon (own artwork) to the Flatpak module with `install -Dm644` lines (001 R2 allows this), and the window permissions `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` to `finish-args` (FR-073). The desktop file is also what the notification portal needs to show the app name.
+- **Decision**: `Adw.Application(application_id="io.github.dodotechhub.bazzitescheduler")` with default flags; a second launch activates the first, which presents its window (FR-010). 003 adds the app's own desktop file, AppStream metainfo, and a scalable and symbolic icon (own artwork) to the Flatpak module with `install -Dm644` lines (001 R2 allows this), and the window permissions `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc`, `--device=dri` to `finish-args` (FR-073). The desktop file is also what the notification portal needs to show the app name.
 - **Command**: `bazzite-scheduler` with no command opens the window; with a command it is the 001 CLI. The dispatch must keep `cli` free of `gi`: listed as a change needed in 001 (plan.md).
 - **Command-line runs stay separate**: CLI processes never create a `Gio.Application`, so a CLI run while the window is open does not raise or block the window.
 

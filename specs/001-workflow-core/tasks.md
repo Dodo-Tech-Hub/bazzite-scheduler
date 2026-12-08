@@ -37,7 +37,7 @@
 - [x] T006 [P] Create `.python-version` containing `3.14`
 - [x] T007 [P] Append the missing entries `build-dir/`, `.flatpak-builder/`, `.mypy_cache/`, `.pytest_cache/`, `.ruff_cache/` to `.gitignore` without touching existing lines
 - [x] T008 Generate `uv.lock` for the dev tools with `UV_CACHE_DIR=.uv-cache uv lock` and confirm `uv run python -c "import bazzite_scheduler"` works after the package skeleton exists (lockfile is committed; Security Baseline "Dependencies")
-- [x] T009 [P] Create the Flatpak manifest `io.github.Dodo_Tech_Hub.BazziteScheduler.yml` from the research R2 outline (runtime `org.gnome.Platform` `51`, one `simple` module running `pip3 install --no-deps --no-build-isolation --prefix=/app .`, `skip` list for `.venv .uv-cache .tools .git build-dir .flatpak-builder`, `finish-args` holding only `--talk-name=org.freedesktop.Flatpak`)
+- [x] T009 [P] Create the Flatpak manifest `io.github.dodotechhub.bazzitescheduler.yml` from the research R2 outline (runtime `org.gnome.Platform` `51`, one `simple` module running `pip3 install --no-deps --no-build-isolation --prefix=/app .`, `skip` list for `.venv .uv-cache .tools .git build-dir .flatpak-builder`, `finish-args` holding only `--talk-name=org.freedesktop.Flatpak`)
 - [x] T010 [P] Create `src/bazzite_scheduler/__init__.py` exposing `__version__`
 - [x] T011 [P] Create empty `__init__.py` files for the six sub-packages `engine`, `actions`, `host`, `storage`, `triggers`, `cli` under `src/bazzite_scheduler/` (no `ui` package in this feature)
 - [x] T012 Create `src/bazzite_scheduler/cli/main.py` with `main(argv: Sequence[str]) -> int` that prints usage to stderr and returns 2 when no command is given (contracts/cli.md: a build without `ui` and no command exits 2)
@@ -118,7 +118,7 @@
 - [x] T053 [US1] Add the `list` subcommand to `src/bazzite_scheduler/cli/main.py` (sorted by name case-insensitive then id, tab-separated plain lines, `list --json` array with `error` for unloadable files; FR-051)
 - [x] T054 [US1] Add `-h`, `--help` with usage and examples, `--version`, and the global one-line failure rule to `src/bazzite_scheduler/cli/main.py` (FR-052, clig.dev)
 - [ ] T055 [US1] [Bazzite] One-time setup on Bazzite per quickstart B0: `flatpak install --user flathub org.flatpak.Builder org.gnome.Sdk//51` (downloads; the owner runs or approves it) and clone the repository below `~/src/dodotechhub-bazzite-scheduler`
-- [ ] T056 [US1] [Bazzite] Build and install the Flatpak with `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.Dodo_Tech_Hub.BazziteScheduler.yml`, check `flatpak info --show-permissions` lists only `org.freedesktop.Flatpak=talk`, and confirm `pip` exists in the Sdk (research R2 **[verify]**; if not, switch the manifest build command to the R2 fallback)
+- [ ] T056 [US1] [Bazzite] Build and install the Flatpak with `flatpak run org.flatpak.Builder --user --install --force-clean --install-deps-from=flathub build-dir io.github.dodotechhub.bazzitescheduler.yml`, check `flatpak info --show-permissions` lists only `org.freedesktop.Flatpak=talk`, and confirm `pip` exists in the Sdk (research R2 **[verify]**; if not, switch the manifest build command to the R2 fallback)
 
 **Checkpoint**: User Story 1 works alone on macOS and in the Flatpak: `uv run bazzite-scheduler run <id>` and `list` behave as specified
 
@@ -338,7 +338,7 @@
 - [x] T157 [US8] Add the hidden `ask` stub to `src/bazzite_scheduler/cli/main.py`: not listed in `--help`, reads one JSON object from stdin (exit 2 when bad), lazily imports `bazzite_scheduler.ui.ask` (002) and exits 3 with a one-line reason when the module is missing; 002 completes it (research R19, contracts/cli.md "Hidden commands")
 - [x] T158 [US8] Add the hidden `notify` stub to `src/bazzite_scheduler/cli/main.py` with the same shape, validating the Notification JSON of T139, lazily importing `bazzite_scheduler.ui.notifications` (003) and exiting 3 with a one-line reason when missing (research R22)
 - [x] T159 [US8] Call `triggers.sync_all(workflows, only=<id>)` after a command-line trust confirmation in `src/bazzite_scheduler/cli/main.py` so entries appear at once (research R26)
-- [ ] T160 [US8] [Bazzite] Run quickstart B5: `systemd-run --user --wait --collect flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <emit-id> --trigger Schedule`, check the record has trigger `Schedule`, and record whether `WAYLAND_DISPLAY` and `DISPLAY` exist in `systemctl --user show-environment` in `specs/001-workflow-core/research.md` R14 (the KDE image check stays open until a KDE machine is available)
+- [ ] T160 [US8] [Bazzite] Run quickstart B5: `systemd-run --user --wait --collect flatpak run --env=BAZZITE_SCHEDULER_TEST_ACTIONS=1 --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <emit-id> --trigger Schedule`, check the record has trigger `Schedule`, and record whether `WAYLAND_DISPLAY` and `DISPLAY` exist in `systemctl --user show-environment` in `specs/001-workflow-core/research.md` R14 (the KDE image check stays open until a KDE machine is available)
 
 **Checkpoint**: every contract addition of R19 to R26 exists and is tested; a definition alone adds an action
 

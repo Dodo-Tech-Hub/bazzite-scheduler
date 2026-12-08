@@ -1,4 +1,4 @@
-id: io.github.Dodo_Tech_Hub.BazziteScheduler
+id: io.github.dodotechhub.bazzitescheduler
 runtime: org.gnome.Platform
 runtime-version: '51'
 sdk: org.gnome.Sdk

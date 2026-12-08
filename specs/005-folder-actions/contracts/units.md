@@ -44,7 +44,7 @@ StartLimitBurst=30
 
 [Service]
 Type=exec
-ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <ID> --trigger "Folder change"
+ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <ID> --trigger "Folder change"
 TimeoutStopSec=30
 
 [Install]

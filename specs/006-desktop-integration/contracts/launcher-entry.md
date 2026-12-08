@@ -16,7 +16,7 @@ Type=Application
 Name={name}
 Comment=Workflow made with Bazzite Scheduler
 Icon={icon}
-Exec=flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run --trigger Application {workflow_id} -- %F
+Exec=flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger Application {workflow_id} -- %F
 MimeType={mime_launcher}
 Categories=Utility;
 Terminal=false
@@ -28,7 +28,7 @@ StartupNotify=false
 Same, without the `MimeType` line, and with this `Exec` (no `--`, no `%F`, so the entry is not in "Open With" and dropped files are not passed):
 
 ```ini
-Exec=flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run --trigger Application {workflow_id}
+Exec=flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger Application {workflow_id}
 ```
 
 ## Placeholders
@@ -43,6 +43,6 @@ Exec=flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteSche
 ## Guarantees
 
 - `desktop-file-validate` reports no error for every kind (unit test when the tool is present; always in quickstart part B).
-- Parsing `Exec` gives `flatpak`, `run`, `--command=bazzite-scheduler`, `io.github.Dodo_Tech_Hub.BazziteScheduler`, `run`, `--trigger`, `Application`, `<id>`, and, unless the kind is `nothing`, `--` followed by one argument per opened or dropped file.
+- Parsing `Exec` gives `flatpak`, `run`, `--command=bazzite-scheduler`, `io.github.dodotechhub.bazzitescheduler`, `run`, `--trigger`, `Application`, `<id>`, and, unless the kind is `nothing`, `--` followed by one argument per opened or dropped file.
 - A launcher pinned to a dock keeps working after a rename, because the file name and `Exec` do not contain the name.
 - Line 1 is the shared owned-file marker (001 research R24); the app changes or removes the file only when `owner_of` returns this workflow id (FR-017).

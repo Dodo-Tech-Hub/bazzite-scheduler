@@ -40,7 +40,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 ## D4. `Exec` line and desktop-entry quoting
 
 - **Decision**: every entry runs exactly
-  `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run --trigger <trigger> <workflow-id> -- %F`
+  `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger <trigger> <workflow-id> -- %F`
   where `<trigger>` is `"Quick Action (Dolphin)"` (quoted) or `Application`, and the Files script uses `"$@"` in place of `%F` with `"Quick Action (Files)"`. The order of `run` arguments follows 001 [contracts/cli.md](../001-workflow-core/contracts/cli.md) (options may precede the workflow reference; everything after the first `--` is a path).
 - **Why it is safe** (FR-050, FR-051):
   - The only variable part is the workflow ID, checked against the UUID v4 pattern before rendering; the trigger name is one of three constants; the app ID is a constant.
@@ -124,7 +124,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 - **Decision**: the host data folder is `$HOST_XDG_DATA_HOME` when Flatpak sets it, else `$HOME/.local/share` inside Flatpak; outside Flatpak `$XDG_DATA_HOME` or `$HOME/.local/share`. The three entry folders are `<host data>/kio/servicemenus`, `<host data>/nautilus/scripts`, and `<host data>/applications`. `XDG_DATA_HOME` is not set in the host session **[probed]**, so on Bazzite this is `~/.local/share`, which the three `xdg-data/…:create` permissions expose at the same path. Inside the sandbox `XDG_DATA_HOME` points to `~/.var/app/<app-id>/data`, which is why it cannot be used.
 - **Copied icons**: `$XDG_DATA_HOME/bazzite-scheduler/icons/<workflow-id>.png|.svg` (inside `~/.var/app/<app-id>/data`). The host desktop reads it at the same absolute path, because `~/.var/app` is in the real home.
-- **App default icon**: the themed name `io.github.Dodo_Tech_Hub.BazziteScheduler`, which Flatpak exports to the host icon theme.
+- **App default icon**: the themed name `io.github.dodotechhub.bazzitescheduler`, which Flatpak exports to the host icon theme.
 
 ## D12. Probe log (2026-12-04, read-only)
 

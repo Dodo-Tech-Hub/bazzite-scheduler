@@ -20,7 +20,7 @@ The engine is plain Python 3.14 with the standard library only, so it is tested 
 
 **Testing**: pytest (unit and integration), Ruff (lint and format), mypy `--strict` (R4, R5). Real host processes are used in integration tests outside Flatpak; the sandbox path is checked on Bazzite (quickstart).
 
-**Target Platform**: Bazzite desktop mode (KDE Plasma and GNOME images), x86_64, as a Flatpak (`io.github.Dodo_Tech_Hub.BazziteScheduler`) on `org.gnome.Platform//51`. Development and engine tests also run on macOS.
+**Target Platform**: Bazzite desktop mode (KDE Plasma and GNOME images), x86_64, as a Flatpak (`io.github.dodotechhub.bazzitescheduler`) on `org.gnome.Platform//51`. Development and engine tests also run on macOS.
 
 **Project Type**: desktop app; this feature is its library plus command-line part.
 
@@ -78,7 +78,7 @@ specs/001-workflow-core/
 pyproject.toml                       # package, entry point, pytest/ruff/mypy config
 uv.lock                              # locked dev dependencies (committed)
 .python-version                      # 3.14
-io.github.Dodo_Tech_Hub.BazziteScheduler.yml   # Flatpak manifest (GNOME 51)
+io.github.dodotechhub.bazzitescheduler.yml   # Flatpak manifest (GNOME 51)
 src/bazzite_scheduler/
 ├── __init__.py                      # __version__
 ├── __main__.py                      # python -m bazzite_scheduler
@@ -209,7 +209,7 @@ Done: [research.md](research.md). No open NEEDS CLARIFICATION. Items still marke
 - Add trigger behavior: a `TriggerHooks` factory in `triggers.TRIGGER_HOOKS`, a `TypeRules` entry in `triggers.TYPE_RULES`, and a family `sync` called from `triggers.sync_all` (R20). Files outside the app's data carry the marker of `storage/owned_files.py` (R24).
 - Write `trust` or `trigger.enabled` from outside the editor: `WorkflowStore.update_fields` only (R21).
 - Start or stop a run from the editor: `engine.launch.start_run` in a worker thread with an observer; `engine.launch.stop_run(workflow_id)` for runs in other processes ([contracts/runner-events.md](contracts/runner-events.md)).
-- Start a run from a systemd unit or desktop entry: `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run <id> --trigger "<name>" [-- <paths>]` ([contracts/cli.md](contracts/cli.md)).
+- Start a run from a systemd unit or desktop entry: `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run <id> --trigger "<name>" [-- <paths>]` ([contracts/cli.md](contracts/cli.md)).
 - Workflow file format: schema version 1 already holds every trigger field of 004 to 006 and the action `title` (owner decision; R8). After the first release, a change is a new schema version, schema file, migration step, and fixture.
 - Add Flatpak permissions: append to `finish-args` in the manifest and list them in the feature spec.
 

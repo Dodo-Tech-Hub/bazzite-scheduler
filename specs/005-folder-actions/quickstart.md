@@ -28,7 +28,7 @@ Expected to pass, at minimum:
 
 ## Part B: on Bazzite (`ssh dodolab@dodolab`)
 
-Build and install the Flatpak as in `AGENTS.md`. `BS` means `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`. Use a test folder such as `~/bs-test/in` and a test workflow whose action writes its input paths to `~/bs-test/out.txt` (001 test action or 002's Run Shell Script). Logs: `journalctl --user -u 'bazzite-scheduler-*'`. Clean up with `BS schedules remove-all --yes` and `rm -r ~/bs-test`.
+Build and install the Flatpak as in `AGENTS.md`. `BS` means `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`; inside the distrobox prefix host commands with `distrobox-host-exec`. Use a test folder such as `~/bs-test/in` and a test workflow whose action writes its input paths to `~/bs-test/out.txt` (001 test action or 002's Run Shell Script). Logs: `journalctl --user -u 'bazzite-scheduler-*'`. Clean up with `BS schedules remove-all --yes` and `rm -r ~/bs-test`.
 
 ### B1. Verify the open facts first ([verify] items of research)
 

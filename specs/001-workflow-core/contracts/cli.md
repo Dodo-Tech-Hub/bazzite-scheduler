@@ -6,7 +6,7 @@ How to call it:
 
 | Where | Command |
 |-------|---------|
-| Installed Flatpak (terminal, units, entries) | `flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler <command> ...` |
+| Installed Flatpak (terminal, units, entries) | `flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler <command> ...` |
 | From source (development) | `uv run bazzite-scheduler <command> ...` or `python -m bazzite_scheduler <command> ...` |
 
 The console script points at `bazzite_scheduler.__main__:main` (003). With no command it opens the editor window (`ui.app.main()`, lazy import); with a command it calls `cli.main.main(argv)`. In a build without `ui` (001 alone) no command prints usage and exits 2. `cli` itself never imports `gi`; it imports `ui` lazily only in the handlers named in research R23.

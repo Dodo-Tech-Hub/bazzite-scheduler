@@ -27,7 +27,7 @@ Expected, all from unit tests:
 Build and install as in 001 quickstart B2. Check permissions:
 
 ```bash
-flatpak info --show-permissions io.github.Dodo_Tech_Hub.BazziteScheduler
+flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler
 ```
 
 Expected: the 001 to 005 permissions plus `xdg-data/kio/servicemenus:create`, `xdg-data/nautilus/scripts:create`, `xdg-data/applications:create`.

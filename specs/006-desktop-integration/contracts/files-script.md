@@ -16,7 +16,7 @@ The text is constant except `{workflow_id}`. The menu name appears only in the f
 # Managed by Bazzite Scheduler for workflow {workflow_id}. Do not edit: the app rewrites this file.
 if [ "$#" -eq 0 ] && [ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]; then
     printf '%s\n' '{"id": "not-local", "title": "Bazzite Scheduler", "body": "Quick Actions work only on files on this computer."}' |
-        flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler notify
+        flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
     exit 0
 fi
 for arg do
@@ -27,7 +27,7 @@ for arg do
     set -- "$@" "$arg"
     shift
 done
-exec flatpak run --command=bazzite-scheduler io.github.Dodo_Tech_Hub.BazziteScheduler run --trigger "Quick Action (Files)" {workflow_id} -- "$@"
+exec flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger "Quick Action (Files)" {workflow_id} -- "$@"
 ```
 
 ## Behavior
