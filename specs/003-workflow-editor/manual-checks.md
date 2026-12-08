@@ -1,6 +1,6 @@
 # Owner desktop checklist for 002 and 003 (Bazzite GNOME)
 
-Everything else was run by the agents. These checks need a person at the Bazzite GNOME desktop because they involve clicking, typing, real drags, Orca, or looking at the screen. Task ids are from [tasks.md](tasks.md) and [../002-action-library/tasks.md](../002-action-library/tasks.md). Write each result (pass, or fail with what you saw) under "Results" at the end, or just tell Claude the results and it records them.
+Everything else was run by the agents. These checks need a person at the Bazzite GNOME desktop because they involve clicking, typing, real drags, Orca, or looking at the screen. Task ids are from [tasks.md](tasks.md) and [../002-action-library/tasks.md](../002-action-library/tasks.md). Write each result (pass, or fail with what you saw) under "Results" at the end, or give them to the coding agent to record.
 
 The current 003 build is already installed. Setup, once, in a desktop terminal (Ptyxis):
 
@@ -36,4 +36,4 @@ Test workflows for the 002 checks are already in the store (fixture ids `c3d4e5f
 
 ## Results
 
-(fill in, or tell Claude)
+(fill in, or give the results to the coding agent)
