@@ -76,6 +76,9 @@ def _check(definition: ActionDefinition) -> None:
         raise RegistryError(f"{name}: needs_person and needs_person_when are exclusive")
     if any(step >= definition.version for step in definition.upgrades):
         raise RegistryError(f"{name}: an upgrade step is not below the version")
+    for older in range(1, definition.version):
+        if older not in definition.upgrades:
+            raise RegistryError(f"{name}: there is no upgrade from version {older}")
     keys = [f.key for f in definition.settings]
     for key in keys:
         if keys.count(key) > 1:

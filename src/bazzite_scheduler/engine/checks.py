@@ -1,14 +1,31 @@
 """Validation issues of a loaded workflow (FR-009). Issues block a run, loading never fails."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
+from typing import TYPE_CHECKING
 
 from bazzite_scheduler.engine import kinds, variables
-from bazzite_scheduler.engine.contract import ActionDefinition, FieldType, SettingField
-from bazzite_scheduler.engine.model import Action, Kind, SettingValue, Workflow, is_uuid
+from bazzite_scheduler.engine.contract import (
+    ActionDefinition,
+    CheckInput,
+    FieldType,
+    SettingField,
+)
+from bazzite_scheduler.engine.model import (
+    Action,
+    Kind,
+    SettingValue,
+    Workflow,
+    WorkflowType,
+    is_uuid,
+)
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
+
+if TYPE_CHECKING:
+    from bazzite_scheduler.engine.hooks import TypeRules
 
 
 class IssueCode(StrEnum):
@@ -22,6 +39,7 @@ class IssueCode(StrEnum):
     UNKNOWN_VARIABLE = "unknown_variable"
     BAD_VARIABLE_NAME = "bad_variable_name"
     DUPLICATE_VARIABLE = "duplicate_variable"
+    ACTION_PROBLEM = "action_problem"
 
 
 @dataclass(frozen=True)
@@ -109,7 +127,12 @@ def _setting_issues(
                     key,
                 )
             )
+    effective = {k: f.default for k, f in fields.items()} | dict(action.settings)
     for key, field in fields.items():
+        if field.shown_when is not None:
+            controller, expected = field.shown_when
+            if effective.get(controller) != expected:
+                continue  # hidden: neither required nor checked
         if key in action.settings:
             reason = _bad_value(field, action.settings[key])
             if reason:
@@ -269,7 +292,30 @@ def _mismatch_issues(workflow: Workflow, registry: Registry) -> list[Issue]:
     return issues
 
 
-def check(workflow: Workflow, registry: Registry) -> list[Issue]:
+def _action_problems(
+    index: int, action: Action, definition: ActionDefinition, workflow: Workflow
+) -> list[Issue]:
+    if definition.check is None:
+        return []
+    settings = {f.key: f.default for f in definition.settings} | dict(action.settings)
+    label = action_label(index, action, definition)
+    return [
+        Issue(
+            IssueCode.ACTION_PROBLEM,
+            f"{label}: {problem.message}",
+            index,
+            blocks_run=problem.blocks_run,
+        )
+        for problem in definition.check(CheckInput(settings, workflow, index))
+    ]
+
+
+def check(
+    workflow: Workflow,
+    registry: Registry,
+    types: Mapping[WorkflowType, TypeRules] | None = None,
+    now: datetime | None = None,
+) -> list[Issue]:
     """Every issue of the workflow; a workflow with a blocking issue does not run."""
     issues: list[Issue] = _variable_declaration_issues(workflow)
     known = {v.name for v in workflow.variables} | set(BUILTINS)
@@ -304,7 +350,11 @@ def check(workflow: Workflow, registry: Registry) -> list[Issue]:
             )
         issues.extend(_setting_issues(index, action, definition))
         issues.extend(_reference_issues(index, action, definition, known))
+        issues.extend(_action_problems(index, action, definition, workflow))
     issues.extend(_mismatch_issues(workflow, registry))
+    rules = (types or {}).get(workflow.type)
+    if rules is not None:
+        issues.extend(rules.check(workflow, now or datetime.now().astimezone()))
     return issues
 
 

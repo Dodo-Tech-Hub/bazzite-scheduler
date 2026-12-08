@@ -10,17 +10,31 @@ from pathlib import Path
 from bazzite_scheduler.engine import events
 from bazzite_scheduler.engine.checks import check, first_problem
 from bazzite_scheduler.engine.events import Event, EventSink
+from bazzite_scheduler.engine.hooks import (
+    RUN,
+    Fail,
+    Go,
+    Quiet,
+    RunWith,
+    Skip,
+    StartDecision,
+    TriggerHooks,
+    TypeRules,
+)
 from bazzite_scheduler.engine.model import (
     NO_ITEMS,
     ActionLog,
     ActionOutcome,
     ItemList,
+    LogEntry,
+    LogLevel,
     Reason,
     RunRecord,
     RunResult,
     Trigger,
     Trust,
     Workflow,
+    WorkflowType,
     format_time,
     is_uuid,
 )
@@ -117,14 +131,31 @@ def open_workflow(
     store = store or WorkflowStore()
     text = str(ref)
     if is_uuid(text) and store.path(text).is_file():
-        return store.load(text)
+        return _upgraded(store.load(text), registry)
     path = Path(text).expanduser()
     if not path.is_file():
         raise _not_found(ref)
     stored = _stored_id(ref, store)
     if stored:
-        return store.load(stored)
-    return store.load_path(path)
+        return _upgraded(store.load(stored), registry)
+    return _upgraded(store.load_path(path), registry)
+
+
+def _upgraded(workflow: Workflow, registry: Registry) -> Workflow:
+    """Bring each action's settings up to its definition's version, in memory only (FR-018)."""
+    actions = []
+    for action in workflow.actions:
+        definition = registry.get(action.definition)
+        if definition is None or action.definition_version >= definition.version:
+            actions.append(action)
+            continue
+        settings = dict(action.settings)
+        for version in range(action.definition_version, definition.version):
+            settings = definition.upgrades[version](settings)
+        actions.append(
+            replace(action, settings=settings, definition_version=definition.version)
+        )
+    return replace(workflow, actions=tuple(actions))
 
 
 def parse_overrides(entries: Sequence[str]) -> dict[str, str]:
@@ -164,10 +195,12 @@ def start_run(
     control: RunControl | None = None,
     start_paused: bool = False,
     confirm_review: Callable[[ReviewSummary], bool] | None = None,
+    hooks: TriggerHooks | None = None,
+    types: Mapping[WorkflowType, TypeRules] | None = None,
 ) -> RunOutcome:
     store = store or WorkflowStore()
     runs = runs or RunRecordStore()
-    sink = EventSink(observers)
+    sink = EventSink([*observers, *([hooks.on_event] if hooks else [])])
     run_id = str(uuid.uuid4())
     try:
         workflow = open_workflow(ref, registry, store)
@@ -192,7 +225,7 @@ def start_run(
         ActionLog(i, a.id, a.definition, a.title or a.definition, ActionOutcome.NOT_RUN)
         for i, a in enumerate(workflow.actions)
     )
-    issues = [i for i in check(workflow, registry) if i.blocks_run]
+    issues = [i for i in check(workflow, registry, types) if i.blocks_run]
     if issues:
         return _refuse(
             runs,
@@ -209,7 +242,7 @@ def start_run(
         )
     if workflow.trust is Trust.UNTRUSTED or not workflow.in_store:  # FR-056, FR-057
         confirmed = confirm_review is not None and confirm_review(
-            review_summary(workflow, registry)
+            review_summary(workflow, registry, types)
         )
         if not confirmed:
             return _refuse(
@@ -227,6 +260,38 @@ def start_run(
             )
         if workflow.in_store:
             store.set_trust(workflow.id)
+    hook_log: list[LogEntry] = []
+    wait = False
+    if hooks is not None:
+        decision = _decide(hooks, workflow, items, hook_log)
+        match decision:
+            case Quiet(message=message):
+                return RunOutcome(None, None, 0, False, message)
+            case Skip(reason=reason, message=message):
+                return _after(
+                    hooks,
+                    workflow,
+                    _refuse(
+                        runs, sink, run_id, trigger, items, workflow.id, workflow.name,
+                        workflow.timeout_seconds, not_run, Reason(reason), message,
+                        result=RunResult.SKIPPED, log=tuple(hook_log),
+                    ),
+                )  # fmt: skip
+            case Fail(reason=reason, message=message):
+                return _after(
+                    hooks,
+                    workflow,
+                    _refuse(
+                        runs, sink, run_id, trigger, items, workflow.id, workflow.name,
+                        workflow.timeout_seconds, not_run, Reason(reason), message,
+                        log=tuple(hook_log),
+                    ),
+                )  # fmt: skip
+            case RunWith():
+                # ponytail: 007 builds the event_* built-ins, until then only the items are used
+                items, wait = decision.items, decision.wait
+            case Go.WAIT_AND_RUN:
+                wait = True
     overrides = overrides or {}
     redactor = Redactor(
         overrides.get(v.name, v.value) for v in workflow.variables if v.secret
@@ -247,21 +312,27 @@ def start_run(
     )
     runs.create(record)
     lock = RunLock(workflow.id)
-    if not lock.acquire(run_id, format_time(started), wait=LOCK_RETRY):
-        return _refuse(
-            runs,
-            sink,
-            run_id,
-            trigger,
-            items,
-            workflow.id,
-            workflow.name,
-            workflow.timeout_seconds,
-            (),
-            Reason.ALREADY_RUNNING,
-            f'"{workflow.name}" is already running.',
-            result=RunResult.SKIPPED,
-            started=started,
+    patience = workflow.timeout_seconds + 15 if wait else LOCK_RETRY
+    if not lock.acquire(run_id, format_time(started), wait=patience):
+        return _after(
+            hooks,
+            workflow,
+            _refuse(
+                runs,
+                sink,
+                run_id,
+                trigger,
+                items,
+                workflow.id,
+                workflow.name,
+                workflow.timeout_seconds,
+                (),
+                Reason.ALREADY_RUNNING,
+                f'"{workflow.name}" is already running.',
+                result=RunResult.SKIPPED,
+                started=started,
+                log=tuple(hook_log),
+            ),
         )
     try:
         runs.finalize_interrupted(workflow.id, keep=run_id)
@@ -288,7 +359,7 @@ def start_run(
         reason=summary.reason,
         message=summary.message,
         actions=summary.actions,
-        log=summary.log,
+        log=(*hook_log, *summary.log),
     )
     runs.finish(record)
     output = summary.output if summary.result is RunResult.SUCCEEDED else None
@@ -303,7 +374,36 @@ def start_run(
             output,
         )
     )
-    return RunOutcome(record, output, EXIT_CODES[(summary.result, summary.reason)])
+    outcome = RunOutcome(record, output, EXIT_CODES[(summary.result, summary.reason)])
+    return _after(hooks, workflow, outcome)
+
+
+def _decide(
+    hooks: TriggerHooks, workflow: Workflow, items: ItemList, log: list[LogEntry]
+) -> StartDecision:
+    """Ask the hook; a hook that raises or answers nonsense is logged and treated as RUN."""
+    try:
+        decision = hooks.before_start(workflow, items, now())
+        if isinstance(decision, Skip | Fail):
+            Reason(decision.reason)
+        return decision
+    except Exception as error:
+        text = f"The trigger hook failed: {type(error).__name__}"
+        log.append(LogEntry(now(), None, 0, LogLevel.ERROR, text))
+        return RUN
+
+
+def _after(
+    hooks: TriggerHooks | None, workflow: Workflow, outcome: RunOutcome
+) -> RunOutcome:
+    """Call `after_run`; its answer becomes `again`. A hook that raises never changes the result."""
+    if hooks is None:
+        return outcome
+    try:
+        again = bool(hooks.after_run(workflow, outcome))
+    except Exception:  # ponytail: the record is final, so the error is dropped, log it when a hook needs debugging
+        again = False
+    return replace(outcome, again=again)
 
 
 def _refuse(
@@ -321,6 +421,7 @@ def _refuse(
     *,
     result: RunResult = RunResult.FAILED,
     started: datetime | None = None,
+    log: tuple[LogEntry, ...] = (),
 ) -> RunOutcome:
     """End a run that never started: one record, only a RunFinished event."""
     moment = now()
@@ -337,7 +438,12 @@ def _refuse(
         timeout_seconds=timeout_seconds,
         input=items,
         actions=actions,
+        log=log,
     )
     runs.finish(record)
     sink.emit(events.RunFinished(run_id, moment, result, reason, message, moment, None))
-    return RunOutcome(record, None, EXIT_CODES[(result, reason)])
+    return RunOutcome(
+        record,
+        None,
+        EXIT_CODES.get((result, reason), 1 if result is RunResult.FAILED else 0),
+    )
