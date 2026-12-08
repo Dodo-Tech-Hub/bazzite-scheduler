@@ -153,3 +153,13 @@ def test_subscribers_are_told_and_can_leave() -> None:
     leave()
     document.redo()
     assert calls == ["A", "Start"]
+
+
+def test_set_read_only_tells_subscribers_once() -> None:
+    document = make_document()
+    heard: list[bool] = []
+    document.subscribe(lambda: heard.append(document.read_only))
+    document.set_read_only(True)
+    document.set_read_only(True)
+    document.set_read_only(False)
+    assert heard == [True, False]

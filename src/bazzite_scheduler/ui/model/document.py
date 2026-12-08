@@ -192,6 +192,12 @@ class WorkflowDocument:
             callback()
         self._notify()
 
+    def set_read_only(self, read_only: bool) -> None:
+        """An editor run holds the canvas (FR-051); subscribers hear about it so widgets can lock."""
+        if self.read_only != read_only:
+            self.read_only = read_only
+            self._notify()
+
     def apply(self, edit: Edit) -> bool:
         """Apply an edit; False when refused because a run holds the canvas (read only)."""
         if self.read_only:
