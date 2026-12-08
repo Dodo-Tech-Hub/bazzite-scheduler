@@ -1,7 +1,7 @@
 """One run as the editor shows it: states, card outcomes, log rows, and status texts (data-model: RunSession)."""
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from enum import StrEnum
 from typing import Protocol
@@ -11,8 +11,10 @@ from bazzite_scheduler.engine.model import (
     ActionOutcome,
     ItemList,
     Kind,
+    LogEntry,
     LogLevel,
     Reason,
+    RunRecord,
     RunResult,
     Trigger,
 )
@@ -62,6 +64,7 @@ class LogRow:
     icon_name: str
     message: str
     duration_ms: int | None = None
+    index: int | None = None
 
 
 @dataclass(frozen=True)
@@ -119,6 +122,74 @@ def _results(output: ItemList) -> ResultsView:
     )
 
 
+def _with_duration(rows: list[LogRow], index: int, milliseconds: int) -> None:
+    """The first row of an action is its title row; it gets the action's duration."""
+    for position, row in enumerate(rows):
+        if row.index == index:
+            if row.duration_ms is None:
+                rows[position] = replace(row, duration_ms=milliseconds)
+            return
+
+
+def _action_row(time: datetime, index: int, text: str, level: LogLevel) -> LogRow:
+    return LogRow(f"{time:%H:%M:%S}", 0, level, LEVEL_ICONS[level], text, None, index)
+
+
+def rows_from_record(record: RunRecord) -> list[LogRow]:
+    """The log rows of a stored run record: one row per action that ran, with its duration, and its log entries nested under it."""
+    own = [e for e in record.log if e.action_index is not None]
+    loose = [e for e in record.log if e.action_index is None]
+    rows: list[LogRow] = []
+
+    def entry_row(entry: LogEntry, depth: int) -> LogRow:
+        return LogRow(
+            f"{entry.time:%H:%M:%S}",
+            depth,
+            entry.level,
+            LEVEL_ICONS[entry.level],
+            entry.message,
+            None,
+            entry.action_index,
+        )
+
+    for action in record.actions:
+        if action.outcome is ActionOutcome.NOT_RUN:
+            continue
+        stamp = action.started or record.started
+        while loose and loose[0].time <= stamp:
+            rows.append(entry_row(loose.pop(0), 0))
+        text = action.name
+        if action.outcome is ActionOutcome.SKIPPED:
+            text = f"{text} (skipped)"
+        row = _action_row(stamp, action.index, text, LogLevel.INFO)
+        rows.append(replace(row, duration_ms=action.duration_ms))
+        rows.extend(
+            entry_row(e, e.depth + 1) for e in own if e.action_index == action.index
+        )
+        if action.outcome is ActionOutcome.FAILED and action.message:
+            rows.append(
+                LogRow(
+                    f"{(action.ended or stamp):%H:%M:%S}",
+                    1,
+                    LogLevel.ERROR,
+                    LEVEL_ICONS[LogLevel.ERROR],
+                    action.message,
+                    None,
+                    action.index,
+                )
+            )
+    rows.extend(entry_row(e, 0) for e in loose)
+    return rows
+
+
+def log_text(rows: list[LogRow]) -> str:
+    """Rows as plain text for Copy Log: one line per row, two spaces of indent per depth."""
+    return "\n".join(
+        f"{'  ' * row.depth}{row.time}  {LEVEL_LABELS[row.level]}{row.message}"
+        for row in rows
+    )
+
+
 class EditSource(Protocol):
     def subscribe_edits(self, callback: Callable[[], None]) -> Callable[[], None]: ...
 
@@ -166,6 +237,8 @@ class RunSession:
         """Run or Step was pressed and the checks passed: wait for `RunStarted`."""
         if self.state is UiRunState.IDLE:
             self.state = UiRunState.STARTING
+            self._failed = None
+            self.result = self.reason = self.message = None
             self._notify()
 
     def request_stop(self) -> None:
@@ -179,6 +252,24 @@ class RunSession:
         if self.state is UiRunState.WAITING_FOR_ANSWER:
             self.state = UiRunState.RUNNING
         self._notify()
+
+    def abort(self, message: str) -> None:
+        """The run could not even start (the workflow could not be loaded, an internal error): back to idle with a failed result."""
+        self.state = UiRunState.IDLE
+        self.result = RunResult.FAILED
+        self.reason = None
+        self.message = message
+        self._failed = None
+        self.pending_question = None
+        self.current = self.next_index = None
+        self.elapsed_ms = 0
+        self._notify()
+
+    def finish_with_record(self, record: RunRecord) -> None:
+        """Replace the live log with the stored record's (FR-044), once the run has finished."""
+        if self.finished and record.run_id == self.run_id:
+            self.log = rows_from_record(record)
+            self._notify()
 
     def clear_card_states(self) -> None:
         """An edit wipes the outcomes of the last editor run (FR-055)."""
@@ -214,7 +305,11 @@ class RunSession:
                 self.current = event.index
                 self.names[event.index] = event.name
                 self.per_action[event.index] = ActionState()
+                self.log.append(
+                    _action_row(event.time, event.index, event.name, LogLevel.INFO)
+                )
             case events.ActionFinished():
+                _with_duration(self.log, event.index, event.duration_ms)
                 self.per_action[event.index] = ActionState(
                     ActionOutcome.SUCCEEDED,
                     event.duration_ms,
@@ -222,21 +317,44 @@ class RunSession:
                     _results(event.output),
                 )
             case events.ActionFailed():
+                _with_duration(self.log, event.index, event.duration_ms)
                 self._failed = event.index
                 self.per_action[event.index] = ActionState(
                     ActionOutcome.FAILED, event.duration_ms, event.message
                 )
+                self.log.append(
+                    LogRow(
+                        f"{event.time:%H:%M:%S}",
+                        1,
+                        LogLevel.ERROR,
+                        LEVEL_ICONS[LogLevel.ERROR],
+                        event.message,
+                        None,
+                        event.index,
+                    )
+                )
             case events.ActionSkipped():
                 self.names[event.index] = event.name
                 self.per_action[event.index] = ActionState(ActionOutcome.SKIPPED)
+                self.log.append(
+                    _action_row(
+                        event.time,
+                        event.index,
+                        f"{event.name} (skipped)",
+                        LogLevel.INFO,
+                    )
+                )
             case events.LogEntry():
                 self.log.append(
                     LogRow(
                         f"{event.time:%H:%M:%S}",
-                        event.depth,
+                        # An action's entries sit one level under its own row.
+                        event.depth + (event.index is not None),
                         event.level,
                         LEVEL_ICONS[event.level],
                         event.message,
+                        None,
+                        event.index,
                     )
                 )
             case events.Paused():
@@ -355,8 +473,5 @@ class RunSession:
         return table[state]
 
     def log_text(self) -> str:
-        """The log as plain text for Copy Log: one line per row, two spaces of indent per depth."""
-        return "\n".join(
-            f"{'  ' * row.depth}{row.time}  {LEVEL_LABELS[row.level]}{row.message}"
-            for row in self.log
-        )
+        """The log as plain text for Copy Log."""
+        return log_text(self.log)

@@ -327,8 +327,16 @@ class CanvasModel:
         self.selected: str | None = None
         self.collapsed: set[str] = set()
         self._subscribers: list[Callable[[], None]] = []
-        document.subscribe(self._changed)
-        session.subscribe(self._changed)
+        self._unsubscribes = [
+            document.subscribe(self._changed),
+            session.subscribe(self._changed),
+        ]
+
+    def close(self) -> None:
+        """Stop watching the document and the session (the page was popped)."""
+        for unsubscribe in self._unsubscribes:
+            unsubscribe()
+        self._unsubscribes = []
 
     def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
         self._subscribers.append(callback)

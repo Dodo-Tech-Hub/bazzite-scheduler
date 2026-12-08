@@ -163,9 +163,9 @@ def test_skipped_actions_are_recorded() -> None:
 def test_log_rows_and_text_with_indentation() -> None:
     session = RunSession()
     begin_run(session)
-    session.apply(events.LogEntry("r1", at(1), 0, 0, LogLevel.INFO, "Started"))
-    session.apply(events.LogEntry("r1", at(2), 0, 1, LogLevel.WARNING, "Careful"))
-    session.apply(events.LogEntry("r1", at(3), 0, 2, LogLevel.ERROR, "Broke"))
+    session.apply(events.LogEntry("r1", at(1), None, 0, LogLevel.INFO, "Started"))
+    session.apply(events.LogEntry("r1", at(2), None, 1, LogLevel.WARNING, "Careful"))
+    session.apply(events.LogEntry("r1", at(3), None, 2, LogLevel.ERROR, "Broke"))
     depths = [row.depth for row in session.log]
     assert depths == [0, 1, 2]
     assert session.log[1].icon_name == "dialog-warning-symbolic"
