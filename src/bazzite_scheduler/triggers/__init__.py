@@ -26,7 +26,8 @@ class SyncReport:
 
 SyncFunction = Callable[[Sequence[Workflow], str | None], SyncReport]
 
-TRIGGER_HOOKS: dict[Trigger, Callable[[], TriggerHooks]] = {}
+# A factory per trigger, called once per process; the Event factory takes the `--event` token.
+TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {}
 TYPE_RULES: dict[WorkflowType, TypeRules] = {}
 SYNCS: list[SyncFunction] = []
 

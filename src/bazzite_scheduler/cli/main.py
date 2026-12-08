@@ -1,15 +1,17 @@
 """Command line entry: argument parsing and output only (contracts/cli.md)."""
 
 import argparse
+import importlib
 import json
 import os
+import re
 import signal
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Any, TextIO
 
-from bazzite_scheduler import __version__
+from bazzite_scheduler import __version__, triggers
 from bazzite_scheduler.actions import load_registry
 from bazzite_scheduler.cli.output import (
     PROGRAM,
@@ -18,7 +20,9 @@ from bazzite_scheduler.cli.output import (
     format_review,
     json_document,
 )
+from bazzite_scheduler.engine import notifications
 from bazzite_scheduler.engine.launch import (
+    RunOutcome,
     StopResult,
     check_overrides,
     open_workflow,
@@ -34,6 +38,11 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+
+DESKTOP_TRIGGERS = frozenset(
+    {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
+)
+EVENT_TOKEN = re.compile(r"^[0-9a-f]{32}$")
 
 EXAMPLES = """\
 examples:
@@ -103,6 +112,21 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument(
         "--json", action="store_true", help="print one JSON document on stdout"
     )
+    run.add_argument(
+        "--trigger",
+        metavar="NAME",
+        choices=[t.value for t in Trigger],
+        default=Trigger.COMMAND_LINE.value,
+        help=(
+            "the trigger to record, used by the app's own units and entries "
+            f"(default: {Trigger.COMMAND_LINE.value})"
+        ),
+    )
+    run.add_argument(
+        "--event",
+        metavar="TOKEN",
+        help="the pending event token (with --trigger Event)",
+    )
     stop = commands.add_parser(
         "stop",
         help="stop the active run of a workflow",
@@ -111,6 +135,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     stop.add_argument("workflow", metavar="<workflow-id>")
     stop.add_argument("--json", action="store_true", help="print one JSON object")
+    # Hidden: no `help=`, so they are not listed. Programs the app starts through the bridge.
+    commands.add_parser("ask", allow_abbrev=False)
+    commands.add_parser("notify", allow_abbrev=False)
     listing = commands.add_parser(
         "list",
         help="list stored workflows",
@@ -166,40 +193,131 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             problems = check_overrides(workflow, overrides)
             if problems:
                 return _fail(problems[0], 2)
+    trigger = Trigger(args.trigger)
+    if trigger is Trigger.EVENT:
+        if not args.event or not EVENT_TOKEN.match(args.event):
+            return _fail("--trigger Event needs --event with a 32-character token.", 2)
+    elif args.event:
+        return _fail("--event is only for --trigger Event.", 2)
     observers: list[Any] = []
     if args.verbose:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
     if not args.json:
         observers.append(PlainPrinter(sys.stdout, sys.stderr))
-    control = RunControl()
+    factory = triggers.TRIGGER_HOOKS.get(trigger)
+    hooks = None
+    if factory is not None:
+        hooks = factory(args.event) if trigger is Trigger.EVENT else factory()
+    confirmed = False
+
+    def confirm(summary: ReviewSummary) -> bool:
+        nonlocal confirmed
+        confirmed = _confirm_review(summary)
+        return confirmed
+
+    interactive = not args.no_interaction and sys.stdin.isatty() and sys.stderr.isatty()
+    holder = [RunControl()]
+    stopped = False
+
+    def on_signal(*_: object) -> None:
+        nonlocal stopped
+        stopped = True
+        holder[0].stop()
+
     signals = (signal.SIGINT, signal.SIGTERM, signal.SIGHUP)
-    previous = [signal.signal(n, lambda *_: control.stop()) for n in signals]
+    previous = [signal.signal(n, on_signal) for n in signals]
     try:
-        outcome = start_run(
-            args.workflow,
-            registry=registry,
-            trigger=Trigger.COMMAND_LINE,
-            items=items,
-            overrides=overrides,
-            observers=observers,
-            working_dir=Path.cwd(),
-            control=control,
-            confirm_review=(
-                _confirm_review
-                if not args.no_interaction
-                and sys.stdin.isatty()
-                and sys.stderr.isatty()
-                else None
-            ),
-        )
+        while True:
+            holder[0] = RunControl()  # a finished control cannot be reused
+            call: dict[str, Any] = {
+                "trigger": trigger,
+                "items": items,
+                "overrides": overrides,
+                "observers": observers,
+                "working_dir": Path.cwd(),
+                "control": holder[0],
+                "no_interaction": args.no_interaction,
+            }
+            if trigger in DESKTOP_TRIGGERS:
+                outcome = _from_desktop(args.workflow, call)
+                if isinstance(outcome, int):
+                    return outcome
+            else:
+                outcome = start_run(
+                    args.workflow,
+                    registry=registry,
+                    confirm_review=confirm if interactive else None,
+                    hooks=hooks,
+                    types=triggers.TYPE_RULES,
+                    **call,
+                )
+            if not outcome.again or stopped:
+                break
     except (WorkflowNotFound, WorkflowLoadError) as error:
         return _fail(str(error), 3)
     finally:
         for number, handler in zip(signals, previous, strict=True):
             signal.signal(number, handler)
+    if confirmed:
+        _sync(outcome.record.workflow_id if outcome.record else args.workflow)
+    if outcome.quiet_message is not None:
+        sys.stderr.write(f"{PROGRAM}: {outcome.quiet_message}\n")
     if args.json and outcome.record is not None:
         sys.stdout.write(json_document(outcome.record, outcome.output))
     return outcome.exit_code
+
+
+def _missing(error: ModuleNotFoundError) -> bool:
+    """Is it a module of the optional UI that is missing (not a bug inside it)?"""
+    name = error.name or ""
+    return name == "gi" or name.startswith("bazzite_scheduler.ui")
+
+
+def _from_desktop(ref: str, call: dict[str, Any]) -> RunOutcome | int:
+    """Hand a desktop trigger to the UI module (006); exit 3 when this build has none."""
+    try:
+        module = importlib.import_module("bazzite_scheduler.ui.desktop_run")
+    except ModuleNotFoundError as error:
+        if not _missing(error):
+            raise
+        return _fail("Desktop triggers are not available in this build.", 3)
+    outcome: RunOutcome = module.run_from_desktop(
+        ref, types=triggers.TYPE_RULES, **call
+    )
+    return outcome
+
+
+def _sync(workflow_id: str) -> None:
+    """After a trust confirmation, bring units and entries up to date at once (R26)."""
+    if not triggers.SYNCS or not is_uuid(workflow_id):
+        return
+    workflows = [s.workflow for s in WorkflowStore().list() if s.workflow]
+    for problem in triggers.sync_all(workflows, only=workflow_id):
+        sys.stderr.write(f"{PROGRAM}: {problem.target}: {problem.message}\n")
+
+
+def _hidden(name: str) -> int:
+    """`ask` and `notify`: one JSON object on stdin, handled by a lazily imported UI module."""
+    try:
+        data = json.loads(sys.stdin.read())
+    except ValueError:
+        return _fail("The input is not valid JSON.", 2)
+    if name == "notify":
+        try:
+            notifications.from_dict(data)
+        except ValueError as error:
+            return _fail(str(error), 2)
+    elif not isinstance(data, dict):
+        return _fail("The input must be a JSON object.", 2)
+    module_name = "ui.ask" if name == "ask" else "ui.notifications"
+    try:
+        module = importlib.import_module(f"bazzite_scheduler.{module_name}")
+    except ModuleNotFoundError as error:
+        if not _missing(error):
+            raise
+        return _fail(f"{name} is not available in this build.", 3)
+    code: int = module.run(data)
+    return code
 
 
 def _stop(args: argparse.Namespace) -> int:
@@ -276,4 +394,6 @@ def main(argv: Sequence[str]) -> int:
         return _run(args, paths)
     if args.command == "stop":
         return _stop(args)
+    if args.command in {"ask", "notify"}:
+        return _hidden(args.command)
     return _list(args)
