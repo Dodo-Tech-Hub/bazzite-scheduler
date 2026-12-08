@@ -144,6 +144,7 @@ class RunSession:
         self.elapsed_ms: int | None = None
         self._started: datetime | None = None
         self._failed: int | None = None
+        self.cards_shown = False
         self._subscribers: list[Callable[[], None]] = []
 
     def subscribe(self, callback: Callable[[], None]) -> Callable[[], None]:
@@ -181,7 +182,8 @@ class RunSession:
 
     def clear_card_states(self) -> None:
         """An edit wipes the outcomes of the last editor run (FR-055)."""
-        if self.state is UiRunState.IDLE and self.per_action:
+        if self.state is UiRunState.IDLE and self.cards_shown:
+            self.cards_shown = False
             self.per_action = {}
             self.current = None
             self.next_index = None
@@ -267,6 +269,7 @@ class RunSession:
         self.result = self.reason = self.message = self.elapsed_ms = None
         self._started = event.time
         self._failed = None
+        self.cards_shown = True
 
     def _finish(self, event: events.RunFinished) -> None:
         self.state = UiRunState.IDLE
@@ -282,11 +285,6 @@ class RunSession:
         )
 
     # Views
-
-    @property
-    def has_card_states(self) -> bool:
-        """True while a run is active or its outcomes are still shown."""
-        return bool(self.per_action) or self.result is not None
 
     @property
     def finished(self) -> bool:

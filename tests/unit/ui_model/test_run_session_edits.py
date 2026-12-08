@@ -29,7 +29,7 @@ def test_an_edit_clears_the_card_states_of_the_last_run() -> None:
     assert session.per_action
     document.apply(SetSwitch(action.id, "disabled", True))
     assert session.per_action == {}
-    assert not session.has_card_states or session.result is not None
+    assert not session.cards_shown
 
 
 def test_saving_does_not_clear_them() -> None:
