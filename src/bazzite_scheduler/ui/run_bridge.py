@@ -7,6 +7,7 @@ import contextlib
 import queue
 import threading
 from collections.abc import Callable
+from dataclasses import replace
 
 import gi
 
@@ -16,12 +17,16 @@ from gi.repository import GLib  # noqa: E402
 from bazzite_scheduler import triggers  # noqa: E402
 from bazzite_scheduler.engine import events  # noqa: E402
 from bazzite_scheduler.engine.launch import RunOutcome, start_run  # noqa: E402
-from bazzite_scheduler.engine.model import Trigger, Workflow  # noqa: E402
+from bazzite_scheduler.engine.model import Trigger, Trust, Workflow  # noqa: E402
 from bazzite_scheduler.engine.questions import DialogAnswerer  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.engine.runner import RunControl  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
-from bazzite_scheduler.storage.workflows import WorkflowStore  # noqa: E402
+from bazzite_scheduler.storage.workflows import (  # noqa: E402
+    WorkflowLoadError,
+    WorkflowNotFound,
+    WorkflowStore,
+)
 from bazzite_scheduler.triggers import SyncProblem  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunSession,
@@ -98,6 +103,7 @@ class RunBridge:
         finished: FinishedCallback | None = None,
         post: Post = post_to_main_loop,
         run: Callable[..., RunOutcome] = start_run,
+        sync: Callable[[str | None], None] = lambda _id: None,
     ) -> None:
         self.registry = registry
         self.store = store
@@ -105,6 +111,7 @@ class RunBridge:
         self._finished = finished
         self._post = post
         self._run = run
+        self._sync = sync
         self.sessions: dict[str, RunSession] = {}
         self._controls: dict[str, RunControl] = {}
 
@@ -114,10 +121,38 @@ class RunBridge:
             self.sessions[workflow_id] = RunSession()
         return self.sessions[workflow_id]
 
+    def needs_review(self, workflow_id: str) -> bool:
+        """True when the stored workflow is not trusted; a file that cannot be read is left to the run to report."""
+        try:
+            return self.store.load(workflow_id).trust is Trust.UNTRUSTED
+        except WorkflowLoadError, WorkflowNotFound:
+            return False
+
+    def trust(self, workflow_id: str, reviewed: Workflow) -> Workflow:
+        """Mark the stored workflow trusted after a confirmed review, then resync its triggers (FR-059).
+
+        Only the explicit Trust button of the review dialog gets here. What was reviewed must still be what is stored,
+        or the file changed under the dialog and nothing is trusted.
+        """
+        stored = self.store.load(workflow_id)
+        same = replace(
+            stored,
+            trust=reviewed.trust,
+            modified=reviewed.modified,
+            trigger=replace(stored.trigger, enabled=reviewed.trigger.enabled),
+        )
+        if same != reviewed:
+            raise ValueError(
+                "The workflow changed on disk while it was being reviewed. Review it again."
+            )
+        self.store.set_trust(workflow_id)
+        self._sync(workflow_id)
+        return self.store.load(workflow_id)
+
     def start(self, workflow_id: str, *, step: bool = False) -> bool:
-        """Begin a run on a daemon thread; False when this workflow already has a run of this editor."""
+        """Begin a run on a daemon thread; False when this workflow already has a run of this editor or needs a review."""
         session = self.session(workflow_id)
-        if session.state is not UiRunState.IDLE:
+        if session.state is not UiRunState.IDLE or self.needs_review(workflow_id):
             return False
         control = RunControl()
         if step:
