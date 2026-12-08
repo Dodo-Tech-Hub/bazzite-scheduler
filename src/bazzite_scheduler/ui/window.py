@@ -435,20 +435,27 @@ class MainWindow(Adw.ApplicationWindow):
     def write_export(self, workflow_id: str, file: Gio.File) -> None:
         """Write the export bytes (the raw file for one that cannot be opened) without blocking the window (R17)."""
         done_text = "Workflow exported"
+        raw = False
         try:
             try:
                 data = self.store.export_bytes(workflow_id, self.registry)
             except WorkflowLoadError:
                 data = self.store.raw_bytes(workflow_id)
                 done_text = RAW_EXPORT_TEXT
+                raw = True
         except (WorkflowNotFound, OSError) as error:
             self.toast(f"The workflow could not be exported: {error}")
             return
 
-        self.write_bytes(file, data, done_text)
+        # The raw file may still hold secret values, so only its owner may read the copy.
+        self.write_bytes(file, data, done_text, private=raw)
 
     def write_bytes(
-        self, file: Gio.File, data: bytes, done_text: str = "Workflow exported"
+        self,
+        file: Gio.File,
+        data: bytes,
+        done_text: str = "Workflow exported",
+        private: bool = False,
     ) -> None:
         def done(source: Gio.File, result: Gio.AsyncResult) -> None:
             try:
@@ -458,9 +465,10 @@ class MainWindow(Adw.ApplicationWindow):
             else:
                 self.toast(done_text)
 
-        file.replace_contents_async(
-            data, None, False, Gio.FileCreateFlags.REPLACE_DESTINATION, None, done
-        )
+        flags = Gio.FileCreateFlags.REPLACE_DESTINATION
+        if private:
+            flags |= Gio.FileCreateFlags.PRIVATE
+        file.replace_contents_async(data, None, False, flags, None, done)
 
     def import_data(self, data: bytes) -> None:
         """Store an untrusted copy and open it; nothing runs and no trigger turns on (FR-009)."""

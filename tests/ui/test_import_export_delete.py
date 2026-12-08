@@ -82,6 +82,7 @@ def test_export_of_a_file_that_cannot_open_is_the_raw_file(
         10.0,
     )
     assert target.read_bytes() == raw
+    assert target.stat().st_mode & 0o777 == 0o600
 
 
 def test_import_adds_a_needs_review_workflow_and_opens_it(
