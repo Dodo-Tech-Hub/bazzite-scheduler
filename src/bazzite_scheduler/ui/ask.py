@@ -11,7 +11,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, Gio, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.questions import Answer, Question  # noqa: E402
 
@@ -91,7 +91,7 @@ def run(data: dict[str, Any]) -> int:
         return 3
     dialog = _Dialog(question)
     application = Adw.Application(
-        application_id=APP_ID, flags=Adw.ApplicationFlags.NON_UNIQUE
+        application_id=APP_ID, flags=Gio.ApplicationFlags.NON_UNIQUE
     )
     application.connect("activate", dialog.show)
     application.run([])
