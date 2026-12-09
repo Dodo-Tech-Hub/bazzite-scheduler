@@ -11,7 +11,10 @@ from tests.unit.builders import make_workflow
 
 
 def test_types_holds_only_manual() -> None:
-    assert [t.type for t in types.TYPES] == [WorkflowType.MANUAL]
+    assert [t.type for t in types.TYPES] == [
+        WorkflowType.MANUAL,
+        WorkflowType.SCHEDULED,
+    ]
     assert types.TYPES[0] is types.MANUAL
 
 

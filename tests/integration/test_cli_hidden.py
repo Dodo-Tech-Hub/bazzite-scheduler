@@ -41,15 +41,15 @@ class Hooks:
         return self.starts < self.rounds
 
 
-def records() -> list[dict[str, object]]:
-    folder = state_home() / "runs" / WORKFLOW
+def records(workflow_id: str = WORKFLOW) -> list[dict[str, object]]:
+    folder = state_home() / "runs" / workflow_id
     return [json.loads(p.read_text()) for p in sorted(folder.glob("*.json"))]
 
 
 def test_hidden_commands_are_not_in_help() -> None:
     lines = run_cli("--help").stdout.splitlines()
     listed = [line.split()[0] for line in lines if line.startswith("    ")]
-    assert listed == ["run", "stop", "list"]
+    assert listed == ["run", "stop", "list", "schedules"]
 
 
 @pytest.mark.parametrize("command", ["ask", "notify"])
@@ -83,12 +83,12 @@ def test_a_build_without_ui_exits_3_with_one_line(
 
 
 def test_trigger_names_are_validated_and_recorded() -> None:
-    install_fixture("emit-a-b.json")
-    bad = run_cli("run", WORKFLOW, "--trigger", "Cron")
+    workflow_id = install_fixture("scheduled_daily.json")
+    bad = run_cli("run", workflow_id, "--trigger", "Cron")
     assert bad.returncode == 2
-    good = run_cli("run", WORKFLOW, "--trigger", "Schedule")
+    good = run_cli("run", workflow_id, "--trigger", "Schedule")
     assert good.returncode == 0
-    assert records()[-1]["trigger"] == "Schedule"
+    assert records(workflow_id)[-1]["trigger"] == "Schedule"
 
 
 def test_event_needs_a_token_and_only_event_takes_one() -> None:

@@ -41,6 +41,7 @@ from bazzite_scheduler.ui.model.variables import VariablesModel  # noqa: E402
 from bazzite_scheduler.ui.review_dialog import ReviewDialog  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import RunBridge  # noqa: E402
 from bazzite_scheduler.ui.run_dialogs import ShowWhenRunDialog  # noqa: E402
+from bazzite_scheduler.ui.run_history import RunHistory  # noqa: E402
 from bazzite_scheduler.ui.setting_rows import insert_into_last_focused  # noqa: E402
 from bazzite_scheduler.ui.status_line import StatusBar  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, type_title  # noqa: E402
@@ -52,6 +53,10 @@ UNTRUSTED_TEXT = "This workflow came from a file. Review what it does before it 
 MENU = (
     (("New Workflow", "app.new"), ("Import", "app.import"), ("Export", "win.export")),
     (("Change Type", "win.change-type"), ("Show Log Pane", "win.toggle-bottom-pane")),
+    (
+        ("Repair Schedules", "app.repair-schedules"),
+        ("Remove All Schedules", "app.remove-all-schedules"),
+    ),
     (("Keyboard Shortcuts", "app.shortcuts"), ("About Bazzite Scheduler", "app.about")),
 )
 
@@ -205,6 +210,8 @@ class EditorPage(Adw.NavigationPage):
         self.bottom_stack = Adw.ViewStack()
         self.bottom_stack.set_name("bottom-stack")
         self.bottom_stack.add_titled(self.log_pane, "log", "Log")
+        self.history_pane = RunHistory(list_records, self.show_run)
+        self.bottom_stack.add_titled(self.history_pane, "history", "History")
         self.variables_pane = VariablesPane(self.variables_model)
         self.bottom_stack.add_titled(self.variables_pane, "variables", "Variables")
         self.bottom = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -329,6 +336,8 @@ class EditorPage(Adw.NavigationPage):
 
     def _document_changed(self) -> None:
         self.variables_pane.set_editable(not self.document.read_only)
+        if (header := self.canvas.schedule_header()) is not None:
+            header.refresh()
         self._refresh_status()
         self.banner.set_revealed(self.document.workflow.trust is Trust.UNTRUSTED)
         self._update_save_banner()
@@ -583,6 +592,7 @@ class EditorPage(Adw.NavigationPage):
         self.document.set_read_only(not session.buttons().editable)
         self._refresh_status()
         self.log_pane.refresh()
+        self.history_pane.refresh()
         self._sync_question()
         self._announce_changes()
         self.run_state_changed()
@@ -643,6 +653,7 @@ class EditorPage(Adw.NavigationPage):
     def show_run(self, run_id: str) -> None:
         """Show that run's log (a notification button)."""
         self.log_pane.show_run(run_id)
+        self.bottom_stack.set_visible_child_name("log")
         self.set_bottom_pane_shown(True)
 
     def shown_log_text(self) -> str:
@@ -731,6 +742,8 @@ class EditorPage(Adw.NavigationPage):
             self._merge_timer = 0
         for unsubscribe in self._unsubscribes:
             unsubscribe()
+        if (header := self.canvas.schedule_header()) is not None:
+            header.close()
         self.model.close()
         self.autosave.close()
 

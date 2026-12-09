@@ -29,6 +29,8 @@ if TYPE_CHECKING:
 
 
 class IssueCode(StrEnum):
+    MISSING_SCHEDULE = "missing_schedule"
+    BAD_SCHEDULE = "bad_schedule"
     UNKNOWN_ACTION = "unknown_action"
     ACTION_TOO_NEW = "action_too_new"
     MISSING_SETTING = "missing_setting"

@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING
 
 from bazzite_scheduler.engine.model import Workflow, WorkflowType
 from bazzite_scheduler.engine.registry import Registry
+from bazzite_scheduler.triggers.schedule import review_line
 from bazzite_scheduler.ui.model.document import Edit, WorkflowDocument
 
 if TYPE_CHECKING:
@@ -47,7 +48,24 @@ MANUAL = TypeSupport(
     ),
 )
 
-TYPES: list[TypeSupport] = [MANUAL]
+
+def _schedule_header(context: EditorContext) -> Gtk.Widget:
+    from bazzite_scheduler.ui.schedule_header import ScheduleHeader
+
+    return ScheduleHeader(context)
+
+
+SCHEDULED = TypeSupport(
+    type=WorkflowType.SCHEDULED,
+    title="Scheduled",
+    icon_name="alarm-symbolic",
+    tile_summary="Runs at times you choose.",
+    tile_description="Run a workflow at a set time, when you log in, or after the computer starts.",
+    header=_schedule_header,
+    row_status=review_line,
+)
+
+TYPES: list[TypeSupport] = [MANUAL, SCHEDULED]
 
 
 def support_for(workflow_type: WorkflowType) -> TypeSupport | None:
@@ -64,4 +82,4 @@ def type_status(workflow: Workflow) -> str | None:
     return support.row_status(workflow) if support else None
 
 
-__all__ = ["MANUAL", "TYPES", "EditorContext", "TypeSupport"]
+__all__ = ["MANUAL", "SCHEDULED", "TYPES", "EditorContext", "TypeSupport"]

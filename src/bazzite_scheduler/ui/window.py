@@ -14,6 +14,7 @@ gi.require_version("Adw", "1")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Adw, Gdk, Gio, GLib, GObject, Gtk  # noqa: E402
 
+from bazzite_scheduler.engine.launch import StopResult  # noqa: E402
 from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow, WorkflowType  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
@@ -24,6 +25,7 @@ from bazzite_scheduler.storage.workflows import (  # noqa: E402
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers.unit_sync import WorkflowStatus  # noqa: E402
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.editor_page import EditorPage  # noqa: E402
 from bazzite_scheduler.ui.model.document import (  # noqa: E402
@@ -31,6 +33,7 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
     ChangeType,
     RenameWorkflow,
     WorkflowDocument,
+    trigger_defaults,
 )
 from bazzite_scheduler.ui.model.run_session import RunOrigin, UiRunState  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import Poller, RunBridge  # noqa: E402
@@ -110,6 +113,7 @@ class MainWindow(Adw.ApplicationWindow):
         registry: Registry,
         sync: Callable[[str | None], None],
         bridge: RunBridge,
+        refresh_schedule_status: Callable[[], None] = lambda: None,
     ) -> None:
         super().__init__(application=application, title="Bazzite Scheduler")
         self.set_name("main-window")
@@ -117,6 +121,8 @@ class MainWindow(Adw.ApplicationWindow):
         self.store = store
         self.registry = registry
         self._sync = sync
+        self._refresh_schedule_status = refresh_schedule_status
+        self._schedule_rows: dict[str, WorkflowStatus] = {}
         self.bridge = bridge
         self.editor: EditorPage | None = None
         self.closing = False
@@ -148,6 +154,9 @@ class MainWindow(Adw.ApplicationWindow):
                 self.rename_workflow,
                 self.export_workflow,
                 self.confirm_delete,
+                self.edit_schedule,
+                self.toggle_schedule,
+                self.bridge.stop_elsewhere,
             ),
         )
         self.navigation.add(self.start_page)
@@ -221,6 +230,53 @@ class MainWindow(Adw.ApplicationWindow):
         else:
             self._poll_external_run(editor)
             editor.autosave.check_disk()
+            if editor.bottom_stack.get_visible_child_name() == "history":
+                editor.history_pane.refresh()
+        self._refresh_schedule_status()
+
+    def set_schedule_status(
+        self, rows: list[WorkflowStatus], needs_repair: bool
+    ) -> None:
+        self._schedule_rows = {row.workflow_id: row for row in rows}
+        self.start_page.set_schedule_status(rows, needs_repair)
+        self._update_schedule_header()
+
+    def _update_schedule_header(self) -> None:
+        editor = self.editor
+        if (
+            editor is not None
+            and (header := editor.canvas.schedule_header()) is not None
+        ):
+            header.set_status(self._schedule_rows.get(editor.document.workflow.id))
+
+    def edit_schedule(self, workflow_id: str) -> None:
+        self.open_workflow(workflow_id)
+        editor = self.editor
+        if (
+            editor is not None
+            and editor.document.workflow.id == workflow_id
+            and (header := editor.canvas.schedule_header()) is not None
+        ):
+            editor.canvas.get_vadjustment().set_value(0)
+            header.expand()
+
+    def toggle_schedule(self, workflow_id: str, enabled: bool) -> None:
+        try:
+            workflow = self.store.load(workflow_id)
+            if (
+                workflow.type is not WorkflowType.SCHEDULED
+                or workflow.trust is Trust.UNTRUSTED
+            ):
+                return
+            if enabled and workflow.trigger.schedule is None:
+                self.edit_schedule(workflow_id)
+                return
+            self.store.update_fields(workflow_id, enabled=enabled)
+        except (WorkflowLoadError, WorkflowNotFound, OSError) as error:
+            self.toast(f"The schedule could not be changed: {error}")
+            return
+        self._sync(workflow_id)
+        self.start_page.refresh(True)
 
     def _poll_external_run(self, editor: EditorPage) -> None:
         """A run of the open workflow started or ended in another process (R8, T191)."""
@@ -338,7 +394,11 @@ class MainWindow(Adw.ApplicationWindow):
     def create_workflow(self, workflow_type: WorkflowType) -> None:
         """Save an empty trusted workflow and open it with the name field focused (FR-013)."""
         workflow = Workflow(
-            id=str(uuid.uuid4()), name=UNTITLED, type=workflow_type, trust=Trust.TRUSTED
+            id=str(uuid.uuid4()),
+            name=UNTITLED,
+            type=workflow_type,
+            trust=Trust.TRUSTED,
+            trigger=trigger_defaults(workflow_type, Trust.TRUSTED),
         )
         try:
             self.store.save(workflow)
@@ -387,6 +447,7 @@ class MainWindow(Adw.ApplicationWindow):
         self.editor.run_state_changed = self._sync_actions
         self._apply_size_state(self.editor)
         self.navigation.push(self.editor)
+        self._update_schedule_header()
         self._poll_external_run(self.editor)
         self._sync_actions()
         if focus_name:
@@ -536,7 +597,32 @@ class MainWindow(Adw.ApplicationWindow):
         dialog.present(self)
 
     def delete_workflow(self, workflow_id: str) -> None:
-        """Remove the file, its run records, and its triggers (FR-007)."""
+        """Stop an active run before deleting its files and trigger units."""
+        if self._active(workflow_id):
+            try:
+                workflow = self.store.load(workflow_id)
+                if workflow.type is WorkflowType.SCHEDULED and workflow.trigger.enabled:
+                    self.store.update_fields(workflow_id, enabled=False)
+                    self._sync(workflow_id)
+            except WorkflowLoadError:
+                pass
+            except (WorkflowNotFound, OSError) as error:
+                self.toast(f"The workflow could not be deleted: {error}")
+                return
+
+            def stopped(result: StopResult) -> None:
+                if result is StopResult.STILL_RUNNING:
+                    self.toast(
+                        "The workflow could not be stopped. Try deleting it again after it ends."
+                    )
+                else:
+                    self._delete_stopped_workflow(workflow_id)
+
+            self.bridge.stop_elsewhere(workflow_id, stopped)
+            return
+        self._delete_stopped_workflow(workflow_id)
+
+    def _delete_stopped_workflow(self, workflow_id: str) -> None:
         try:
             self.store.delete(workflow_id)
         except (WorkflowNotFound, OSError) as error:

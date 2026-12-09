@@ -36,6 +36,7 @@ class StartRow:
     type_status: str | None
     needs_review: bool
     error: str | None = None
+    schedule_enabled: bool | None = None
 
 
 def _sort_key(row: StartRow) -> float:
@@ -110,6 +111,9 @@ class StartListModel:
                     _result(item.id, active, latest),
                     self._type_status(workflow),
                     workflow.trust is Trust.UNTRUSTED,
+                    schedule_enabled=bool(workflow.trigger.enabled)
+                    if workflow.type is WorkflowType.SCHEDULED
+                    else None,
                 )
             )
         good.sort(key=_sort_key, reverse=True)

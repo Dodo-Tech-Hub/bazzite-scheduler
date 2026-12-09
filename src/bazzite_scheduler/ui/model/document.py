@@ -9,12 +9,15 @@ from typing import Literal, Protocol
 from bazzite_scheduler.engine.model import (
     Action,
     SettingValue,
+    TriggerSettings,
+    Trust,
     Variable,
     Workflow,
     WorkflowType,
 )
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
+from bazzite_scheduler.triggers.schedule import default_schedule, serialize_schedule
 
 UNTITLED = "Untitled Workflow"
 MAX_NAME = 100
@@ -232,7 +235,7 @@ class RenameWorkflow:
 
 @dataclass(frozen=True)
 class ChangeType:
-    """Replace the workflow type and nothing else; the actions and variables stay (FR-014)."""
+    """Replace the workflow type and its trigger settings (004 FR-035)."""
 
     type: WorkflowType
 
@@ -241,7 +244,35 @@ class ChangeType:
         return None
 
     def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
-        return replace(workflow, type=self.type)
+        if self.type is workflow.type:
+            return workflow
+        return replace(
+            workflow,
+            type=self.type,
+            trigger=trigger_defaults(self.type, workflow.trust),
+        )
+
+
+def trigger_defaults(workflow_type: WorkflowType, trust: Trust) -> TriggerSettings:
+    if workflow_type is WorkflowType.SCHEDULED:
+        return TriggerSettings(
+            enabled=trust is Trust.TRUSTED,
+            notify_on_failure=True,
+            schedule=serialize_schedule(default_schedule()),
+        )
+    return TriggerSettings()
+
+
+@dataclass(frozen=True)
+class SetTriggerSettings:
+    trigger: TriggerSettings
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        return replace(workflow, trigger=self.trigger)
 
 
 NAME_RULE = "Use letters, digits, and underscores, starting with a letter (at most 64 characters)."

@@ -23,7 +23,7 @@ def test_new_shows_only_the_manual_tile(
     picker = open_picker(app, window, wait_idle)
     assert picker.get_name() == "type-picker"
     assert find(picker, "type-tile-manual") is not None
-    assert find(picker, "type-tile-scheduled") is None
+    assert find(picker, "type-tile-scheduled") is not None
     tile = find(picker, "type-tile-manual")
     assert tile.get_active()
     assert "A manual workflow" in find(picker, "type-description").get_label()

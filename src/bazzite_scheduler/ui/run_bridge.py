@@ -21,7 +21,6 @@ from bazzite_scheduler.engine.launch import (  # noqa: E402
     RunOutcome,
     StopResult,
     start_run,
-    stop_run,
 )
 from bazzite_scheduler.engine.model import (  # noqa: E402
     Reason,
@@ -45,6 +44,7 @@ from bazzite_scheduler.storage.workflows import (  # noqa: E402
     WorkflowStore,
 )
 from bazzite_scheduler.triggers import SyncProblem  # noqa: E402
+from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunSession,
     UiRunState,
@@ -63,17 +63,27 @@ class TriggerSyncer:
     ) -> None:
         self._load_all = load_all
         self._on_problems = on_problems
-        self._queue: queue.Queue[str | None] = queue.Queue()
+        self._queue: queue.Queue[Callable[[], None]] = queue.Queue()
         self._thread: threading.Thread | None = None
         self._lock = threading.Lock()
 
     def sync_triggers(self, only: str | None = None) -> None:
         """Reconcile every trigger family with all stored workflows; `only` limits the work to one workflow id."""
+
+        def sync() -> None:
+            problems = triggers.sync_all(self._load_all(), only)
+            if self._on_problems is not None:
+                self._on_problems(problems)
+
+        self.submit(sync)
+
+    def submit(self, work: Callable[[], None]) -> None:
+        """Serialize work that reads or changes the same units."""
         with self._lock:
             if self._thread is None:
                 self._thread = threading.Thread(target=self._work, daemon=True)
                 self._thread.start()
-        self._queue.put(only)
+        self._queue.put(work)
 
     def wait(self, timeout: float | None = None) -> bool:
         """Block until every request so far is done (tests, and before the app quits); False when `timeout` seconds passed first."""
@@ -89,13 +99,10 @@ class TriggerSyncer:
 
     def _work(self) -> None:
         while True:
-            only = self._queue.get()
+            work = self._queue.get()
             try:
-                # ponytail: a failed sync is dropped silently, show a toast once 004 makes syncing visible.
                 with contextlib.suppress(Exception):
-                    problems = triggers.sync_all(self._load_all(), only)
-                    if self._on_problems is not None:
-                        self._on_problems(problems)
+                    work()
             finally:
                 self._queue.task_done()
 
@@ -130,7 +137,7 @@ class RunBridge:
         run: Callable[..., RunOutcome] = start_run,
         sync: Callable[[str | None], None] = lambda _id: None,
         refused: Callable[[str], None] = lambda _id: None,
-        stop: Callable[[str], StopResult] = stop_run,
+        stop: Callable[[str], StopResult] = stop_with_schedule_fallback,
     ) -> None:
         self.registry = registry
         self.store = store
