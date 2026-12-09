@@ -365,7 +365,7 @@ With "Skip the new run", a run longer than the interval gives one skipped record
 
 - [ ] T158 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every failure in the files this feature touches.
 - [ ] T159 Confirm the architecture test (`tests/unit/test_architecture.py`) passes: no `gi` import in `triggers` or `storage`, no process started outside `host/bridge.py`, and `engine` imports nothing from `triggers`.
-- [ ] T160 [P] Review unit rendering and the Advanced expression pattern with the vendored security audit skill in guidance mode (`.claude/skills/security-audit/`, `AGENTS.md`) and fix confirmed findings in `src/bazzite_scheduler/triggers/units.py`.
+- [ ] T160 [P] Review unit rendering and the Advanced expression pattern with the vendored security audit skill in guidance mode (`.agents/skills/security-audit/`, `AGENTS.md`) and fix confirmed findings in `src/bazzite_scheduler/triggers/units.py`.
 - [ ] T161 [P] Confirm the "Removing schedules" section of `README.md` matches `contracts/units.md` "Manual removal" and `schedules remove-all`.
 - [ ] T162 [Bazzite] Run quickstart part B3 (journal lines for quiet ends and missing workflow, diagnostics section matches `systemctl --user list-timers --all 'bazzite-scheduler-*'`) and record the result.
 - [ ] T163 [Bazzite] Time the header preview (target 0.5 s after the last keystroke), the Schedule start check overhead (target 0.1 s), and the app-start status check for 50 workflows (target 1 s) on the test machine and record the numbers.
