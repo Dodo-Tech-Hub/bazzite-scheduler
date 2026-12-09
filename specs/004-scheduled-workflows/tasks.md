@@ -74,6 +74,8 @@ Fill in by the spike tasks above.
 Do not start Phase 2 until the first entry says "S10 holds".
 
 - S10 (extra start after a long run): not checked yet.
+- Open design issue for T081 and T087 (FR-018, FR-021): a one-minute calendar always has a tick inside the two-minute grace window. If the 12:00 run ends at 12:02:30, the current S10 decision order labels an immediate restart on time before it checks overlap. T001 tests whether systemd restarts the service; it cannot prove the runner classifies that restart correctly.
+- Acceptance for the overlap classifier: with the above timeline, Skip records one already_running result and Queue starts one follow-up run. After the pending occurrence is consumed, an ordinary later tick with no active run starts normally in either mode. Exercise both histories with a fake clock and verify the Skip case on the installed Flatpak.
 - S8 (`clean --what=state`): not checked yet.
 - S3 (service state and stop): not checked yet.
 - S5 (`next` of an elapsed Once timer): not checked yet.
