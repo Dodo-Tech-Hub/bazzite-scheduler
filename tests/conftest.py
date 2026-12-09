@@ -1,9 +1,19 @@
 """Shared fixtures: every test gets its own XDG and home folders."""
 
+import os
 from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+
+
+def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
+    if os.environ.get("BAZZITE_TESTS") == "1":
+        return
+    skip = pytest.mark.skip(reason="Set BAZZITE_TESTS=1 on the Bazzite test machine")
+    for item in items:
+        if item.get_closest_marker("bazzite") or item.get_closest_marker("gamingmode"):
+            item.add_marker(skip)
 
 
 @pytest.fixture(autouse=True)

@@ -58,14 +58,14 @@ Revisit research S10, `contracts/schedules-api.md` hooks, and the spec with the 
 - [ ] T005 [Bazzite] Spike S5 random delay: add `RandomizedDelaySec=2min` to a throwaway calendar timer and record in "Spike results" whether `next` in `list-timers --output=json` already includes the random offset.
 - [ ] T006 [Bazzite] Capture `list-timers --all --output=json` and `show --timestamp=unix -p Id,ActiveState,SubState,UnitFileState,NextElapseUSecRealtime,LastTriggerUSec,Result` output of the throwaway units into `tests/fixtures/systemd/list_timers.json` and `tests/fixtures/systemd/show_timer.txt`.
 - [ ] T007 [Bazzite] Remove every throwaway `bs-spike-*` unit and symlink from `~/.config/systemd/user/` on the test machine (`disable --now`, delete, `daemon-reload`) and confirm `ls ~/.config/systemd/user/` shows no `bs-spike-*` file.
-- [ ] T008 [P] [Bazzite] Capture read-only `LC_ALL=C systemd-analyze calendar` output (valid with `--iterations=3`, never-runs `*-02-30 08:00`, invalid with Hint line, host in UTC with `TZ=UTC`, and one with `--base-time=@<epoch>`) into `tests/fixtures/systemd/analyze_valid.txt`, `analyze_never.txt`, `analyze_invalid.txt`, `analyze_utc.txt`, and `analyze_base_time.txt`.
-- [ ] T009 [P] Add `--filesystem=xdg-config/systemd/user:create` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (FR-047, no other permission).
-- [ ] T010 [P] Register the pytest markers `bazzite` and `gamingmode` in `pyproject.toml`, skipped unless `BAZZITE_TESTS=1` is set, so unit runs on macOS stay green.
-- [ ] T011 [P] Add the fake host bridge (scripted `HostResult` per argv, records every `HostCommand`) and a fake clock in `tests/unit/triggers/fakes.py`.
-- [ ] T012 [P] Add fixtures for a temp unit folder, a temp state folder, and a patched `systemd_user_unit_dir()` in `tests/unit/triggers/conftest.py`.
-- [ ] T013 [P] Add a valid Scheduled workflow fixture (daily 08:00, trusted) in `tests/fixtures/workflows/v1/scheduled_daily.json`.
-- [ ] T014 [P] Add a Scheduled workflow fixture with `trigger: {}` in `tests/fixtures/workflows/v1/scheduled_empty_trigger.json`.
-- [ ] T015 [P] Add a skipped run record fixture with reason `on_battery` in `tests/fixtures/runs/v1/skipped_on_battery.json`.
+- [x] T008 [P] [Bazzite] Capture read-only `LC_ALL=C systemd-analyze calendar` output (valid with `--iterations=3`, never-runs `*-02-30 08:00`, invalid with Hint line, host in UTC with `TZ=UTC`, and one with `--base-time=@<epoch>`) into `tests/fixtures/systemd/analyze_valid.txt`, `analyze_never.txt`, `analyze_invalid.txt`, `analyze_utc.txt`, and `analyze_base_time.txt`.
+- [x] T009 [P] Add `--filesystem=xdg-config/systemd/user:create` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml` (FR-047, no other permission).
+- [x] T010 [P] Register the pytest markers `bazzite` and `gamingmode` in `pyproject.toml`, skipped unless `BAZZITE_TESTS=1` is set, so unit runs on macOS stay green.
+- [x] T011 [P] Add the fake host bridge (scripted `HostResult` per argv, records every `HostCommand`) and a fake clock in `tests/unit/triggers/fakes.py`.
+- [x] T012 [P] Add fixtures for a temp unit folder, a temp state folder, and a patched `systemd_user_unit_dir()` in `tests/unit/triggers/conftest.py`.
+- [x] T013 [P] Add a valid Scheduled workflow fixture (daily 08:00, trusted) in `tests/fixtures/workflows/v1/scheduled_daily.json`.
+- [x] T014 [P] Add a Scheduled workflow fixture with `trigger: {}` in `tests/fixtures/workflows/v1/scheduled_empty_trigger.json`.
+- [x] T015 (superseded by 007 under A17; no 004 fixture) [P] Add a skipped run record fixture with reason `on_battery` in `tests/fixtures/runs/v1/skipped_on_battery.json`.
 - [ ] T016 [P] Add fake `/sys/class/power_supply` trees (desktop with none, laptop on AC, laptop discharging, handheld on battery with a gamepad battery of `scope=Device` charging) under `tests/fixtures/power_supply/`.
 
 ### Spike results
