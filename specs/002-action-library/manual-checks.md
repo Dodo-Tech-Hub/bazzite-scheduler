@@ -1,6 +1,6 @@
 # Manual checks for 002 (hand-off to the machine sessions)
 
-These are the tasks the container could not run. Run one section per machine, in a Claude session started on that machine. Do not change tests or code to make a check pass: report the failure instead. Task ids are from [tasks.md](tasks.md); steps come from [quickstart.md](quickstart.md).
+These are the tasks the container could not run. Run one section per machine, in a Claude session started on that machine. The app targets Bazzite only, so every check runs on a Bazzite machine. Do not change tests or code to make a check pass: report the failure instead. Task ids are from [tasks.md](tasks.md); steps come from [quickstart.md](quickstart.md).
 
 Rules for the session on each machine:
 
@@ -29,19 +29,19 @@ Ids are fixed: `c3d4e5f6-0002-4000-8000-0000000000NN` with NN = 01 us1-backup, 0
 
 Known differences from quickstart text: the cycle error reads `"Cycle B" would run "<id>" again, which starts a loop.` (not "This workflow calls itself."), and use `render` instead of running a fixture file by path.
 
-## Machine 1: macOS (task T107)
+## Machine 1: Bazzite distrobox, no display (task T107)
 
-Use a throw-away home folder so nothing real is touched: `export HOME=$(mktemp -d)` (also set `XDG_DATA_HOME`, `XDG_STATE_HOME` to folders under it, and run `uv` with the real `UV_CACHE_DIR` if needed).
+Run inside the distrobox on the Bazzite test machine. Use a throw-away home folder so nothing real is touched: `export HOME=$(mktemp -d)` (also set `XDG_DATA_HOME` and `XDG_STATE_HOME` to folders under it, and keep `UV_CACHE_DIR` pointing at the real cache).
 
 - A1: `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy`.
 - A2 back up saves: render `us1-backup us1-missing`; create `$HOME/Saves` with three `.sav` files; run `us1-backup` twice; expect `saves.zip` then `saves (2).zip`, the first unchanged, 3 files inside, a notification warning but exit 0. Then run `us1-missing`: exit 1, message names the missing path.
-- A3 trash: render `us2-cleanup`; make `$HOME/Downloads` with two 40-day-old files and one 10-day-old file (`touch -t $(date -v-40d +%Y%m%d0000) ...`); run; expect the old two in `$XDG_DATA_HOME/Trash/files` with `.trashinfo`, the new one left; second run exits 0.
+- A3 trash: render `us2-cleanup`; make `$HOME/Downloads` with two 40-day-old files and one 10-day-old file (`touch -t $(date -d '-40 days' +%Y%m%d0000) ...`); run; expect the old two in `$XDG_DATA_HOME/Trash/files` with `.trashinfo`, the new one left; second run exits 0.
 - A4 hostile names: render `us4-args us4-exit3`; create `a b.txt` and `x;rm -rf ~.txt` in `$HOME`; run `us4-args`: stdout is exactly the two paths. `us4-exit3`: exit 1, "status 3", `oops` in the run record.
 - A5 flow: render `us5-child us5-variables us5-loop3 us5-self us5-cycle-a us5-cycle-b us5-pause` (create `$HOME/a.txt`, `$HOME/b.txt` first). Expect: variables output equals the original list, record has `Rename child`; loop3 record has `Pass 2` and `Pass 3`; self exits 3; cycle-a exits 1 with the loop message; pause stopped by `stop <id>` exits 4 within 1 s.
 - A6 stop: `truncate -s 2G $HOME/big.bin`; render `stop-copy stop-archive`; start each in the background, stop after 1 s; expect exit 4 within 2 s and no `.bs-part-` file under `$HOME`.
 - Report the level reached for part A as "tested" or list what failed. Tick T107 when A1 to A6 all passed.
 
-## Machine 2: Bazzite GNOME (`ssh dodolab@dodolab`, tasks T029–T031, T045, T046, T066–T071, T084, T085, T099, T108)
+## Machine 2: Bazzite GNOME desktop (`ssh dodolab@dodolab`, tasks T029–T031, T045, T046, T066–T071, T084, T085, T099, T108)
 
 Build and install the Flatpak first ([quickstart](quickstart.md) part B intro). Run commands from the Bazzite desktop terminal for B3 and B4, not plain SSH.
 
