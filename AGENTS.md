@@ -33,6 +33,8 @@ Workflow, in order:
 8. `speckit-implement`: execute the tasks.
 9. `speckit-converge`: compare the codebase to the spec and add remaining work as tasks.
 
+Shared project skills and their resources live in `.agents/skills/`. The `.claude/skills` and `.codex/skills` symlinks point there. Invoke the analysis skill with `/speckit-analyze` in Claude Code or `$speckit-analyze` in Codex CLI.
+
 Command names differ slightly by agent (for example `/speckit-plan` in Claude Code, `/speckit.plan` in opencode).
 
 ### Spec status
@@ -142,7 +144,7 @@ flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler l
 
 ## Security review
 
-- Review written code with the Cloudflare security audit skill, vendored at `.claude/skills/security-audit/` from https://github.com/cloudflare/security-audit-skill (commit `c1c8a8c`). Update it by copying `skills/security-audit/` from a newer commit and naming the commit here.
+- Review written code with the Cloudflare security audit skill, vendored at `.agents/skills/security-audit/` from https://github.com/cloudflare/security-audit-skill (commit `c1c8a8c`). Update it by copying `skills/security-audit/` from a newer commit and naming the commit here.
 - Use guidance mode for reviews of a single change. Run a full audit before each release.
 - A full audit writes its output to `.security-audit/run-<N>` inside this repository (gitignored), never to the home directory. Summarize confirmed findings in the PR, never commit the raw run.
 - Feature 007 (event triggers and conditions) has its plan and tasks. Its host facts marked **[verify]** were not probed on the test machine; its tasks check them first (Phase 2). Decisions: `specs/analysis.md` A16, A17.
