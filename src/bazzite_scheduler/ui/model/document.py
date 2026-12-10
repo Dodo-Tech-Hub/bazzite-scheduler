@@ -9,12 +9,20 @@ from typing import Literal, Protocol
 from bazzite_scheduler.engine.model import (
     Action,
     SettingValue,
+    TriggerSettings,
+    Trust,
     Variable,
     Workflow,
     WorkflowType,
 )
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
+from bazzite_scheduler.storage.workflows import (
+    WorkflowLoadError,
+    WorkflowNotFound,
+    WorkflowStore,
+)
+from bazzite_scheduler.triggers.schedule import default_schedule, serialize_schedule
 
 UNTITLED = "Untitled Workflow"
 MAX_NAME = 100
@@ -232,7 +240,7 @@ class RenameWorkflow:
 
 @dataclass(frozen=True)
 class ChangeType:
-    """Replace the workflow type and nothing else; the actions and variables stay (FR-014)."""
+    """Replace the workflow type and its trigger settings (004 FR-035)."""
 
     type: WorkflowType
 
@@ -241,7 +249,35 @@ class ChangeType:
         return None
 
     def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
-        return replace(workflow, type=self.type)
+        if self.type is workflow.type:
+            return workflow
+        return replace(
+            workflow,
+            type=self.type,
+            trigger=trigger_defaults(self.type, workflow.trust),
+        )
+
+
+def trigger_defaults(workflow_type: WorkflowType, trust: Trust) -> TriggerSettings:
+    if workflow_type is WorkflowType.SCHEDULED:
+        return TriggerSettings(
+            enabled=trust is Trust.TRUSTED,
+            notify_on_failure=True,
+            schedule=serialize_schedule(default_schedule()),
+        )
+    return TriggerSettings()
+
+
+@dataclass(frozen=True)
+class SetTriggerSettings:
+    trigger: TriggerSettings
+
+    @property
+    def merge_key(self) -> MergeKey | None:
+        return None
+
+    def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
+        return replace(workflow, trigger=self.trigger)
 
 
 NAME_RULE = "Use letters, digits, and underscores, starting with a letter (at most 64 characters)."
@@ -478,6 +514,27 @@ class WorkflowDocument:
         self.dirty = False
         self.save_error = None
         self._notify()
+
+    def save(self, store: WorkflowStore, sync: Callable[[str], None]) -> bool:
+        """Save pending edits, preserving trust and schedule switches changed on disk."""
+        if not self.dirty:
+            return self.save_error is None
+        workflow_id = self.workflow.id
+        try:
+            try:
+                on_disk = store.load(workflow_id)
+            except WorkflowLoadError, WorkflowNotFound:
+                pass
+            else:
+                if on_disk.modified != self.saved_modified:
+                    self.merge_external(on_disk)
+            modified = store.save(self.workflow)
+        except (OSError, ValueError) as error:
+            self.mark_save_failed(str(getattr(error, "strerror", None) or error))
+            return False
+        self.mark_saved(modified)
+        sync(workflow_id)
+        return True
 
     def mark_save_failed(self, reason: str) -> None:
         self.save_error = reason

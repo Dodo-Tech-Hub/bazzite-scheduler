@@ -17,6 +17,8 @@ finish-args:
   - --socket=fallback-x11
   - --share=ipc
   - --device=dri
+  # 004 scheduled workflows
+  - --filesystem=xdg-config/systemd/user:create
 modules:
   - name: bazzite-scheduler
     buildsystem: simple

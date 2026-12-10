@@ -1,0 +1,5 @@
+  Original form: 08:00
+Normalized form: *-*-* 08:00:00
+    Next elapse: Tue 2026-12-08 08:00:00 +07
+       (in UTC): Tue 2026-12-08 01:00:00 UTC
+       From now: 1 day 8h ago

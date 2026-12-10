@@ -8,20 +8,21 @@ import pytest
 from bazzite_scheduler import triggers
 from bazzite_scheduler.engine.checks import Issue, IssueCode, check
 from bazzite_scheduler.engine.hooks import TypeRules
-from bazzite_scheduler.engine.model import Workflow, WorkflowType
+from bazzite_scheduler.engine.model import Trigger, Workflow, WorkflowType
 from bazzite_scheduler.engine.review import review_summary
 from bazzite_scheduler.triggers import SyncProblem, SyncReport, sync_all
 from tests.unit.builders import make_workflow
 from tests.unit.fake_actions import make_registry
 
 
-def test_registries_start_empty() -> None:
-    assert triggers.TRIGGER_HOOKS == {}
-    assert triggers.TYPE_RULES == {}
-    assert triggers.SYNCS == []
+def test_schedule_family_is_registered() -> None:
+    assert Trigger.SCHEDULE in triggers.TRIGGER_HOOKS
+    assert WorkflowType.SCHEDULED in triggers.TYPE_RULES
+    assert len(triggers.SYNCS) == 1
 
 
-def test_sync_all_with_no_family_calls_nothing() -> None:
+def test_sync_all_with_no_family_calls_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(triggers, "SYNCS", [])
     assert sync_all([make_workflow()], only=None) == []
 
 

@@ -6,7 +6,9 @@ a `TypeRules` per workflow type in `TYPE_RULES`, and its `sync` function in `SYN
 
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 
+from bazzite_scheduler.engine.checks import Issue
 from bazzite_scheduler.engine.hooks import TriggerHooks, TypeRules
 from bazzite_scheduler.engine.model import Trigger, Workflow, WorkflowType
 
@@ -26,10 +28,39 @@ class SyncReport:
 
 SyncFunction = Callable[[Sequence[Workflow], str | None], SyncReport]
 
+
+def _sync_schedules(workflows: Sequence[Workflow], only: str | None) -> SyncReport:
+    from bazzite_scheduler.triggers.unit_sync import sync
+
+    return sync(workflows, only)
+
+
+def _schedule_hooks() -> TriggerHooks:
+    from bazzite_scheduler.triggers.schedule_run import ScheduleRunHooks
+
+    return ScheduleRunHooks()
+
+
+def _check_schedule(workflow: Workflow, now: datetime) -> list[Issue]:
+    from bazzite_scheduler.triggers.schedule import check_workflow
+
+    return check_workflow(workflow)
+
+
+def _schedule_review(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.schedule import review_line
+
+    return review_line(workflow)
+
+
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
-TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {}
-TYPE_RULES: dict[WorkflowType, TypeRules] = {}
-SYNCS: list[SyncFunction] = []
+TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
+    Trigger.SCHEDULE: _schedule_hooks
+}
+TYPE_RULES: dict[WorkflowType, TypeRules] = {
+    WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),
+}
+SYNCS: list[SyncFunction] = [_sync_schedules]
 
 
 def sync_all(

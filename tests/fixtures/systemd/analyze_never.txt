@@ -1,0 +1,3 @@
+  Original form: *-02-30 08:00
+Normalized form: *-02-30 08:00:00
+    Next elapse: never

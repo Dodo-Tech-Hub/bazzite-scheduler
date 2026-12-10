@@ -1,0 +1,7 @@
+Id=bs-spike-delay.timer
+ActiveState=active
+SubState=waiting
+UnitFileState=enabled
+NextElapseUSecRealtime=@1796810409
+LastTriggerUSec=
+Result=success

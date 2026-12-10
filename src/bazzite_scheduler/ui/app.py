@@ -13,16 +13,22 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 from bazzite_scheduler.actions import load_registry  # noqa: E402
 from bazzite_scheduler.engine.launch import RunOutcome, StopResult, active_run  # noqa: E402
 from bazzite_scheduler.engine.model import Workflow, is_uuid  # noqa: E402
+from bazzite_scheduler.host.bridge import HostError  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow, WorkflowStore  # noqa: E402
+from bazzite_scheduler.triggers import SyncProblem, unit_sync  # noqa: E402
 from bazzite_scheduler.ui import notifications  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunOrigin,
     RunSession,
     UiRunState,
 )
-from bazzite_scheduler.ui.run_bridge import RunBridge, TriggerSyncer  # noqa: E402
+from bazzite_scheduler.ui.model.schedule_repair import (  # noqa: E402
+    needs_schedule_repair,
+    repair_result_text,
+)
+from bazzite_scheduler.ui.run_bridge import RunBridge, TriggerSyncer, post_to_main_loop  # noqa: E402
 from bazzite_scheduler.ui.window import MainWindow  # noqa: E402
 
 APP_ID = "io.github.dodotechhub.bazzitescheduler"
@@ -40,7 +46,10 @@ class Application(Adw.Application):
         self.runs = RunRecordStore()
         self.store = WorkflowStore(runs=self.runs)
         self.preferences = preferences.load()
-        self.syncer = TriggerSyncer(self._all_workflows)
+        self.schedule_rows: list[unit_sync.WorkflowStatus] = []
+        self.schedules_need_repair = False
+        self._status_pending = False
+        self.syncer = TriggerSyncer(self._all_workflows, self._schedule_synced)
         self.bridge = RunBridge(
             self.registry,
             self.store,
@@ -76,6 +85,12 @@ class Application(Adw.Application):
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", lambda *_: self.show_about())
         self.add_action(about)
+        repair = Gio.SimpleAction.new("repair-schedules", None)
+        repair.connect("activate", lambda *_: self._repair_schedules())
+        self.add_action(repair)
+        remove = Gio.SimpleAction.new("remove-all-schedules", None)
+        remove.connect("activate", lambda *_: self._confirm_remove_schedules())
+        self.add_action(remove)
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit_app())
         self.add_action(quit_action)
@@ -111,6 +126,98 @@ class Application(Adw.Application):
     def _on_startup(self, _app: Adw.Application) -> None:
         # Reconcile units with the stored workflows once per start, silently (001 research R26).
         self.syncer.sync_triggers(None)
+
+    def _read_schedule_status(self) -> tuple[list[unit_sync.WorkflowStatus], bool]:
+        try:
+            rows, orphans = unit_sync.status(self._all_workflows())
+        except HostError, OSError, ValueError:
+            return [], True
+        return rows, needs_schedule_repair(rows, orphans)
+
+    def _apply_schedule_status(
+        self, rows: list[unit_sync.WorkflowStatus], needs_repair: bool
+    ) -> None:
+        self.schedule_rows = rows
+        self.schedules_need_repair = needs_repair
+        if self.window is not None:
+            self.window.set_schedule_status(rows, needs_repair)
+
+    def _schedule_synced(self, _problems: list[SyncProblem]) -> None:
+        rows, needs_repair = self._read_schedule_status()
+        post_to_main_loop(lambda: self._apply_schedule_status(rows, needs_repair))
+
+    def refresh_schedule_status(self) -> None:
+        if self._status_pending:
+            return
+        self._status_pending = True
+
+        def work() -> None:
+            rows, needs_repair = self._read_schedule_status()
+
+            def apply() -> None:
+                self._status_pending = False
+                self._apply_schedule_status(rows, needs_repair)
+
+            post_to_main_loop(apply)
+
+        self.syncer.submit(work)
+
+    def _repair_schedules(self) -> None:
+        def work() -> None:
+            report = unit_sync.sync(self._all_workflows())
+            rows, needs_repair = self._read_schedule_status()
+
+            def apply() -> None:
+                failed = needs_repair or bool(report.problems)
+                self._apply_schedule_status(rows, failed)
+                if self.window is not None:
+                    self.window.toast(repair_result_text(bool(report.changes), failed))
+
+            post_to_main_loop(apply)
+
+        self.syncer.submit(work)
+
+    def _confirm_remove_schedules(self) -> None:
+        window = self.window
+        if window is None:
+            return
+        dialog = Adw.AlertDialog(
+            heading="Remove all schedules?",
+            body="Scheduled runs stop being automatic. Your workflows and run history are kept.",
+        )
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("remove", "Remove All Schedules")
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.set_close_response("cancel")
+
+        def respond(_dialog: Adw.AlertDialog, response: str) -> None:
+            if response != "remove":
+                return
+            if window.editor is not None and not window.editor.autosave.flush():
+                window.toast("Save the open workflow before removing schedules.")
+                return
+            self.syncer.submit(self._remove_schedules)
+
+        dialog.connect("response", respond)
+        dialog.present(window)
+
+    def _remove_schedules(self) -> None:
+        report = unit_sync.remove_all(self.store)
+        rows, needs_repair = self._read_schedule_status()
+
+        def apply() -> None:
+            self._apply_schedule_status(rows, needs_repair or bool(report.problems))
+            if self.window is not None:
+                if self.window.editor is not None:
+                    self.window.editor.autosave.check_disk()
+                self.window.toast(
+                    "Some schedules could not be removed."
+                    if report.problems
+                    else "Schedules removed. Workflows are kept."
+                )
+
+        post_to_main_loop(apply)
 
     def _on_shutdown(self, _app: Adw.Application) -> None:
         # The last save may have queued a trigger sync; let it finish so the units match the file (bounded, so a stuck systemctl cannot hold the quit).
@@ -260,6 +367,10 @@ class Application(Adw.Application):
                 self.registry,
                 self.syncer.sync_triggers,
                 self.bridge,
+                self.refresh_schedule_status,
+            )
+            self.window.set_schedule_status(
+                self.schedule_rows, self.schedules_need_repair
             )
             self.window.connect(
                 "notify::is-active", lambda w, _p: self._window_active_changed(w)

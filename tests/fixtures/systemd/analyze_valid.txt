@@ -1,0 +1,11 @@
+  Original form: Mon..Fri 08:00
+Normalized form: Mon..Fri *-*-* 08:00:00
+    Next elapse: Thu 2026-12-10 08:00:00 +07
+       (in UTC): Thu 2026-12-10 01:00:00 UTC
+       From now: 15h left
+   Iteration #2: Fri 2026-12-11 08:00:00 +07
+       (in UTC): Fri 2026-12-11 01:00:00 UTC
+       From now: 1 day 15h left
+   Iteration #3: Mon 2026-12-14 08:00:00 +07
+       (in UTC): Mon 2026-12-14 01:00:00 UTC
+       From now: 4 days left

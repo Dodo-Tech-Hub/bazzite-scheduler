@@ -38,8 +38,12 @@ def open_editor(
 
 
 def test_change_type_is_off_with_a_single_type(
-    window: Any, put_fixture: Any, wait_idle: Any
+    window: Any, put_fixture: Any, wait_idle: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    from bazzite_scheduler.ui import window as window_module
+    from bazzite_scheduler.ui.types import MANUAL
+
+    monkeypatch.setattr(window_module, "TYPES", [MANUAL])
     open_editor(window, put_fixture, wait_idle, "two-card.json")
     assert not window.change_type_action.get_enabled()
 

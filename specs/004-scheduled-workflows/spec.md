@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "The Scheduled workflow type, the main purpose of Bazzite Scheduler: schedule kinds for non-technical users plus an advanced calendar expression, missed runs, random delay, pause without delete, the schedule header in the editor, next run and last result in the workflow list, run history, failure notifications, lifecycle of the generated systemd user units (save, rename, delete, import, uninstall, Bazzite update, repair), overlapping runs, battery, Gaming Mode, time zones and DST, and the Flatpak permissions needed."
 

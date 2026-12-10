@@ -1,6 +1,7 @@
 """The canvas: the cards as a `Gtk.ListBox` bound to a `Gio.ListStore`, drag and drop, and scrolling (FR-025, FR-037, FR-051, research R4 and R6)."""
 
 from collections.abc import Callable, Sequence
+from typing import TYPE_CHECKING
 
 import gi
 
@@ -30,6 +31,9 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import ACTIVE, UiRunState  # noqa: E402
 from bazzite_scheduler.ui.setting_rows import RowContext  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, support_for  # noqa: E402
+
+if TYPE_CHECKING:
+    from bazzite_scheduler.ui.schedule_header import ScheduleHeader
 
 HINT = "Drag actions here, or double-click an action in the library."
 EDGE = 48  # px from the top or bottom where dragging scrolls
@@ -314,11 +318,22 @@ class Canvas(Gtk.ScrolledWindow):
         if workflow_type == self._header_type:
             return
         self._header_type = workflow_type
+        scheduled = self.schedule_header()
+        if scheduled is not None:
+            scheduled.close()
         while (child := self.header_slot.get_first_child()) is not None:
             self.header_slot.remove(child)
         support = support_for(workflow_type)
         if support and support.header:
             self.header_slot.append(support.header(self._context))
+
+    def schedule_header(self) -> ScheduleHeader | None:
+        child = self.header_slot.get_first_child()
+        if child is None:
+            return None
+        from bazzite_scheduler.ui.schedule_header import ScheduleHeader
+
+        return child if isinstance(child, ScheduleHeader) else None
 
     def refresh(self) -> None:
         """Bring the list store and every card to the model; the store is spliced only where the cards differ (R4)."""

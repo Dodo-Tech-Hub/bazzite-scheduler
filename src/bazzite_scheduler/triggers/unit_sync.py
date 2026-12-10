@@ -1,0 +1,432 @@
+"""Reconcile owned systemd units with workflow files (004 research S12)."""
+
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from enum import StrEnum
+from pathlib import Path
+
+from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
+from bazzite_scheduler.host.bridge import HostError
+from bazzite_scheduler.storage.active import active_run
+from bazzite_scheduler.storage.schedule_state import ScheduleStateStore
+from bazzite_scheduler.storage.unit_files import UnitFileStore
+from bazzite_scheduler.storage.workflows import (
+    WorkflowLoadError,
+    WorkflowNotFound,
+    WorkflowStore,
+)
+from bazzite_scheduler.triggers import SyncProblem, SyncReport, systemd, units
+from bazzite_scheduler.triggers.schedule import (
+    Schedule,
+    ScheduleKind,
+    calendar_expression,
+    stored_schedule,
+)
+
+
+class ScheduleState(StrEnum):
+    NEEDS_REVIEW = "needs_review"
+    NEEDS_REPAIR = "needs_repair"
+    RUNNING = "running"
+    PAUSED = "paused"
+    FINISHED = "finished"
+    ACTIVE = "active"
+
+
+@dataclass(frozen=True)
+class WorkflowStatus:
+    workflow_id: str
+    state: ScheduleState
+    next: datetime | None
+    last_trigger: datetime | None
+    problems: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class UnitChange:
+    workflow_id: str
+    unit: str
+    action: str
+
+
+@dataclass(frozen=True)
+class ScheduleSyncReport(SyncReport):
+    unit_changes: tuple[UnitChange, ...] = ()
+
+
+def _id(unit: str) -> str:
+    return unit.removeprefix("bazzite-scheduler-").split(".", 1)[0]
+
+
+def _starts_now(unit: str) -> bool:
+    return unit.endswith((".timer", ".path"))
+
+
+def _schedule(workflow: Workflow | None) -> Schedule | None:
+    if workflow is None or workflow.type != WorkflowType.SCHEDULED:
+        return None
+    try:
+        return stored_schedule(workflow)
+    except ValueError:
+        return None
+
+
+def _desired(
+    workflow: Workflow, schedule: Schedule, *, installed: dict[str, str] | None = None
+) -> dict[str, str]:
+    expression = calendar_expression(schedule)
+    if schedule.kind == ScheduleKind.ADVANCED and expression is not None:
+        if installed is None:
+            result = systemd.analyze_calendar(expression, 1)
+            if not result.valid or result.normalized is None:
+                raise ValueError(result.reason or "This expression is not valid.")
+            expression = result.normalized
+        else:
+            # Status batches systemd reads. Reuse the normalized expression when the source matches.
+            timer = units.unit_names(workflow.id, schedule.kind)[-1]
+            text = installed.get(timer, "")
+            lines = text.splitlines()
+            if f"# Calendar expression: {expression}" in lines:
+                prefix = "# Normalized calendar: "
+                expression = next(
+                    (
+                        line.removeprefix(prefix)
+                        for line in lines
+                        if line.startswith(prefix)
+                    ),
+                    expression,
+                )
+    return units.render(workflow, expression)
+
+
+def _snapshot(
+    files: UnitFileStore, only: str | None = None
+) -> tuple[dict[str, str], set[str], tuple[Path, ...]]:
+    installed: dict[str, str] = {}
+    unowned: set[str] = set()
+    for name in files.list_candidates():
+        if only is not None and _id(name) != only:
+            continue
+        try:
+            text = files.read(name)
+        except PermissionError:
+            unowned.add(name)
+        else:
+            if text is not None:
+                installed[name] = text
+    links = tuple(
+        link for link in files.list_links() if only is None or _id(link.name) == only
+    )
+    return installed, unowned, links
+
+
+def _report(
+    changes: list[UnitChange], problems: list[SyncProblem]
+) -> ScheduleSyncReport:
+    return ScheduleSyncReport(
+        changes=tuple(
+            f"{change.action.capitalize()} {change.unit}." for change in changes
+        ),
+        problems=tuple(problems),
+        unit_changes=tuple(changes),
+    )
+
+
+def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSyncReport:
+    """Apply one batch, leaving conflicting files alone and preserving paused units."""
+    files = UnitFileStore()
+    state = ScheduleStateStore()
+    changes: list[UnitChange] = []
+    problems: list[SyncProblem] = []
+    try:
+        installed, unowned, links = _snapshot(files, only)
+    except OSError as error:
+        return _report(changes, [SyncProblem(only, "Unit folder", str(error))])
+
+    scheduled = {
+        w.id: w
+        for w in workflows
+        if w.type == WorkflowType.SCHEDULED and (only is None or w.id == only)
+    }
+    ids = set(scheduled) | {_id(name) for name in set(installed) | unowned}
+    ids.update(_id(link.name) for link in links)
+    if only is not None:
+        ids.add(only)
+
+    blocked = {_id(name) for name in unowned}
+    problems.extend(
+        SyncProblem(_id(name), name, "This file was not created by Bazzite Scheduler.")
+        for name in sorted(unowned)
+    )
+    desired: dict[str, str] = {}
+    switches: dict[str, bool] = {}
+    repeating: set[str] = set()
+    installed_ids = {_id(name) for name in installed}
+    for workflow_id, workflow in scheduled.items():
+        schedule = _schedule(workflow)
+        if (
+            workflow_id in blocked
+            or workflow.trust != Trust.TRUSTED
+            or schedule is None
+        ):
+            continue
+        # Remove All and imported paused workflows have no installed files to retain.
+        if not workflow.trigger.enabled and workflow_id not in installed_ids:
+            continue
+        try:
+            desired.update(_desired(workflow, schedule))
+        except (HostError, ValueError) as error:
+            blocked.add(workflow_id)
+            problems.append(SyncProblem(workflow_id, "Schedule", str(error)))
+            continue
+        activator = units.unit_names(workflow_id, schedule.kind)[-1]
+        for unit in units.unit_names(workflow_id, schedule.kind)[:-1]:
+            switches[unit] = False
+        switches[activator] = bool(workflow.trigger.enabled)
+        if schedule.kind not in {
+            ScheduleKind.ONCE,
+            ScheduleKind.AFTER_BOOT,
+            ScheduleKind.AT_LOGIN,
+        }:
+            repeating.add(activator)
+
+    old = {name: text for name, text in installed.items() if _id(name) not in blocked}
+    observed_names = sorted(old.keys() | desired.keys())
+    try:
+        observed = systemd.is_enabled(observed_names) if observed_names else {}
+        wanted_active = [
+            name
+            for name, on in switches.items()
+            if on
+            and name in repeating
+            and name in old
+            and observed.get(name) in {"enabled", "enabled-runtime"}
+        ]
+        shown = systemd.show(wanted_active) if wanted_active else {}
+    except HostError as error:
+        return _report(changes, [*problems, SyncProblem(only, "systemd", str(error))])
+
+    removed = sorted(
+        old.keys() - desired.keys(), key=lambda name: (not _starts_now(name), name)
+    )
+    for name in removed:
+        workflow_id = _id(name)
+        if workflow_id in blocked:
+            continue
+        try:
+            if observed.get(name) in {"enabled", "enabled-runtime"}:
+                systemd.disable(name, now=_starts_now(name))
+                changes.append(UnitChange(workflow_id, name, "disabled"))
+            if files.delete(name):
+                changes.append(UnitChange(workflow_id, name, "removed"))
+        except (HostError, OSError) as error:
+            blocked.add(workflow_id)
+            problems.append(SyncProblem(workflow_id, name, str(error)))
+
+    for link in links:
+        workflow_id = _id(link.name)
+        if workflow_id in blocked or link.name in desired:
+            continue
+        try:
+            if files.delete_link(link):
+                changes.append(UnitChange(workflow_id, link.name, "removed"))
+        except OSError as error:
+            blocked.add(workflow_id)
+            problems.append(SyncProblem(workflow_id, link.name, str(error)))
+
+    for name, text in desired.items():
+        workflow_id = _id(name)
+        if workflow_id in blocked or old.get(name) == text:
+            continue
+        try:
+            files.write(name, text)
+            changes.append(UnitChange(workflow_id, name, "written"))
+        except OSError as error:
+            blocked.add(workflow_id)
+            problems.append(SyncProblem(workflow_id, name, str(error)))
+
+    if any(change.action in {"written", "removed"} for change in changes):
+        try:
+            systemd.daemon_reload()
+        except HostError as error:
+            return _report(
+                changes, [*problems, SyncProblem(only, "systemd", str(error))]
+            )
+        if removed:
+            systemd.reset_failed([name for name in removed if _id(name) not in blocked])
+
+    for name, on in switches.items():
+        workflow_id = _id(name)
+        if workflow_id in blocked:
+            continue
+        enabled = observed.get(name) in {"enabled", "enabled-runtime"}
+        previous = old.get(name)
+        timing_changed = previous is not None and _timer_settings(
+            previous
+        ) != _timer_settings(desired[name])
+        needs_start = name in shown and shown[name].get("ActiveState") not in {
+            "active",
+            "activating",
+        }
+        try:
+            if _starts_now(name) and previous is not None:
+                persistent = "Persistent=true" in desired[name].splitlines()
+                if persistent and (timing_changed or (on and not enabled)):
+                    systemd.reset_timer_state(name)
+                    changes.append(UnitChange(workflow_id, name, "reset"))
+                elif timing_changed and on and enabled:
+                    systemd.stop_timer(name)
+                if timing_changed and "\nOnBootSec=" not in desired[name]:
+                    state.delete(workflow_id)
+            if on and (not enabled or timing_changed or needs_start):
+                systemd.enable(name, now=_starts_now(name))
+                changes.append(UnitChange(workflow_id, name, "enabled"))
+            elif not on and enabled:
+                systemd.disable(name, now=_starts_now(name))
+                changes.append(UnitChange(workflow_id, name, "disabled"))
+        except (HostError, OSError) as error:
+            problems.append(SyncProblem(workflow_id, name, str(error)))
+
+    try:
+        state_ids = [only] if only is not None else state.list_ids()
+    except OSError as error:
+        return _report(
+            changes, [*problems, SyncProblem(only, "Schedule state", str(error))]
+        )
+    for workflow_id in (ids | set(state_ids)) - scheduled.keys() - blocked:
+        try:
+            state.delete(workflow_id)
+        except OSError as error:
+            problems.append(SyncProblem(workflow_id, "Schedule state", str(error)))
+    return _report(changes, problems)
+
+
+def _timer_settings(text: str) -> tuple[str, ...]:
+    _, _, settings = text.partition("[Timer]\n")
+    return tuple(line for line in settings.splitlines() if not line.startswith("#"))
+
+
+def status(workflows: Sequence[Workflow]) -> tuple[list[WorkflowStatus], list[str]]:
+    """Read the installed units and manager state in at most three host calls."""
+    installed, unowned, links = _snapshot(UnitFileStore())
+    relevant = [
+        workflow for workflow in workflows if workflow.type == WorkflowType.SCHEDULED
+    ]
+    ids = {workflow.id for workflow in relevant}
+    orphan_names = set(installed) | unowned | {link.name for link in links}
+    wanted: dict[str, tuple[str, ...]] = {}
+    schedules: dict[str, Schedule] = {}
+    installed_ids = {_id(name) for name in set(installed) | unowned}
+    for workflow in relevant:
+        schedule = _schedule(workflow)
+        if (
+            workflow.trust == Trust.TRUSTED
+            and schedule is not None
+            and (workflow.trigger.enabled or workflow.id in installed_ids)
+        ):
+            schedules[workflow.id] = schedule
+            wanted[workflow.id] = units.unit_names(workflow.id, schedule.kind)
+    names = sorted(
+        {name for group in wanted.values() for name in group if name in installed}
+    )
+    enabled = systemd.is_enabled(names) if names else {}
+    timers = systemd.list_timers() if names else {}
+    shown = systemd.show(names) if names else {}
+    rows: list[WorkflowStatus] = []
+    for workflow in relevant:
+        workflow_id = workflow.id
+        state = ScheduleState.PAUSED
+        problems: list[str] = []
+        timer = None
+        schedule = schedules.get(workflow_id)
+        if workflow.trust != Trust.TRUSTED:
+            state = ScheduleState.NEEDS_REVIEW
+            if workflow_id in installed_ids:
+                problems.append("unit_out_of_date")
+        elif schedule is not None:
+            try:
+                expected = _desired(workflow, schedule, installed=installed)
+            except ValueError:
+                expected = units.render(workflow, calendar_expression(schedule))
+                problems.append("unit_out_of_date")
+            activator = wanted[workflow_id][-1]
+            timer = timers.get(activator)
+            on = bool(workflow.trigger.enabled)
+            actual = enabled.get(activator) in {"enabled", "enabled-runtime"}
+            for name, text in expected.items():
+                if name in unowned:
+                    problems.append("not_owned")
+                elif name not in installed:
+                    problems.append(
+                        "timer_missing" if _starts_now(name) else "service_missing"
+                    )
+                elif installed[name] != text:
+                    problems.append("unit_out_of_date")
+                if name != activator and enabled.get(name) in {
+                    "enabled",
+                    "enabled-runtime",
+                }:
+                    problems.append("enabled_mismatch")
+            if activator in installed and on != actual:
+                problems.append("enabled_mismatch")
+            finished = (
+                schedule.kind == ScheduleKind.ONCE
+                and _once_passed(schedule)
+                and (timer is None or timer.next is None)
+            )
+            if (
+                on
+                and _starts_now(activator)
+                and activator in installed
+                and schedule.kind not in {ScheduleKind.ONCE, ScheduleKind.AFTER_BOOT}
+                and shown.get(activator, {}).get("ActiveState") != "active"
+            ):
+                problems.append("timer_not_active")
+            if any(
+                _id(name) == workflow_id and name not in expected
+                for name in orphan_names
+            ):
+                problems.append("unit_out_of_date")
+            if problems:
+                state = ScheduleState.NEEDS_REPAIR
+            elif active_run(workflow_id):
+                state = ScheduleState.RUNNING
+            elif on:
+                state = ScheduleState.FINISHED if finished else ScheduleState.ACTIVE
+        rows.append(
+            WorkflowStatus(
+                workflow_id,
+                state,
+                timer.next if timer else None,
+                timer.last if timer else None,
+                tuple(dict.fromkeys(problems)),
+            )
+        )
+    return rows, sorted(name for name in orphan_names if _id(name) not in ids)
+
+
+def _once_passed(schedule: Schedule) -> bool:
+    return (
+        schedule.date is not None
+        and schedule.time is not None
+        and datetime.combine(schedule.date, schedule.time) < datetime.now()
+    )
+
+
+def remove_all(store: WorkflowStore) -> ScheduleSyncReport:
+    """Remove owned units and switch off future runs while keeping the workflows."""
+    report = sync([])
+    problems = list(report.problems)
+    for entry in store.list():
+        workflow = entry.workflow
+        if workflow is None or workflow.type not in {
+            WorkflowType.SCHEDULED,
+            WorkflowType.FOLDER_ACTION,
+        }:
+            continue
+        try:
+            store.update_fields(workflow.id, enabled=False)
+        except (OSError, WorkflowLoadError, WorkflowNotFound) as error:
+            problems.append(SyncProblem(workflow.id, "Workflow", str(error)))
+    return ScheduleSyncReport(report.changes, tuple(problems), report.unit_changes)

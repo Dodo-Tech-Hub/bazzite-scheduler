@@ -3,7 +3,7 @@
 Rows rename in place and carry the `row.*` menu; the window does the work behind the callbacks.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 
 import gi
@@ -12,8 +12,10 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 
-from bazzite_scheduler.engine.model import RunRecord  # noqa: E402
+from bazzite_scheduler.engine.model import RunRecord, Workflow, WorkflowType  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow  # noqa: E402
+from bazzite_scheduler.triggers.unit_sync import WorkflowStatus  # noqa: E402
+from bazzite_scheduler.ui.model.schedule_status import schedule_status_text  # noqa: E402
 from bazzite_scheduler.ui.model.start_list import (  # noqa: E402
     StartListModel,
     StartRow,
@@ -49,6 +51,9 @@ class RowCallbacks:
     rename: Callable[[str, str], None]
     export: Callable[[str], None]
     delete: Callable[[str], None]
+    edit_schedule: Callable[[str], None] = lambda _id: None
+    toggle_schedule: Callable[[str, bool], None] = lambda _id, _enable: None
+    stop: Callable[[str], None] = lambda _id: None
 
 
 class WorkflowRow(Gtk.ListBoxRow):
@@ -81,9 +86,11 @@ class WorkflowRow(Gtk.ListBoxRow):
             p
             for p in (
                 row.type_title,
-                RESULT_TEXT[row.last_result],
+                RESULT_TEXT[row.last_result] if row.schedule_enabled is None else None,
                 row.type_status,
-                "Needs review" if row.needs_review else None,
+                "Needs review"
+                if row.needs_review and row.schedule_enabled is None
+                else None,
             )
             if p
         )
@@ -118,6 +125,22 @@ class WorkflowRow(Gtk.ListBoxRow):
             ("Delete", "delete"),
         ):
             menu.append(label, f"row.{name}")
+        if row.schedule_enabled is not None:
+            self._menu_action(
+                menu, "edit-schedule", "Edit Schedule", callbacks.edit_schedule
+            )
+            if not row.needs_review:
+                label = "Pause Schedule" if row.schedule_enabled else "Resume Schedule"
+                self._menu_action(
+                    menu,
+                    "toggle-schedule",
+                    label,
+                    lambda workflow_id: callbacks.toggle_schedule(
+                        workflow_id, not row.schedule_enabled
+                    ),
+                )
+            if row.last_result is StartRowResult.RUNNING:
+                self._menu_action(menu, "stop", "Stop", callbacks.stop)
         self.menu_button = Gtk.MenuButton(
             icon_name="view-more-symbolic",
             menu_model=menu,
@@ -129,6 +152,14 @@ class WorkflowRow(Gtk.ListBoxRow):
         )
         box.append(self.menu_button)
         self.set_child(box)
+
+    def _menu_action(
+        self, menu: Gio.Menu, name: str, label: str, call: Callable[[str], None]
+    ) -> None:
+        action = Gio.SimpleAction.new(name, None)
+        action.connect("activate", lambda *_: call(self.workflow_id))
+        self.actions.add_action(action)
+        menu.append(label, f"row.{name}")
 
     @property
     def editing(self) -> bool:
@@ -161,7 +192,8 @@ class StartPage(Adw.NavigationPage):
         self._latest = latest
         self._callbacks = callbacks
         self._shown: list[StartRow] | None = None
-        self._model = StartListModel(type_title, type_status)
+        self._schedule_statuses: dict[str, WorkflowStatus] = {}
+        self._model = StartListModel(type_title, self._type_status)
 
         view = Adw.ToolbarView()
         header = Adw.HeaderBar()
@@ -172,6 +204,8 @@ class StartPage(Adw.NavigationPage):
         menu = Gio.Menu()
         menu.append("New Workflow", "app.new")
         menu.append("Import", "app.import")
+        menu.append("Repair Schedules", "app.repair-schedules")
+        menu.append("Remove All Schedules", "app.remove-all-schedules")
         menu.append("Keyboard Shortcuts", "app.shortcuts")
         menu.append("About Bazzite Scheduler", "app.about")
         main_menu = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu)
@@ -183,6 +217,13 @@ class StartPage(Adw.NavigationPage):
         )
         header.pack_end(self.search_toggle)
         view.add_top_bar(header)
+        self.repair = Adw.Banner(
+            title="Some schedules need repair",
+            button_label="Repair Schedules",
+            action_name="app.repair-schedules",
+        )
+        self.repair.set_name("schedule-repair-banner")
+        view.add_top_bar(self.repair)
 
         self.search_entry = Gtk.SearchEntry(placeholder_text="Search workflows")
         self.search_entry.set_name("workflow-search")
@@ -231,6 +272,24 @@ class StartPage(Adw.NavigationPage):
         self.stack.add_named(Gtk.ScrolledWindow(child=clamp, vexpand=True), "list")
         view.set_content(self.stack)
         self.set_child(view)
+        self.refresh()
+
+    def _type_status(self, workflow: Workflow) -> str | None:
+        description = type_status(workflow)
+        if workflow.type is not WorkflowType.SCHEDULED:
+            return description
+        state = schedule_status_text(
+            workflow,
+            self._schedule_statuses.get(workflow.id),
+            self._latest(workflow.id),
+        )
+        return f"{description}\n{state}" if description else state
+
+    def set_schedule_status(
+        self, rows: Sequence[WorkflowStatus], needs_repair: bool
+    ) -> None:
+        self._schedule_statuses = {row.workflow_id: row for row in rows}
+        self.repair.set_revealed(needs_repair)
         self.refresh()
 
     def refresh(self, force: bool = False) -> None:

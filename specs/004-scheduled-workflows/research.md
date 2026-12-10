@@ -123,6 +123,19 @@ flowchart TD
 - **Several elapses during one long run** give one skipped record, not one per elapse, because systemd itself collapses them. The owner accepted this as spec behavior (FR-021 amended, Clarifications 2026-12-04).
 - **Alternatives considered**: a second "trigger" service that starts the run in a transient unit with `systemd-run` (a third unit per workflow, transient units the app must also clean up, more host calls); `ExecCondition=` (not run when the service is already active, so it cannot see the overlap); comparing `LastTriggerUSec` after each run (would double-start in queue mode, because systemd already fires once after the run).
 
+### Implementation review: which occurrence counts as overlapping?
+
+The existing runner lock serializes concurrent starts. It has already been released when systemd reactivates a service after a long scheduled run, so that callback needs separate handling. T001 verifies systemd reactivation; T081 must independently verify how the runner treats it.
+
+Consider a 12:00 calendar occurrence with a four-minute randomized delay while a previous run lasts until 12:02. Using the nominal time produces a skipped run; using the actual firing time starts the workflow at 12:04. The current grace-window test cannot distinguish these cases. The user-visible choice is open.
+
+| Option | Consequence | Verification needed |
+|--------|------------|---------------------|
+| Keep two units and base Skip on nominal times | Use systemd's `DeferReactivation=yes` for Skip and account for one missed nominal occurrence at completion. Queue can retain native reactivation. | A skipped record is recorded once, including after interruption or restart; normal later ticks still run. |
+| Observe actual firings with a short dispatcher and a separate worker | Keep the timer target free while the worker runs. Coalesce overlaps against the active run ID, so Skip and Queue observe the delayed firing. This adds unit lifecycle and recovery work. | Concurrent launches, worker failure, suspend, timer edits, and cleanup preserve one active run and at most one queued start. |
+
+Systemd describes the reactivation options in [systemd.timer](https://www.freedesktop.org/software/systemd/man/262/systemd.timer.html#DeferReactivation=). The design decision affects unit rendering, runner hooks, diagnostics, cleanup, and acceptance tests.
+
 ## S11. Battery check
 
 - **Decision**: the runner reads `/sys/class/power_supply/*` inside the sandbox; it is visible in `org.gnome.Platform//51` with no extra permission **[probed]** (`ACAD` type `Mains` online `1`, `BAT1` type `Battery` status `Full`). Rule: on battery means no supply of type `Mains` or `USB*` has `online` = 1 **and** at least one supply of type `Battery` whose `scope` is not `Device` has status `Discharging`. No readable supply, or a read error, means plugged in (a desktop PC never skips).

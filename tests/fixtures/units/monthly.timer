@@ -1,0 +1,11 @@
+# Managed by Bazzite Scheduler for workflow aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa. Do not edit: the app rewrites this file.
+[Unit]
+Description=Bazzite Scheduler: Test workflow
+
+[Timer]
+OnCalendar=*-*~01 08:00:00
+AccuracySec=1s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

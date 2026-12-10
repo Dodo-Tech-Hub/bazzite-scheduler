@@ -13,6 +13,7 @@ from typing import Any, TextIO
 
 from bazzite_scheduler import __version__, triggers
 from bazzite_scheduler.actions import load_registry
+from bazzite_scheduler.cli import schedules
 from bazzite_scheduler.cli.output import (
     PROGRAM,
     PlainPrinter,
@@ -28,9 +29,15 @@ from bazzite_scheduler.engine.launch import (
     open_workflow,
     parse_overrides,
     start_run,
-    stop_run,
 )
-from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trigger, is_uuid
+from bazzite_scheduler.engine.model import (
+    NO_ITEMS,
+    ItemList,
+    Kind,
+    Reason,
+    Trigger,
+    is_uuid,
+)
 from bazzite_scheduler.engine.questions import DialogAnswerer, Question
 from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.engine.runner import RunControl
@@ -39,6 +46,8 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers.failure_notice import send_run_failed
+from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
 
 DESKTOP_TRIGGERS = frozenset(
     {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
@@ -146,6 +155,7 @@ def build_parser() -> argparse.ArgumentParser:
         allow_abbrev=False,
     )
     listing.add_argument("--json", action="store_true", help="print a JSON array")
+    schedules.add_parser(commands)
     return parser
 
 
@@ -262,11 +272,27 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             signal.signal(number, handler)
     if confirmed:
         _sync(outcome.record.workflow_id if outcome.record else args.workflow)
+    if (
+        trigger is Trigger.SCHEDULE
+        and (record := outcome.record) is not None
+        and record.reason is Reason.NEEDS_REVIEW
+    ):
+        _notify_schedule_review(record.workflow_id, outcome)
     if outcome.quiet_message is not None:
         sys.stderr.write(f"{PROGRAM}: {outcome.quiet_message}\n")
     if args.json and outcome.record is not None:
         sys.stdout.write(json_document(outcome.record, outcome.output))
     return outcome.exit_code
+
+
+def _notify_schedule_review(workflow_id: str, outcome: RunOutcome) -> None:
+    # Trust is checked before the runner invokes any hook.
+    try:
+        workflow = WorkflowStore().load(workflow_id)
+    except WorkflowLoadError, WorkflowNotFound, OSError:
+        return
+    if workflow.trigger.notify_on_failure and outcome.record is not None:
+        send_run_failed(workflow, outcome.record)
 
 
 def _missing(error: ModuleNotFoundError) -> bool:
@@ -334,7 +360,7 @@ def _stop(args: argparse.Namespace) -> int:
         name = store.load(ref).name
     except WorkflowLoadError:
         name = ref
-    result = stop_run(ref)
+    result = stop_with_schedule_fallback(ref)
     if args.json:
         document = {
             "workflow_id": ref,
@@ -401,4 +427,6 @@ def main(argv: Sequence[str]) -> int:
         return _stop(args)
     if args.command in {"ask", "notify"}:
         return _hidden(args.command)
+    if args.command == "schedules":
+        return schedules.run(args)
     return _list(args)

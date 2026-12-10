@@ -27,6 +27,7 @@ addopts = "--strict-markers"
 filterwarnings = ["ignore::DeprecationWarning:gi.events"]
 markers = [
     "bazzite: needs the Bazzite test machine",
+    "gamingmode: needs a Bazzite Gaming Mode session",
     "removable_drive: needs a removable drive",
     "ui: widget test, skipped unless gi with Gtk 4 and Adw 1 is importable",
 ]
