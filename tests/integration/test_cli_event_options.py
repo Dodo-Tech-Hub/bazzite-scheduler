@@ -44,8 +44,30 @@ def test_event_does_not_run_before_the_watcher_is_wired() -> None:
     assert f"event {TOKEN} was not found" in result.stderr
 
 
-def test_watcher_bootstrap_reports_unavailable() -> None:
+def test_watcher_reports_missing_workflow_store() -> None:
     result = run_cli("watch-events")
 
     assert result.returncode == 1
-    assert "event watcher is not available" in result.stderr
+    assert "event watcher could not read" in result.stderr
+
+
+def test_watcher_sigterm_requests_graceful_shutdown(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import signal
+    from threading import Event
+
+    from bazzite_scheduler.cli import main as cli
+    from bazzite_scheduler.storage.workflows import WorkflowStore
+    from bazzite_scheduler.triggers import event_watch
+
+    def stop_watcher(store: WorkflowStore, *, stop: Event) -> int:
+        assert not stop.is_set()
+        signal.raise_signal(signal.SIGTERM)
+        assert stop.is_set()
+        return 0
+
+    previous = signal.getsignal(signal.SIGTERM)
+    monkeypatch.setattr(event_watch, "watch", stop_watcher)
+    assert cli.main(["watch-events"]) == 0
+    assert signal.getsignal(signal.SIGTERM) == previous

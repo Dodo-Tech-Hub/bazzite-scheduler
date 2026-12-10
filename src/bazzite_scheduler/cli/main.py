@@ -8,6 +8,7 @@ import signal
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from threading import Event
 from typing import Any, TextIO
 
 from bazzite_scheduler import __version__, triggers
@@ -428,6 +429,21 @@ def _list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _watch_events() -> int:
+    from bazzite_scheduler.triggers.event_watch import watch
+
+    stop = Event()
+
+    def on_stop(*_: object) -> None:
+        stop.set()
+
+    previous = signal.signal(signal.SIGTERM, on_stop)
+    try:
+        return watch(WorkflowStore(), stop=stop)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 def main(argv: Sequence[str]) -> int:
     parser = build_parser()
     arguments = list(argv)
@@ -449,8 +465,7 @@ def main(argv: Sequence[str]) -> int:
     if args.command in {"ask", "notify"}:
         return _hidden(args.command)
     if args.command == "watch-events":
-        # ponytail: 007 US1 replaces this bootstrap command with the watcher loop.
-        return _fail("The event watcher is not available in this build.", 1)
+        return _watch_events()
     if args.command == "schedules":
         return schedules.run(args)
     return _list(args)
