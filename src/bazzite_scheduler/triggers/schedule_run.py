@@ -26,7 +26,7 @@ from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.runs import RunRecordStore
 from bazzite_scheduler.storage.schedule_state import ScheduleState, ScheduleStateStore
 from bazzite_scheduler.storage.unit_files import UnitFileStore
-from bazzite_scheduler.triggers import systemd, units
+from bazzite_scheduler.triggers import automatic, systemd, units
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.schedule import (
     Schedule,
@@ -111,6 +111,10 @@ class ScheduleRunHooks:
             decision = self._calendar_decision(workflow, schedule, pending, now)
             if decision is not None:
                 return decision
+        if before_run := automatic.pre_run(
+            workflow, now, can_ask=False, trigger_line="Schedule"
+        ):
+            return before_run
         self.state.write(workflow.id, ScheduleState(now, None, boot_id))
         self._start = now
         return WAIT_AND_RUN if schedule.if_running == "queue" else RUN
