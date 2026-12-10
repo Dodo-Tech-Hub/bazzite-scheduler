@@ -15,13 +15,18 @@ from bazzite_scheduler.triggers import unit_sync
 
 def add_parser(commands: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
     schedules = commands.add_parser(
-        "schedules", help="manage schedules and folder watches", allow_abbrev=False
+        "schedules",
+        help="manage schedules, folder watches, and event triggers",
+        allow_abbrev=False,
     )
     actions = schedules.add_subparsers(dest="schedule_command", required=True)
     for command, help_text in (
-        ("status", "check schedules and folder watches"),
-        ("sync", "repair schedules and folder watches"),
-        ("remove-all", "remove schedules and folder watches, keeping workflows"),
+        ("status", "check schedules, folder watches, and event triggers"),
+        ("sync", "repair schedules, folder watches, and event triggers"),
+        (
+            "remove-all",
+            "remove schedules, folder watches, and event triggers, keeping workflows",
+        ),
     ):
         parser = actions.add_parser(command, help=help_text, allow_abbrev=False)
         parser.add_argument("--json", action="store_true", help="print one JSON object")
@@ -43,10 +48,22 @@ def _name(name: str) -> str:
 
 
 def _status(workflows: list[Workflow], *, as_json: bool) -> int:
-    rows, orphans = unit_sync.status(workflows)
+    report = unit_sync.status_report(workflows)
+    rows, orphans, watcher = report.workflows, report.orphans, report.watcher
     names = {workflow.id: workflow.name for workflow in workflows}
     in_sync = not orphans and not any(row.problems for row in rows)
     if as_json:
+        extra = (
+            {
+                "watcher": {
+                    "active": watcher.active,
+                    "restarts": watcher.restarts,
+                    "started": _time(watcher.started),
+                }
+            }
+            if watcher is not None
+            else {}
+        )
         print(
             json.dumps(
                 {
@@ -59,10 +76,12 @@ def _status(workflows: list[Workflow], *, as_json: bool) -> int:
                             "next": _time(row.next),
                             "last": _time(row.last_trigger),
                             "problems": list(row.problems),
+                            **({"reason": row.reason} if row.reason else {}),
                         }
                         for row in rows
                     ],
                     "orphans": orphans,
+                    **extra,
                 },
                 ensure_ascii=False,
             )
@@ -72,11 +91,18 @@ def _status(workflows: list[Workflow], *, as_json: bool) -> int:
             state = row.state.value.replace("_", "-")
             if row.state == unit_sync.ScheduleState.NEEDS_REPAIR and row.problems:
                 state += ": " + ", ".join(row.problems)
+            elif row.reason:
+                state += ": " + row.reason
             print(
                 f"{row.workflow_id}\t{_name(names[row.workflow_id])}\t{state}\t{_time(row.next) or '-'}"
             )
         for unit in orphans:
             print(f"{unit}\tno workflow")
+        if watcher is not None:
+            active = "active" if watcher.active else "inactive"
+            print(
+                f"event watcher\t{active}\trestarts {watcher.restarts}\tstarted {_time(watcher.started) or '-'}"
+            )
     return 0 if in_sync else 1
 
 

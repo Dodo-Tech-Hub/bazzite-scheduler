@@ -1,14 +1,16 @@
 """Reconcile owned systemd units with workflow files (004 research S12)."""
 
 from collections.abc import Sequence
+from contextlib import suppress
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
 from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
 from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.active import active_run
+from bazzite_scheduler.storage.event_state import EventStateStore
 from bazzite_scheduler.storage.owned_files import WATCHER_UNIT
 from bazzite_scheduler.storage.schedule_state import ScheduleStateStore
 from bazzite_scheduler.storage.unit_files import UnitFileStore
@@ -17,7 +19,8 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
-from bazzite_scheduler.triggers import SyncProblem, SyncReport, systemd, units
+from bazzite_scheduler.triggers import SyncProblem, SyncReport, probes, systemd, units
+from bazzite_scheduler.triggers.event_model import check as check_event
 from bazzite_scheduler.triggers.event_model import watchable_workflows
 from bazzite_scheduler.triggers.schedule import (
     Schedule,
@@ -34,6 +37,8 @@ class ScheduleState(StrEnum):
     PAUSED = "paused"
     FINISHED = "finished"
     ACTIVE = "active"
+    WATCHING = "watching"
+    CANNOT_WORK = "cannot_work"
 
 
 @dataclass(frozen=True)
@@ -43,6 +48,21 @@ class WorkflowStatus:
     next: datetime | None
     last_trigger: datetime | None
     problems: tuple[str, ...]
+    reason: str | None = None
+
+
+@dataclass(frozen=True)
+class WatcherStatus:
+    active: bool
+    restarts: int
+    started: datetime | None
+
+
+@dataclass(frozen=True)
+class StatusReport:
+    workflows: list[WorkflowStatus]
+    orphans: list[str]
+    watcher: WatcherStatus | None = None
 
 
 @dataclass(frozen=True)
@@ -103,13 +123,11 @@ def _desired(
 
 
 def _snapshot(
-    files: UnitFileStore, only: str | None = None, *, include_watcher: bool = False
+    files: UnitFileStore, only: str | None = None
 ) -> tuple[dict[str, str], set[str], tuple[Path, ...]]:
     installed: dict[str, str] = {}
     unowned: set[str] = set()
     for name in files.list_candidates():
-        if name == WATCHER_UNIT and not include_watcher:
-            continue
         if name != WATCHER_UNIT and only is not None and _id(name) != only:
             continue
         try:
@@ -122,11 +140,7 @@ def _snapshot(
     links = tuple(
         link
         for link in files.list_links()
-        if (
-            include_watcher
-            if link.name == WATCHER_UNIT
-            else only is None or _id(link.name) == only
-        )
+        if link.name == WATCHER_UNIT or only is None or _id(link.name) == only
     )
     return installed, unowned, links
 
@@ -150,7 +164,7 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
     changes: list[UnitChange] = []
     problems: list[SyncProblem] = []
     try:
-        installed, unowned, links = _snapshot(files, only, include_watcher=True)
+        installed, unowned, links = _snapshot(files, only)
     except OSError as error:
         return _report(changes, [SyncProblem(only, "Unit folder", str(error))])
 
@@ -340,6 +354,11 @@ def _timer_settings(text: str) -> tuple[str, ...]:
 
 
 def status(workflows: Sequence[Workflow]) -> tuple[list[WorkflowStatus], list[str]]:
+    report = status_report(workflows)
+    return report.workflows, report.orphans
+
+
+def status_report(workflows: Sequence[Workflow]) -> StatusReport:
     """Read the installed units and manager state in at most three host calls."""
     installed, unowned, links = _snapshot(UnitFileStore())
     relevant = [
@@ -362,9 +381,17 @@ def status(workflows: Sequence[Workflow]) -> tuple[list[WorkflowStatus], list[st
     names = sorted(
         {name for group in wanted.values() for name in group if name in installed}
     )
-    enabled = systemd.is_enabled(names) if names else {}
+    event_workflows = [
+        workflow for workflow in workflows if workflow.type is WorkflowType.EVENT
+    ]
+    manager_names = (
+        [*names, WATCHER_UNIT]
+        if event_workflows and WATCHER_UNIT in installed
+        else names
+    )
+    enabled = systemd.is_enabled(manager_names) if manager_names else {}
     timers = systemd.list_timers() if names else {}
-    shown = systemd.show(names) if names else {}
+    shown = systemd.show(manager_names) if manager_names else {}
     rows: list[WorkflowStatus] = []
     for workflow in relevant:
         workflow_id = workflow.id
@@ -435,7 +462,82 @@ def status(workflows: Sequence[Workflow]) -> tuple[list[WorkflowStatus], list[st
                 tuple(dict.fromkeys(problems)),
             )
         )
-    return rows, sorted(name for name in orphan_names if _id(name) not in ids)
+    watcher = None
+    if event_workflows:
+        watcher = _watcher_status(shown.get(WATCHER_UNIT, {}))
+        event_rows, needed = _event_status(
+            event_workflows, installed, unowned, enabled, watcher
+        )
+        rows.extend(event_rows)
+        if needed:
+            orphan_names.discard(WATCHER_UNIT)
+    return StatusReport(
+        rows, sorted(name for name in orphan_names if _id(name) not in ids), watcher
+    )
+
+
+def _watcher_status(properties: dict[str, str]) -> WatcherStatus:
+    try:
+        restarts = max(0, int(properties.get("NRestarts", "")))
+    except ValueError:
+        restarts = 0
+    timestamp = properties.get("ExecMainStartTimestamp", "")
+    started = None
+    if timestamp.startswith("@"):
+        with suppress(OSError, OverflowError, ValueError):
+            started = datetime.fromtimestamp(float(timestamp[1:]), UTC)
+    return WatcherStatus(properties.get("ActiveState") == "active", restarts, started)
+
+
+def _event_status(
+    workflows: Sequence[Workflow],
+    installed: dict[str, str],
+    unowned: set[str],
+    enabled: dict[str, str],
+    watcher: WatcherStatus,
+) -> tuple[list[WorkflowStatus], bool]:
+    problems = []
+    if WATCHER_UNIT in unowned:
+        problems.append("watcher_out_of_date")
+    elif WATCHER_UNIT not in installed:
+        problems.append("watcher_missing")
+    else:
+        if installed[WATCHER_UNIT] != units.render_watcher() or enabled.get(
+            WATCHER_UNIT
+        ) not in {"enabled", "enabled-runtime"}:
+            problems.append("watcher_out_of_date")
+        if not watcher.active:
+            problems.append("watcher_not_active")
+    caps = probes.capabilities()
+    state_store = EventStateStore()
+    rows = []
+    needed = False
+    for workflow in workflows:
+        reason = None
+        row_problems: tuple[str, ...] = ()
+        if workflow.trust is not Trust.TRUSTED:
+            state = ScheduleState.NEEDS_REVIEW
+        elif not workflow.trigger.enabled:
+            state = ScheduleState.PAUSED
+        elif issues := check_event(workflow, caps):
+            state = ScheduleState.CANNOT_WORK
+            reason = issues[0].message
+        else:
+            needed = True
+            if problems:
+                state = ScheduleState.NEEDS_REPAIR
+                row_problems = tuple(problems)
+            else:
+                state = (
+                    ScheduleState.RUNNING
+                    if active_run(workflow.id)
+                    else ScheduleState.WATCHING
+                )
+        last_start = state_store.read_run(workflow.id).last_start
+        rows.append(
+            WorkflowStatus(workflow.id, state, None, last_start, row_problems, reason)
+        )
+    return rows, needed
 
 
 def _once_passed(schedule: Schedule) -> bool:

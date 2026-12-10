@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from bazzite_scheduler.host import bridge
+from bazzite_scheduler.storage.owned_files import WATCHER_UNIT
 
 _SHOW_PROPERTIES = "Id,ActiveState,SubState,UnitFileState,NextElapseUSecRealtime,LastTriggerUSec,Result"
 _ELAPSE = re.compile(r"Next elapse|Iteration #[0-9]+")
@@ -131,7 +132,10 @@ def list_timers() -> dict[str, TimerInfo]:
 def show(units: Sequence[str]) -> dict[str, dict[str, str]]:
     if not units:
         return {}
-    _, stdout = _call("show", *units, "--timestamp=unix", "-p", _SHOW_PROPERTIES)
+    properties = _SHOW_PROPERTIES
+    if WATCHER_UNIT in units:
+        properties += ",NRestarts,ExecMainStartTimestamp,CPUUsageNSec,MemoryCurrent"
+    _, stdout = _call("show", *units, "--timestamp=unix", "-p", properties)
     return parse_show(stdout)
 
 

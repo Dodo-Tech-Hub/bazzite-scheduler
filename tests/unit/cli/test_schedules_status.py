@@ -33,11 +33,13 @@ def test_status(
 
     def status(
         workflows: list[Workflow],
-    ) -> tuple[list[unit_sync.WorkflowStatus], list[str]]:
+    ) -> unit_sync.StatusReport:
         assert [workflow.id for workflow in workflows] == [ID]
-        return [unit_sync.WorkflowStatus(ID, state, moment, None, problems)], orphans
+        return unit_sync.StatusReport(
+            [unit_sync.WorkflowStatus(ID, state, moment, None, problems)], orphans
+        )
 
-    monkeypatch.setattr(unit_sync, "status", status)
+    monkeypatch.setattr(unit_sync, "status_report", status)
     args = ["schedules", "status", "--json"] if as_json else ["schedules", "status"]
     assert main(args) == (0 if in_sync else 1)
     output = capsys.readouterr()
@@ -72,7 +74,7 @@ def test_status_host_failure(
     def unreachable(workflows: list[Workflow]) -> None:
         raise HostUnreachable("offline")
 
-    monkeypatch.setattr(unit_sync, "status", unreachable)
+    monkeypatch.setattr(unit_sync, "status_report", unreachable)
     assert main(["schedules", "status"]) == 3
     assert "cannot reach the host system" in capsys.readouterr().err
 
