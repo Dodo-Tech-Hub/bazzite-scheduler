@@ -53,12 +53,25 @@ def _schedule_review(workflow: Workflow) -> str:
     return review_line(workflow)
 
 
+def _check_event(workflow: Workflow, now: datetime) -> list[Issue]:
+    from bazzite_scheduler.triggers.event_model import check
+    from bazzite_scheduler.triggers.probes import capabilities
+
+    return check(workflow, capabilities())
+
+
+def _event_review(workflow: Workflow) -> str:
+    # ponytail: spec 007 T051 adds the individual event and condition summaries.
+    return "Runs on a configured event."
+
+
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
 TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
     Trigger.SCHEDULE: _schedule_hooks
 }
 TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),
+    WorkflowType.EVENT: TypeRules(_check_event, _event_review),
 }
 SYNCS: list[SyncFunction] = [_sync_schedules]
 

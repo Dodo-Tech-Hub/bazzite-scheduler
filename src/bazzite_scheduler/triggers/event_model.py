@@ -6,6 +6,9 @@ from datetime import time
 from enum import StrEnum, auto
 from typing import Any, Literal
 
+from bazzite_scheduler.engine.checks import Issue, IssueCode
+from bazzite_scheduler.engine.model import Workflow
+from bazzite_scheduler.storage.schema import load_packaged, validate
 from bazzite_scheduler.triggers.probes import Capabilities
 from bazzite_scheduler.triggers.schedule import Weekday
 
@@ -51,6 +54,41 @@ class ConditionKind(StrEnum):
     NO_GAME_RUNNING = auto()
     DESKTOP_MODE = auto()
     GAMING_MODE = auto()
+
+
+_EVENT_REQUIRED = {
+    EventKind.BATTERY_BELOW: ("percent",),
+    EventKind.BATTERY_ABOVE: ("percent",),
+    EventKind.IDLE: ("minutes",),
+    EventKind.BACK_FROM_IDLE: ("minutes",),
+    EventKind.SESSION_STARTED: ("session",),
+    EventKind.APP_OPENED: ("app_id", "app_name"),
+    EventKind.APP_CLOSED: ("app_id", "app_name"),
+}
+_EVENT_OPTIONAL = {
+    EventKind.IDLE: ("ignore_inhibitors",),
+    EventKind.GAME_STARTED: ("game_id", "game_name"),
+    EventKind.GAME_CLOSED: ("game_id", "game_name"),
+    EventKind.WIFI_JOINED: ("network",),
+    EventKind.WIFI_LEFT: ("network",),
+    EventKind.STORAGE_CONNECTED: ("drive",),
+    EventKind.STORAGE_REMOVED: ("drive",),
+    EventKind.BLUETOOTH_CONNECTED: ("device",),
+    EventKind.BLUETOOTH_DISCONNECTED: ("device",),
+}
+_CONDITION_REQUIRED = {
+    ConditionKind.BATTERY_AT_LEAST: ("percent",),
+    ConditionKind.BATTERY_BELOW: ("percent",),
+    ConditionKind.TIME_BETWEEN: ("start", "end"),
+    ConditionKind.WEEKDAYS: ("days",),
+    ConditionKind.USER_IDLE: ("minutes",),
+    ConditionKind.APP_RUNNING: ("app_id", "app_name"),
+    ConditionKind.APP_NOT_RUNNING: ("app_id", "app_name"),
+}
+_CONDITION_OPTIONAL = {
+    ConditionKind.ON_WIFI: ("network",),
+    ConditionKind.GAME_RUNNING: ("game_id", "game_name"),
+}
 
 
 @dataclass(frozen=True)
@@ -200,3 +238,93 @@ def serialize_options(options: AutomaticOptions) -> dict[str, Any]:
         "ask_before_running": options.ask_before_running,
         "notify_when_run": options.notify_when_run,
     }
+
+
+def _fields_problem(
+    raw: Mapping[str, Any], required: tuple[str, ...], optional: tuple[str, ...]
+) -> str | None:
+    kind = raw["kind"]
+    fields = raw.keys() - {"kind"}
+    if missing := set(required) - fields:
+        return f'{kind} needs "{min(missing)}".'
+    if unused := fields - set(required) - set(optional):
+        return f'{kind} does not use "{min(unused)}".'
+    if ("game_id" in fields) != ("game_name" in fields):
+        return f"{kind} needs both the game ID and name when a game is selected."
+    return None
+
+
+def can_watch(kind: EventKind, caps: Capabilities) -> bool:
+    match kind:
+        case (
+            EventKind.BATTERY_BELOW
+            | EventKind.BATTERY_ABOVE
+            | EventKind.CHARGER_CONNECTED
+            | EventKind.CHARGER_DISCONNECTED
+        ):
+            return caps.has_battery
+        case EventKind.IDLE | EventKind.BACK_FROM_IDLE:
+            return caps.idle_source != "none"
+        case EventKind.WIFI_JOINED | EventKind.WIFI_LEFT:
+            return caps.has_wifi
+        case EventKind.BLUETOOTH_CONNECTED | EventKind.BLUETOOTH_DISCONNECTED:
+            return caps.has_bluetooth
+        case EventKind.GAME_STARTED | EventKind.GAME_CLOSED:
+            return caps.has_steam
+        case _:
+            return True
+
+
+def check(workflow: Workflow, caps: Capabilities) -> list[Issue]:
+    trigger = workflow.trigger
+    extra = trigger.extra
+    option_names = ("conditions", "ask_before_running", "notify_when_run")
+    if (
+        trigger.enabled is None
+        or trigger.notify_on_failure is None
+        or any(name not in extra for name in (*option_names, "event"))
+    ):
+        return [Issue(IssueCode.MISSING_EVENT, "Set up this workflow's event trigger.")]
+
+    definitions = load_packaged("workflow-v1")["$defs"]
+    raw_event = extra["event"]
+    event_schema = {"$ref": "#/$defs/event_settings", "$defs": definitions}
+    if problem := validate(raw_event, event_schema):
+        return [Issue(IssueCode.BAD_EVENT, str(problem))]
+    for raw in raw_event["events"]:
+        kind = EventKind(raw["kind"])
+        if message := _fields_problem(
+            raw, _EVENT_REQUIRED.get(kind, ()), _EVENT_OPTIONAL.get(kind, ())
+        ):
+            return [Issue(IssueCode.BAD_EVENT, message)]
+
+    trigger_properties = definitions["trigger"]["properties"]
+    options_schema = {
+        "properties": {name: trigger_properties[name] for name in option_names},
+        "$defs": definitions,
+    }
+    if problem := validate(
+        {name: extra[name] for name in option_names}, options_schema
+    ):
+        return [Issue(IssueCode.BAD_CONDITIONS, str(problem))]
+    for raw in extra["conditions"]:
+        condition = ConditionKind(raw["kind"])
+        if message := _fields_problem(
+            raw,
+            _CONDITION_REQUIRED.get(condition, ()),
+            _CONDITION_OPTIONAL.get(condition, ()),
+        ):
+            return [Issue(IssueCode.BAD_CONDITIONS, message)]
+        if condition is ConditionKind.TIME_BETWEEN and raw["start"] == raw["end"]:
+            return [
+                Issue(IssueCode.BAD_CONDITIONS, "Pick different start and end times.")
+            ]
+
+    if not any(can_watch(EventKind(raw["kind"]), caps) for raw in raw_event["events"]):
+        return [
+            Issue(
+                IssueCode.NO_WORKING_EVENT,
+                "None of this workflow's events can work on this computer.",
+            )
+        ]
+    return []
