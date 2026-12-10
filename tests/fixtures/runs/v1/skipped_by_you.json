@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "run_id": "00700000-0000-4000-8000-000000000003",
+  "workflow_id": "00700000-0000-4000-8000-000000000001",
+  "workflow_name": "Test workflow",
+  "trigger": "Event",
+  "event": "Charger connected",
+  "started": "2026-12-04T10:30:00.123+01:00",
+  "ended": "2026-12-04T09:30:01.123+00:00",
+  "result": "skipped",
+  "reason": "skipped_by_you",
+  "message": "Skipped by you.",
+  "timeout_seconds": 3600,
+  "input": {
+    "kind": "any",
+    "values": []
+  },
+  "actions": [],
+  "log": []
+}

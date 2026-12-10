@@ -185,8 +185,16 @@ class RunVariables:
         moment: datetime,
         home: Path,
         config_home: Path,
+        *,
+        event_variables: Mapping[str, str] | None = None,
     ) -> None:
         self._builtin = builtin_values(moment, home, config_home)
+        if event_variables is not None:
+            self._builtin.update(
+                (name, event_variables[name])
+                for name in EVENT_VARIABLES
+                if name in event_variables
+            )
         self._declared = {
             v.name: VariableValue(overrides.get(v.name, v.value)) for v in declared
         }

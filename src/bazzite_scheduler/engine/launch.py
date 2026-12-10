@@ -44,7 +44,7 @@ from bazzite_scheduler.engine.redact import Redactor
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.review import ReviewSummary, review_summary
 from bazzite_scheduler.engine.runner import RunControl, Runner, now
-from bazzite_scheduler.engine.variables import BUILTINS
+from bazzite_scheduler.engine.variables import BUILTINS, EVENT_VARIABLES
 from bazzite_scheduler.storage import active
 from bazzite_scheduler.storage.active import RunLock
 from bazzite_scheduler.storage.paths import host_config_home
@@ -293,6 +293,7 @@ def start_run(
         if workflow.in_store:
             store.set_trust(workflow.id)
     hook_log: list[LogEntry] = []
+    event_variables: dict[str, str] = {}
     wait = False
     if hooks is not None:
         decision = _decide(hooks, workflow, items, hook_log)
@@ -320,8 +321,8 @@ def start_run(
                     ),
                 )  # fmt: skip
             case RunWith():
-                # ponytail: 007 builds the event_* built-ins, until then only the items are used
                 items, wait = decision.items, decision.wait
+                event_variables = dict(decision.variables)
             case Go.WAIT_AND_RUN:
                 wait = True
     overrides = overrides or {}
@@ -376,6 +377,7 @@ def start_run(
             working_dir=working_dir or Path.home(),
             sink=sink,
             overrides=overrides,
+            event_variables=event_variables,
             config_home=host_config_home(),
             redactor=redactor,
             control=control,
@@ -421,6 +423,12 @@ def _decide(
         decision = hooks.before_start(workflow, items, now())
         if isinstance(decision, Skip | Fail):
             Reason(decision.reason)
+        if isinstance(decision, RunWith) and any(
+            name not in EVENT_VARIABLES for name in decision.variables
+        ):
+            return Fail(
+                Reason.NOT_VALID, "The trigger supplied an invalid event variable."
+            )
         return decision
     except Exception as error:
         text = f"The trigger hook failed: {type(error).__name__}"
