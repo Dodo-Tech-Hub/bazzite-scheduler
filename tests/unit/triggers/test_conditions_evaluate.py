@@ -107,3 +107,29 @@ def test_unavailable_readings_fail_even_for_negative_conditions() -> None:
             "Not on a metered connection",
         )
     ]
+
+
+def test_probe_reads_only_needed_facts_and_caches_host_failures(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bazzite_scheduler.host.bridge import HostUnreachable
+    from bazzite_scheduler.triggers import probes
+    from bazzite_scheduler.triggers.conditions import Probe
+
+    calls: list[str] = []
+
+    def running_apps() -> frozenset[str]:
+        calls.append("apps")
+        raise HostUnreachable()
+
+    def unexpected_route() -> str | None:
+        raise AssertionError("No condition needs the route")
+
+    monkeypatch.setattr(probes, "running_apps", running_apps)
+    monkeypatch.setattr(probes, "default_route_interface", unexpected_route)
+    condition = ConditionSpec(
+        ConditionKind.APP_RUNNING, app_id=APP, app_name="Calculator"
+    )
+
+    assert len(evaluate([condition, condition], Probe(NOW, CAPS))) == 2
+    assert calls == ["apps"]

@@ -220,7 +220,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 ### Implementation for User Story 2
 
-- [ ] T092 [US2] Implement `idle_ms` and `idle_inhibited` in `src/bazzite_scheduler/triggers/probes.py` with the `gdbus` argv of research E4 per `idle_source`.
+- [x] T092 [US2] Implement `idle_ms` and `idle_inhibited` in `src/bazzite_scheduler/triggers/probes.py` with the `gdbus` argv of research E4 per `idle_source`.
 - [ ] T093 [US2] Add the `idle` and `back_from_idle` rules and the last idle period to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.idle` and `Event.back_from_idle`.
 - [ ] T094 [US2] Add the adaptive idle polling and the "idle probe needed" rule to `needed_probes` and `watch()` in `src/bazzite_scheduler/triggers/event_detect.py` and `src/bazzite_scheduler/triggers/event_watch.py`.
 - [ ] T095 [US2] Add the idle controls (minutes dropdown, ignore-inhibitors switch, capability note) to the lookup tables of `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
@@ -240,13 +240,13 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 ### Tests for User Story 3 (write first, they MUST fail)
 
-- [ ] T099 [P] [US3] Test `evaluate()` true and false for each of the 17 condition kinds with a fake `Probe`, failed names in workflow order, probes read at most once per check and only when needed, in `tests/unit/triggers/test_conditions_evaluate.py` (FR-017, FR-018, research E15).
+- [x] T099 [P] [US3] Test `evaluate()` true and false for each of the 17 condition kinds with a fake `Probe`, failed names in workflow order, probes read at most once per check and only when needed, in `tests/unit/triggers/test_conditions_evaluate.py` (FR-017, FR-018, research E15).
 - [x] T100 [P] [US3] Test `time_between` (same day, across midnight with 23:30 in 22:00 to 07:00 passing, boundaries, `start == end` refused by `check`) and `weekdays` with a fixed local time in `tests/unit/triggers/test_conditions_time.py` (US3.4).
 - [x] T101 [P] [US3] Test that a condition that cannot be evaluated (no battery, no Wi-Fi adapter, no idle source, Steam missing, host call failed) counts as not met and its name gets " (cannot be checked on this computer)" in `tests/unit/triggers/test_conditions_unavailable.py` (FR-022).
 - [x] T102 [P] [US3] Test `default_route_interface`, `active_wifi_name`, `is_metered` (`yes`, `yes (guessed)`, `no`), `known_wifi_networks` (names with `:` and `\` unescaped), and `steam.parse_vdf` and `running_app_id` on the saved outputs, in `tests/unit/triggers/test_probes_network.py` and `tests/unit/triggers/test_steam_vdf.py` (research E6, E8).
 - [ ] T103 [P] [US3] Test the conditions step of `pre_run` (all true gives `None`, failures give `Skip("conditions_not_met", "Conditions not met: <names>")`, no notification on the skip, no conditions means always run) in `tests/unit/triggers/test_automatic_conditions.py` (FR-018, FR-019).
-- [ ] T104 [P] [US3] Test `ConditionCheckHooks` (conditions only, no ask, no notify, otherwise `RUN`) and that a manual run without `--check-conditions` never reads a probe, in `tests/unit/triggers/test_condition_check_hooks.py` (FR-020).
-- [ ] T105 [P] [US3] Test that `run <id> --check-conditions` with unmet conditions writes a skipped `conditions_not_met` record, prints the message to stderr, and exits 0, and that a workflow with no conditions runs as usual, in `tests/integration/test_cli_check_conditions.py`.
+- [x] T104 [P] [US3] Test `ConditionCheckHooks` (conditions only, no ask, no notify, otherwise `RUN`) and that a manual run without `--check-conditions` never reads a probe, in `tests/unit/triggers/test_condition_check_hooks.py` (FR-020).
+- [x] T105 [P] [US3] Test that `run <id> --check-conditions` with unmet conditions writes a skipped `conditions_not_met` record, prints the message to stderr, and exits 0, and that a workflow with no conditions runs as usual, in `tests/integration/test_cli_check_conditions.py`.
 - [ ] T106 [P] [US3] Test that the Schedule hook skips with `conditions_not_met` and not `on_battery` when "Plugged in" fails on a fake battery tree, in `tests/unit/triggers/test_schedule_conditions.py` (FR-021).
 - [ ] T107 [P] [US3] Test the conditions form view-model (grouped "Add condition" menu, add, remove, at most 10, weekday chips Monday first, time entries, capability warnings per FR-022, "Only if all of these are true" sentence, the note that "On these days" uses the date of the trigger moment when a "Between" window crosses midnight, research E15) in `tests/unit/ui_model/test_conditions_form.py` (FR-016).
 - [ ] T108 [P] [US3] Test Convert To between Scheduled, Event, and Folder Action keeps `conditions`, `ask_before_running`, and `notify_when_run` and replaces only the type object, in `tests/unit/ui_model/test_convert_keeps_options.py` (FR-029).
@@ -256,9 +256,9 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 ### Implementation for User Story 3
 
 - [x] T111 [US3] Implement `default_route_interface`, `active_wifi_name`, `is_metered`, `known_wifi_networks` in `src/bazzite_scheduler/triggers/probes.py` (with `-e yes` unescaping), and `parse_vdf` and `running_app_id` in `src/bazzite_scheduler/triggers/steam.py` (research E6, E8).
-- [ ] T112 [US3] Implement `Probe` and `evaluate()` as a lookup table per condition kind in `src/bazzite_scheduler/triggers/conditions.py`, citing data-model.md `Condition.time_between` and `Condition.weekdays` (research E15).
+- [x] T112 [US3] Implement `Probe` and `evaluate()` as a lookup table per condition kind in `src/bazzite_scheduler/triggers/conditions.py`, citing data-model.md `Condition.time_between` and `Condition.weekdays` (research E15).
 - [ ] T113 [US3] Fill the conditions step of `pre_run` in `src/bazzite_scheduler/triggers/automatic.py`.
-- [ ] T114 [US3] Implement `ConditionCheckHooks` in `src/bazzite_scheduler/triggers/event_run.py` and the `--check-conditions` wiring in `src/bazzite_scheduler/cli/main.py` (FR-020).
+- [x] T114 [US3] Implement `ConditionCheckHooks` in `src/bazzite_scheduler/triggers/event_run.py` and the `--check-conditions` wiring in `src/bazzite_scheduler/cli/main.py` (FR-020).
 - [ ] T115 [P] [US3] Implement the conditions form view-model in `src/bazzite_scheduler/ui/model/conditions_form.py`.
 - [ ] T116 [US3] Build the shared Conditions section ("Only if all of these are true", rows joined by "and", grouped "Add condition" menu, weekday toggle chips, two time entries, remove buttons, warning rows) in `src/bazzite_scheduler/ui/conditions_section.py`.
 - [ ] T117 [US3] Include the Conditions section in the Event header (`src/bazzite_scheduler/ui/event_header.py`) and in 004's schedule header (`src/bazzite_scheduler/ui/schedule_header.py`, 004 change 3), and add the plugged-in explanation for users of the removed switch to its tooltip.

@@ -2,15 +2,18 @@
 
 from collections.abc import Callable, Sequence
 from datetime import datetime
+from functools import cached_property
+from pathlib import Path
 from typing import Protocol
 
 from bazzite_scheduler.host.bridge import HostError
+from bazzite_scheduler.triggers import probes, steam
 from bazzite_scheduler.triggers.event_model import (
     ConditionKind,
     ConditionSpec,
     condition_summary,
 )
-from bazzite_scheduler.triggers.power import PowerState
+from bazzite_scheduler.triggers.power import PowerState, power_state
 from bazzite_scheduler.triggers.probes import Capabilities
 from bazzite_scheduler.triggers.schedule import Weekday
 
@@ -36,6 +39,63 @@ class ConditionReadings(Protocol):
     def apps(self) -> frozenset[str] | None: ...
     @property
     def game_id(self) -> str | None: ...
+
+
+class Probe:
+    """Cache the readings requested by one condition evaluation."""
+
+    def __init__(self, now: datetime, caps: Capabilities) -> None:
+        self.now = now
+        self.caps = caps
+
+    @cached_property
+    def power(self) -> PowerState:
+        return power_state()
+
+    @cached_property
+    def _route(self) -> str | None:
+        return probes.default_route_interface()
+
+    @property
+    def route_up(self) -> bool:
+        return self._route is not None
+
+    @cached_property
+    def wifi_name(self) -> str | None:
+        return _available(lambda: probes.active_wifi_name() or "")
+
+    @cached_property
+    def metered(self) -> bool | None:
+        if self._route is None:
+            return None
+        device = self._route
+        return _available(lambda: probes.is_metered(device))
+
+    @cached_property
+    def idle_ms(self) -> int | None:
+        source = self.caps.idle_source
+        reading = _available(lambda: probes.idle_ms(source))
+        if reading is not None and reading >= 60_000 and probes.idle_inhibited(source):
+            return 0
+        return reading
+
+    @cached_property
+    def apps(self) -> frozenset[str] | None:
+        return _available(probes.running_apps)
+
+    @cached_property
+    def game_id(self) -> str | None:
+        try:
+            return steam.running_app_id(Path.home()) or ""
+        except OSError, ValueError:
+            return None
+
+
+def _available[T](read: Callable[[], T]) -> T | None:
+    try:
+        return read()
+    except HostError:
+        return None
 
 
 def _matches[T](value: T | None, predicate: Callable[[T], bool]) -> bool | None:

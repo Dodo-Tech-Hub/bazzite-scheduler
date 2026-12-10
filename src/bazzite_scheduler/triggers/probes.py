@@ -234,3 +234,74 @@ def running_apps() -> frozenset[str]:
     """List desktop IDs with active application scopes or services."""
     result = bridge.run(bridge.HostCommand("systemctl", APP_UNIT_ARGS, timeout=5))
     return frozenset(parse_app_units(result))
+
+
+_IDLE_METHODS = {
+    "gnome": (
+        "org.gnome.Mutter.IdleMonitor",
+        "/org/gnome/Mutter/IdleMonitor/Core",
+        "org.gnome.Mutter.IdleMonitor.GetIdletime",
+    ),
+    "kde": (
+        "org.freedesktop.ScreenSaver",
+        "/ScreenSaver",
+        "org.freedesktop.ScreenSaver.GetSessionIdleTime",
+    ),
+}
+_IDLE_REPLY = re.compile(r"\(uint(?:32|64) ([0-9]{1,20}),\)")
+
+
+def _session_call(destination: str, path: str, method: str, *args: str) -> str:
+    command = bridge.HostCommand(
+        "gdbus",
+        (
+            "call",
+            "--session",
+            "--dest",
+            destination,
+            "--object-path",
+            path,
+            "--method",
+            method,
+            *args,
+        ),
+        timeout=5,
+    )
+    result = bridge.run(command)
+    if result.exit_status:
+        raise bridge.HostError("The desktop idle service could not be reached.")
+    return result.stdout.strip()
+
+
+def idle_ms(source: str) -> int | None:
+    method = _IDLE_METHODS.get(source)
+    if method is None:
+        return None
+    try:
+        reply = _IDLE_REPLY.fullmatch(_session_call(*method))
+    except bridge.HostError:
+        return None
+    return int(reply[1]) if reply is not None else None
+
+
+def idle_inhibited(source: str) -> bool | None:
+    try:
+        match source:
+            case "gnome":
+                reply = _session_call(
+                    "org.gnome.SessionManager",
+                    "/org/gnome/SessionManager",
+                    "org.gnome.SessionManager.IsInhibited",
+                    "8",
+                )
+            case "kde":
+                reply = _session_call(
+                    "org.freedesktop.PowerManagement.Inhibit",
+                    "/org/freedesktop/PowerManagement/Inhibit",
+                    "org.freedesktop.PowerManagement.Inhibit.HasInhibit",
+                )
+            case _:
+                return None
+    except bridge.HostError:
+        return None
+    return {"(true,)": True, "(false,)": False}.get(reply)

@@ -21,6 +21,7 @@ from bazzite_scheduler.cli.output import (
     json_document,
 )
 from bazzite_scheduler.engine import notifications
+from bazzite_scheduler.engine.hooks import TriggerHooks
 from bazzite_scheduler.engine.launch import (
     RunOutcome,
     StopResult,
@@ -196,11 +197,12 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             return _fail("--trigger Event needs --event with a 32-character token.", 2)
     elif args.event is not None:
         return _fail("--event is only for --trigger Event.", 2)
-    if args.check_conditions:
-        if trigger in {Trigger.SCHEDULE, Trigger.FOLDER_CHANGE, Trigger.EVENT}:
-            return _fail(f"--check-conditions cannot be used with {trigger}.", 2)
-        # ponytail: fail closed until 007 T114 wires in the manual condition hooks.
-        return _fail("Manual condition checks are not available in this build.", 1)
+    if args.check_conditions and trigger in {
+        Trigger.SCHEDULE,
+        Trigger.FOLDER_CHANGE,
+        Trigger.EVENT,
+    }:
+        return _fail(f"--check-conditions cannot be used with {trigger}.", 2)
     factory = triggers.TRIGGER_HOOKS.get(trigger)
     if trigger is Trigger.EVENT and factory is None:
         return _fail(f"event {args.event} was not found; nothing to do.", 0)
@@ -226,8 +228,12 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
     if not args.json:
         observers.append(PlainPrinter(sys.stdout, sys.stderr))
-    hooks = None
-    if factory is not None:
+    hooks: TriggerHooks | None = None
+    if args.check_conditions:
+        from bazzite_scheduler.triggers.event_run import ConditionCheckHooks
+
+        hooks = ConditionCheckHooks()
+    elif factory is not None:
         hooks = factory(args.event) if trigger is Trigger.EVENT else factory()
     confirmed = False
 
@@ -291,6 +297,11 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
     if outcome.quiet_message is not None:
         sys.stderr.write(f"{PROGRAM}: {outcome.quiet_message}\n")
     if args.json and outcome.record is not None:
+        if (
+            outcome.record.reason is Reason.CONDITIONS_NOT_MET
+            and outcome.record.message
+        ):
+            sys.stderr.write(f"{PROGRAM}: {outcome.record.message}\n")
         sys.stdout.write(json_document(outcome.record, outcome.output))
     return outcome.exit_code
 
