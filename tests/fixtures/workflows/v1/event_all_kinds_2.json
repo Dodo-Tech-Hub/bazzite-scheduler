@@ -1,0 +1,66 @@
+{
+  "schema_version": 1,
+  "id": "00700000-0000-4000-8000-000000000003",
+  "name": "Event all kinds 2",
+  "type": "event",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {
+    "enabled": true,
+    "notify_on_failure": true,
+    "conditions": [],
+    "ask_before_running": false,
+    "notify_when_run": false,
+    "event": {
+      "events": [
+        {
+          "kind": "game_started",
+          "game_id": "4242",
+          "game_name": "Test Game"
+        },
+        {
+          "kind": "game_closed"
+        },
+        {
+          "kind": "network_connected"
+        },
+        {
+          "kind": "network_disconnected"
+        },
+        {
+          "kind": "wifi_joined",
+          "network": "Test Wi-Fi"
+        },
+        {
+          "kind": "wifi_left"
+        },
+        {
+          "kind": "storage_connected",
+          "drive": {
+            "uuid": "ABCD-1234",
+            "label": "Backup"
+          }
+        },
+        {
+          "kind": "storage_removed"
+        },
+        {
+          "kind": "bluetooth_connected",
+          "device": {
+            "address": "01:23:45:67:89:AB",
+            "name": "Keyboard"
+          }
+        },
+        {
+          "kind": "bluetooth_disconnected"
+        }
+      ],
+      "if_running": "skip",
+      "cooldown_minutes": 0
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}
