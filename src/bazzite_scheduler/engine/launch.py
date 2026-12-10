@@ -294,13 +294,14 @@ def start_run(
             store.set_trust(workflow.id)
     hook_log: list[LogEntry] = []
     event_variables: dict[str, str] = {}
+    event_label: str | None = None
     wait = False
     if hooks is not None:
-        decision = _decide(hooks, workflow, items, hook_log)
+        decision = _decide(hooks, workflow, items, hook_log, trigger)
         match decision:
             case Quiet(message=message):
                 return RunOutcome(None, None, 0, False, message)
-            case Skip(reason=reason, message=message):
+            case Skip(reason=reason, message=message, event=label):
                 return _after(
                     hooks,
                     workflow,
@@ -308,9 +309,10 @@ def start_run(
                         runs, sink, run_id, trigger, items, workflow.id, workflow.name,
                         workflow.timeout_seconds, not_run, Reason(reason), message,
                         result=RunResult.SKIPPED, log=tuple(hook_log),
+                        event=label if trigger is Trigger.EVENT else None,
                     ),
                 )  # fmt: skip
-            case Fail(reason=reason, message=message):
+            case Fail(reason=reason, message=message, event=label):
                 return _after(
                     hooks,
                     workflow,
@@ -318,11 +320,14 @@ def start_run(
                         runs, sink, run_id, trigger, items, workflow.id, workflow.name,
                         workflow.timeout_seconds, not_run, Reason(reason), message,
                         log=tuple(hook_log),
+                        event=label if trigger is Trigger.EVENT else None,
                     ),
                 )  # fmt: skip
             case RunWith():
                 items, wait = decision.items, decision.wait
                 event_variables = dict(decision.variables)
+                if trigger is Trigger.EVENT:
+                    event_label = decision.event
             case Go.WAIT_AND_RUN:
                 wait = True
     overrides = overrides or {}
@@ -335,6 +340,7 @@ def start_run(
         workflow_id=workflow.id,
         workflow_name=workflow.name,
         trigger=trigger,
+        event=event_label,
         started=started,
         ended=None,
         result=None,
@@ -365,6 +371,7 @@ def start_run(
                 result=RunResult.SKIPPED,
                 started=started,
                 log=tuple(hook_log),
+                event=event_label,
             ),
         )
     try:
@@ -416,9 +423,13 @@ def start_run(
 
 
 def _decide(
-    hooks: TriggerHooks, workflow: Workflow, items: ItemList, log: list[LogEntry]
+    hooks: TriggerHooks,
+    workflow: Workflow,
+    items: ItemList,
+    log: list[LogEntry],
+    trigger: Trigger,
 ) -> StartDecision:
-    """Ask the hook; a hook that raises or answers nonsense is logged and treated as RUN."""
+    """Ask the hook. Event runs require the hook to authorize the pending token."""
     try:
         decision = hooks.before_start(workflow, items, now())
         if isinstance(decision, Skip | Fail):
@@ -433,6 +444,8 @@ def _decide(
     except Exception as error:
         text = f"The trigger hook failed: {type(error).__name__}"
         log.append(LogEntry(now(), None, 0, LogLevel.ERROR, text))
+        if trigger is Trigger.EVENT:
+            return Fail(Reason.CANNOT_LOAD, "The pending event could not be processed.")
         return RUN
 
 
@@ -465,6 +478,7 @@ def _refuse(
     result: RunResult = RunResult.FAILED,
     started: datetime | None = None,
     log: tuple[LogEntry, ...] = (),
+    event: str | None = None,
 ) -> RunOutcome:
     """End a run that never started: one record, only a RunFinished event."""
     moment = now()
@@ -473,6 +487,7 @@ def _refuse(
         workflow_id=workflow_id,
         workflow_name=workflow_name,
         trigger=trigger,
+        event=event,
         started=started or moment,
         ended=moment,
         result=result,

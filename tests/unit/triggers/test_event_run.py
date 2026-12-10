@@ -1,0 +1,109 @@
+"""An event run claims its token, supplies inputs, and reports failures."""
+
+from dataclasses import replace
+from datetime import UTC, datetime
+from pathlib import Path
+
+import pytest
+
+from bazzite_scheduler.engine.events import RunStarted
+from bazzite_scheduler.engine.hooks import Quiet, RunWith
+from bazzite_scheduler.engine.launch import RunOutcome
+from bazzite_scheduler.engine.model import (
+    NO_ITEMS,
+    ItemList,
+    Kind,
+    Reason,
+    RunResult,
+    Trigger,
+    WorkflowType,
+)
+from bazzite_scheduler.storage.event_state import EventStateStore, PendingEvent
+from bazzite_scheduler.storage.workflows import WorkflowStore
+from bazzite_scheduler.triggers import event_run
+from tests.unit.builders import make_record
+
+FIXTURE = Path("tests/fixtures/workflows/v1/event_battery.json")
+TOKEN = "53" * 16
+NOW = datetime(2026, 12, 10, tzinfo=UTC)
+LABEL = "Battery falls below 20%"
+INPUT = ItemList.of(Kind.TEXT, ["input"])
+
+
+def test_tokens_for_other_workflows_are_not_claimed(tmp_path: Path) -> None:
+    workflow = WorkflowStore().load_path(FIXTURE)
+    state = EventStateStore(tmp_path)
+    hooks = event_run.EventRunHooks(TOKEN, state)
+    assert isinstance(hooks.before_start(workflow, NO_ITEMS, NOW), Quiet)
+
+    foreign = PendingEvent(
+        "00700000-0000-4000-8000-000000000999", 0, LABEL, {}, INPUT, NOW
+    )
+    state.write_pending(TOKEN, foreign)
+    assert isinstance(hooks.before_start(workflow, NO_ITEMS, NOW), Quiet)
+    assert state.read_pending(TOKEN) == foreign
+
+    path = tmp_path / "events" / "pending" / f"{TOKEN}.json"
+    path.write_text("not JSON", encoding="utf-8")
+    assert isinstance(hooks.before_start(workflow, NO_ITEMS, NOW), Quiet)
+
+
+@pytest.mark.parametrize("queue", [False, True])
+def test_event_token_supplies_inputs_and_cooldown_starts_with_the_run(
+    tmp_path: Path, queue: bool
+) -> None:
+    workflow = WorkflowStore().load_path(FIXTURE)
+    extra = dict(workflow.trigger.extra)
+    extra["event"] = {**extra["event"], "if_running": "queue" if queue else "skip"}
+    workflow = replace(workflow, trigger=replace(workflow.trigger, extra=extra))
+    state = EventStateStore(tmp_path)
+    state.write_pending(
+        TOKEN,
+        PendingEvent(workflow.id, 0, LABEL, {"event_battery_level": "19"}, INPUT, NOW),
+    )
+    hooks = event_run.EventRunHooks(TOKEN, state)
+    assert hooks.before_start(workflow, NO_ITEMS, NOW) == RunWith(
+        INPUT,
+        {"event_battery_level": "19", "event_name": LABEL},
+        wait=queue,
+        event=LABEL,
+    )
+    assert state.read_pending(TOKEN) is None
+    assert state.read_run(workflow.id).last_start is None
+    hooks.on_event(RunStarted("run", NOW, workflow.id, workflow.name, Trigger.EVENT, 0))
+    assert state.read_run(workflow.id).last_start == NOW
+
+
+def test_a_converted_workflow_cannot_run_the_pending_event(tmp_path: Path) -> None:
+    workflow = WorkflowStore().load_path(FIXTURE)
+    state = EventStateStore(tmp_path)
+    state.write_pending(TOKEN, PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW))
+
+    decision = event_run.EventRunHooks(TOKEN, state).before_start(
+        replace(workflow, type=WorkflowType.MANUAL), NO_ITEMS, NOW
+    )
+
+    assert isinstance(decision, Quiet)
+    assert "has no active event trigger" in decision.message
+    assert state.read_pending(TOKEN) is None
+
+
+def test_failure_notification_respects_trigger_setting(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    workflow = WorkflowStore().load_path(FIXTURE)
+    failure = make_record(
+        workflow.id, ended=NOW, result=RunResult.FAILED, reason=Reason.ACTION_FAILED
+    )
+    calls: list[str] = []
+    monkeypatch.setattr(
+        event_run, "send_run_failed", lambda *_: calls.append("notification")
+    )
+    hooks = event_run.EventRunHooks(TOKEN, EventStateStore(tmp_path))
+    assert hooks.after_run(workflow, RunOutcome(failure, None, 1)) is False
+    assert calls == ["notification"]
+    silent = replace(
+        workflow, trigger=replace(workflow.trigger, notify_on_failure=False)
+    )
+    assert hooks.after_run(silent, RunOutcome(failure, None, 1)) is False
+    assert calls == ["notification"]

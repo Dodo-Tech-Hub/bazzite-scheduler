@@ -41,6 +41,12 @@ def _schedule_hooks() -> TriggerHooks:
     return ScheduleRunHooks()
 
 
+def _event_hooks(token: str) -> TriggerHooks:
+    from bazzite_scheduler.triggers.event_run import EventRunHooks
+
+    return EventRunHooks(token)
+
+
 def _check_schedule(workflow: Workflow, now: datetime) -> list[Issue]:
     from bazzite_scheduler.triggers.schedule import check_workflow
 
@@ -68,7 +74,8 @@ def _event_review(workflow: Workflow) -> str:
 
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
 TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
-    Trigger.SCHEDULE: _schedule_hooks
+    Trigger.SCHEDULE: _schedule_hooks,
+    Trigger.EVENT: _event_hooks,
 }
 TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),

@@ -30,18 +30,21 @@ class RunWith:
     items: ItemList
     variables: Mapping[str, str] = field(default_factory=dict)
     wait: bool = False
+    event: str | None = None
 
 
 @dataclass(frozen=True)
 class Skip:
     reason: str
     message: str
+    event: str | None = None
 
 
 @dataclass(frozen=True)
 class Fail:
     reason: str
     message: str
+    event: str | None = None
 
 
 @dataclass(frozen=True)

@@ -4,7 +4,7 @@ from collections.abc import Callable
 from datetime import datetime
 from enum import StrEnum
 
-from bazzite_scheduler.engine.hooks import Fail, Skip, StartDecision
+from bazzite_scheduler.engine.hooks import Fail, Skip
 from bazzite_scheduler.engine.model import Reason, Workflow
 from bazzite_scheduler.triggers import conditions, probes
 from bazzite_scheduler.triggers.event_model import parse_options
@@ -28,7 +28,7 @@ def pre_run(
     can_ask: bool,
     trigger_line: str,
     ask: Callable[[Workflow, str], AskResult] = _ask_unavailable,
-) -> StartDecision | None:
+) -> Skip | Fail | None:
     if decision := check_conditions(workflow, now):
         return decision
     if workflow.trigger.extra.get("ask_before_running") is True:

@@ -229,6 +229,16 @@ class EventStateStore:
     def delete_pending(self, token: str) -> None:
         self._token_path(token).unlink(missing_ok=True)
 
+    def consume_pending(self, token: str, workflow_id: str) -> PendingEvent | None:
+        event = self.read_pending(token)
+        if event is None or event.workflow_id != workflow_id:
+            return None
+        try:
+            self._token_path(token).unlink()
+        except OSError:
+            return None
+        return event
+
     def prune_pending(self, now: datetime) -> None:
         cutoff = (now - timedelta(hours=1)).timestamp()
         for path in self.pending.glob("*.json"):
