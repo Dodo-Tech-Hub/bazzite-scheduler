@@ -17,6 +17,11 @@ from bazzite_scheduler.engine.model import (
 )
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.engine.variables import BUILTINS, NAME_PATTERN
+from bazzite_scheduler.storage.workflows import (
+    WorkflowLoadError,
+    WorkflowNotFound,
+    WorkflowStore,
+)
 from bazzite_scheduler.triggers.schedule import default_schedule, serialize_schedule
 
 UNTITLED = "Untitled Workflow"
@@ -509,6 +514,27 @@ class WorkflowDocument:
         self.dirty = False
         self.save_error = None
         self._notify()
+
+    def save(self, store: WorkflowStore, sync: Callable[[str], None]) -> bool:
+        """Save pending edits, preserving trust and schedule switches changed on disk."""
+        if not self.dirty:
+            return self.save_error is None
+        workflow_id = self.workflow.id
+        try:
+            try:
+                on_disk = store.load(workflow_id)
+            except WorkflowLoadError, WorkflowNotFound:
+                pass
+            else:
+                if on_disk.modified != self.saved_modified:
+                    self.merge_external(on_disk)
+            modified = store.save(self.workflow)
+        except (OSError, ValueError) as error:
+            self.mark_save_failed(str(getattr(error, "strerror", None) or error))
+            return False
+        self.mark_saved(modified)
+        sync(workflow_id)
+        return True
 
     def mark_save_failed(self, reason: str) -> None:
         self.save_error = reason

@@ -125,13 +125,20 @@ class ScheduleRunHooks:
         expression = calendar_expression(schedule)
         if expression is None:
             return None
+        if schedule.if_running == "queue" and schedule.catch_up:
+            return None
         grace = timedelta(minutes=2 + schedule.random_delay_minutes)
         start, end = pending.last_start, pending.last_end
         try:
-            if start is not None and end is not None and end <= now <= end + grace:
+            if (
+                start is not None
+                and end is not None
+                and start <= end <= now <= end + grace
+            ):
                 occurrence = _next(expression, start)
                 if occurrence is not None and occurrence <= end:
                     next_regular = _next(expression, end)
+                    # A later regular tick takes precedence over an old overlap (S10).
                     if next_regular is None or now < next_regular:
                         if schedule.if_running == "skip":
                             self.state.write(

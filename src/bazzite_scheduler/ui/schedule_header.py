@@ -22,7 +22,6 @@ from bazzite_scheduler.triggers.schedule import (  # noqa: E402
     Schedule,
     ScheduleKind,
     Weekday,
-    serialize_schedule,
     summary,
 )
 from bazzite_scheduler.triggers.unit_sync import ScheduleState, WorkflowStatus  # noqa: E402
@@ -223,7 +222,7 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
                 self._load_diagnostics()
         self._updating = True
         self._switch.set_active(self._enable_after_validation or bool(trigger.enabled))
-        self._notify.set_active(trigger.notify_on_failure is not False)
+        self._notify.set_active(form.notify_on_failure_enabled(trigger))
         self._updating = False
         self._switch.set_sensitive(
             not document.read_only and document.workflow.trust is Trust.TRUSTED
@@ -477,8 +476,8 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
         row.add_suffix(buttons)
         self._options.add_row(row)
         self._notify = Adw.SwitchRow(
-            title="Notify me when a run fails",
-            active=self._stored.notify_on_failure is not False,
+            title=form.NOTIFY_ON_FAILURE_LABEL,
+            active=form.notify_on_failure_enabled(self._stored),
         )
         self._notify.connect("notify::active", self._notify_changed)
         self._options.add_row(self._notify)
@@ -592,15 +591,12 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
             return False
         if revision == self._revision:
             self._show_result(result)
-            if result.saveable is not None and (
+            trigger = result.trigger_for_save(
+                self._stored, enable=self._enable_after_validation
+            )
+            if trigger is not None and (
                 self._save_draft or self._enable_after_validation
             ):
-                trigger = replace(
-                    self._stored,
-                    enabled=bool(self._stored.enabled or self._enable_after_validation),
-                    notify_on_failure=self._stored.notify_on_failure is not False,
-                    schedule=serialize_schedule(result.saveable),
-                )
                 if not self.context.document.read_only:
                     self._save_draft = False
                     self._enable_after_validation = False

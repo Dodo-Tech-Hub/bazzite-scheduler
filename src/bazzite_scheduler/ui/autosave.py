@@ -59,18 +59,7 @@ class Autosave:
         if self._timer:
             GLib.source_remove(self._timer)
             self._timer = 0
-        document = self.document
-        if not document.dirty:
-            return document.save_error is None
-        try:
-            self._merge_outside_changes()
-            modified = self.store.save(document.workflow)
-        except (OSError, ValueError) as error:
-            document.mark_save_failed(str(getattr(error, "strerror", None) or error))
-            return False
-        document.mark_saved(modified)
-        self._sync(document.workflow.id)
-        return True
+        return self.document.save(self.store, self._sync)
 
     def check_disk(self) -> None:
         """The file was written by someone else (its `modified` is not the one we saved): reload it, or with unsaved edits take only `trust` and `trigger.enabled` (R10, R21)."""
@@ -88,15 +77,6 @@ class Autosave:
         else:
             document.reload(on_disk)
             self.on_reloaded()
-
-    def _merge_outside_changes(self) -> None:
-        """Take `trust` and `trigger.enabled` written elsewhere since our last save (001 research R21)."""
-        try:
-            on_disk = self.store.load(self.document.workflow.id)
-        except WorkflowLoadError, WorkflowNotFound:
-            return
-        if on_disk.modified != self.document.saved_modified:
-            self.document.merge_external(on_disk)
 
     def close(self) -> None:
         """Flush, then stop watching the document."""

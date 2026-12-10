@@ -17,10 +17,12 @@ from bazzite_scheduler.triggers.schedule import (
     default_schedule,
     dst_gap_note,
     parse_schedule,
+    serialize_schedule,
     summary,
 )
 
 RANDOM_DELAY_CHOICES = (0, 1, 5, 15, 30, 60)
+NOTIFY_ON_FAILURE_LABEL = "Notify me when a run fails"
 IF_RUNNING_CHOICES = (
     ("skip", "Skip the new run"),
     ("queue", "Run after the current one"),
@@ -46,6 +48,22 @@ class ScheduleFormResult:
     next_times: tuple[datetime, ...] = ()
     notes: tuple[str, ...] = ()
     validity: str | None = None
+
+    def trigger_for_save(
+        self, stored: TriggerSettings, *, enable: bool = False
+    ) -> TriggerSettings | None:
+        if self.saveable is None:
+            return None
+        return replace(
+            stored,
+            enabled=bool(stored.enabled or enable),
+            notify_on_failure=notify_on_failure_enabled(stored),
+            schedule=serialize_schedule(self.saveable),
+        )
+
+
+def notify_on_failure_enabled(trigger: TriggerSettings) -> bool:
+    return trigger.notify_on_failure is not False
 
 
 def form_for_trigger(trigger: TriggerSettings) -> Schedule:

@@ -177,7 +177,7 @@ This is the MVP.
 - [x] T064 [P] [US2] Test `dst_gap_note()` (`Europe/Berlin` daily 02:30 gives the note, 08:00 gives none, weekly and monthly in the gap, no note for interval kinds) in `tests/unit/triggers/test_schedule_dst_note.py`.
 - [x] T065 [P] [US2] Test the after_boot once-per-boot rule (same boot id gives `Quiet` "already ran since the computer started", different boot id gives `RUN` and stores the id, at_login always `RUN`) in `tests/unit/triggers/test_schedule_run_boot.py`.
 - [x] T066 [P] [US2] Test the form view-model per kind (fields shown, error lines "Pick at least one day." and "Pick a time in the future.", monthly day 29 to 31 note, after_boot summary "5 minutes after the computer starts", Once finished state, preview of 3 times, locale 12 hour fallback) in `tests/unit/ui_model/test_schedule_form_kinds.py`.
-- [ ] T067 [P] [US2] Test the autosave rule of research S17 (valid draft is written and `sync_all` runs, invalid draft is not written, the file keeps the last valid schedule, the rest of the workflow still autosaves, the error stays visible) in `tests/unit/ui_model/test_schedule_form_autosave.py`.
+- [x] T067 [P] [US2] Test the autosave rule of research S17 (valid draft is written and `sync_all` runs, invalid draft is not written, the file keeps the last valid schedule, the rest of the workflow still autosaves, the error stays visible) in `tests/unit/ui_model/test_schedule_form_autosave.py`.
 - [x] T068 [P] [US2] Add the Finished state (Once with no next elapse) to the status text tests in `tests/unit/ui_model/test_schedule_status.py`.
 - [ ] T069 [P] [US2] [Bazzite] Test the header widget for each kind (fields appear, dropdown for 9 kinds, inline choices for sets of 2 to 5, weekday toggles, date popover) in `tests/ui/test_schedule_header_kinds.py`.
 - [ ] T070 [P] [US2] [Bazzite] Test that the rendered unit of every kind passes `systemd-analyze --user verify` and that its `OnCalendar` value is accepted by `systemd-analyze calendar` with 3 next times, in `tests/bazzite/test_us2_kinds.py`.
@@ -240,9 +240,9 @@ Pause: no run, settings kept.
 ### Tests for User Story 4 (write first, they MUST fail)
 
 - [x] T095 [P] [US4] Test `send_run_failed` (notification id `failed-<workflow-id>`, title and body per research S15 for failed action, timed out, and needs review, default action `app.show-run` with target `<workflow-id>/<run-id>`, no run text or secret value in the body, `bazzite-scheduler notify` run with `in_app=True` and JSON on stdin, skipped records send nothing, `loop_guard` body "Paused: it kept triggering itself.", a send failure returns `False` with one stderr line) in `tests/unit/triggers/test_failure_notice.py`.
-- [ ] T096 [P] [US4] Test that `after_run` sends the notification only when the result is `failed`, `notify_on_failure` is on, and never for skipped or succeeded results, and never changes the outcome, in `tests/unit/triggers/test_schedule_run_notify.py`.
+- [x] T096 [P] [US4] Test that `after_run` sends the notification only when the result is `failed`, `notify_on_failure` is on, and never for skipped or succeeded results, and never changes the outcome, in `tests/unit/triggers/test_schedule_run_notify.py`.
 - [x] T097 [P] [US4] Test the history view-model (newest first, start time, trigger, duration, result, skipped reason shown, at most 100 rows, activating a row selects that run for the Log tab) in `tests/unit/ui_model/test_run_history.py`.
-- [ ] T098 [P] [US4] Test the notify switch in the form view-model (default on, off sends nothing, text) in `tests/unit/ui_model/test_schedule_form_notify.py`.
+- [x] T098 [P] [US4] Test the notify switch in the form view-model (default on, off sends nothing, text) in `tests/unit/ui_model/test_schedule_form_notify.py`.
 - [ ] T099 [P] [US4] [Bazzite] Test the History tab widget (tab next to Log and Variables, rows, activation selects the run in the Log tab, works for a Manual workflow too) in `tests/ui/test_run_history.py`.
 
 ### Implementation for User Story 4
@@ -336,7 +336,7 @@ With "Skip the new run", a run longer than the interval gives one skipped record
 ### Tests for User Story 7 (write first, they MUST fail)
 
 - [x] T140 (done by 007 under A17) [P] [US7] Test `on_battery(root)` on every fake tree (desktop gives False, laptop on AC gives False, laptop discharging gives True, handheld with a gamepad battery of `scope=Device` charging gives True when the main battery discharges, unreadable file gives False) in `tests/unit/triggers/test_power.py`.
-- [ ] T141 [P] [US7] Test the overlap and battery decisions (overlapped elapse in skip mode gives `Skip("already_running")`, queue mode gives `WAIT_AND_RUN`, on battery with `only_on_ac_power` gives `Skip("on_battery")` and is not caught up, battery check runs before the lock, one decision per overlap) in `tests/unit/triggers/test_schedule_run_overlap.py`, citing data-model.md `RunRecordReasons`.
+- [x] T141 (battery portion done by 007 under A17) [P] [US7] Test the overlap and battery decisions (overlapped elapse in skip mode gives `Skip("already_running")`, queue mode gives `WAIT_AND_RUN`, on battery with `only_on_ac_power` gives `Skip("on_battery")` and is not caught up, battery check runs before the lock, one decision per overlap) in `tests/unit/triggers/test_schedule_run_overlap.py`, citing data-model.md `RunRecordReasons`.
 - [x] T142 (battery portion done by 007 under A17) [P] [US7] Test that `run --trigger Schedule` exits 7 with a skipped `already_running` record and exits 0 with a skipped `on_battery` record, in `tests/integration/test_cli_schedule_skip.py`.
 - [x] T143 [P] [US7] Add the Running state to the status text tests in `tests/unit/ui_model/test_schedule_status.py`.
 - [x] T144 (battery portion done by 007 under A17) [P] [US7] Test the "If still running" choices and the plugged-in switch in the form view-model (inline choice for 2 items, defaults skip and off) in `tests/unit/ui_model/test_schedule_form_overlap.py`.
@@ -346,7 +346,7 @@ With "Skip the new run", a run longer than the interval gives one skipped record
 ### Implementation for User Story 7
 
 - [x] T147 (done by 007 under A17) [P] [US7] Implement `on_battery(root)` (sysfs rule of research S11, no readable supply means plugged in) in `src/bazzite_scheduler/triggers/power.py`.
-- [ ] T148 [US7] Add the overlap check (skip gives `Skip`, queue gives `WAIT_AND_RUN`) and the battery check to `before_start` in `src/bazzite_scheduler/triggers/schedule_run.py`, citing data-model.md `Schedule.if_running` and `Schedule.only_on_ac_power`.
+- [x] T148 (battery portion done by 007 under A17) [US7] Add the overlap check (skip gives `Skip`, queue gives `WAIT_AND_RUN`) and the battery check to `before_start` in `src/bazzite_scheduler/triggers/schedule_run.py`, citing data-model.md `Schedule.if_running` and `Schedule.only_on_ac_power`.
 - [x] T149 [US7] Add the Running state to `src/bazzite_scheduler/ui/model/schedule_status.py`.
 - [x] T150 (battery portion done by 007 under A17) [US7] Add the "If still running" inline choice and the "Only run when plugged in" switch to the form view-model in `src/bazzite_scheduler/ui/model/schedule_form.py`.
 - [x] T151 (battery portion done by 007 under A17) [US7] Add the "If still running" inline choice and the plugged-in switch to More options in `src/bazzite_scheduler/ui/schedule_header.py`.
