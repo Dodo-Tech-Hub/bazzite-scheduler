@@ -4,7 +4,11 @@ import re
 import unicodedata
 
 from bazzite_scheduler.engine.model import UUID_PATTERN, Workflow
-from bazzite_scheduler.storage.owned_files import marker_line
+from bazzite_scheduler.storage.owned_files import (
+    WATCHER_MARKER,
+    WATCHER_UNIT,
+    marker_line,
+)
 from bazzite_scheduler.triggers.schedule import (
     ScheduleKind,
     calendar_expression,
@@ -18,12 +22,34 @@ _CALENDAR = re.compile(r"[A-Za-z0-9 ,.:*/~+_-]{1,200}")
 
 def is_owned_name(name: str) -> bool:
     """Check the reserved name shape. File ownership also needs a marker."""
+    if name == WATCHER_UNIT:
+        return True
     stem, dot, suffix = name.rpartition(".")
     return (
         dot + suffix in _UNIT_SUFFIXES
         and stem.startswith(_PREFIX)
         and UUID_PATTERN.fullmatch(stem.removeprefix(_PREFIX)) is not None
     )
+
+
+def render_watcher() -> str:
+    return f"""{WATCHER_MARKER}
+[Unit]
+Description=Bazzite Scheduler: event watcher
+DefaultDependencies=no
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical-session.target
+"""
 
 
 def unit_names(workflow_id: str, kind: ScheduleKind) -> tuple[str, ...]:

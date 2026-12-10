@@ -9,6 +9,7 @@ from pathlib import Path
 from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
 from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.active import active_run
+from bazzite_scheduler.storage.owned_files import WATCHER_UNIT
 from bazzite_scheduler.storage.schedule_state import ScheduleStateStore
 from bazzite_scheduler.storage.unit_files import UnitFileStore
 from bazzite_scheduler.storage.workflows import (
@@ -106,6 +107,9 @@ def _snapshot(
     installed: dict[str, str] = {}
     unowned: set[str] = set()
     for name in files.list_candidates():
+        # ponytail: the watcher is managed separately until spec 007 wires it into sync (T057).
+        if name == WATCHER_UNIT:
+            continue
         if only is not None and _id(name) != only:
             continue
         try:
@@ -116,7 +120,9 @@ def _snapshot(
             if text is not None:
                 installed[name] = text
     links = tuple(
-        link for link in files.list_links() if only is None or _id(link.name) == only
+        link
+        for link in files.list_links()
+        if link.name != WATCHER_UNIT and (only is None or _id(link.name) == only)
     )
     return installed, unowned, links
 
