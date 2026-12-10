@@ -16,7 +16,7 @@ def test_ask_notification_round_trips() -> None:
         f"ask-{workflow_id}",
         "Run workflow?",
         "Charger connected",
-        buttons=(NotificationButton("Run", "app.answer-run", "0" * 32 + ":run"),),
+        buttons=(NotificationButton("Run", "app.answer-run", "0" * 32 + "/run"),),
     )
 
     assert from_dict(to_dict(notice)) == notice

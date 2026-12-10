@@ -4,7 +4,6 @@ import argparse
 import importlib
 import json
 import os
-import re
 import signal
 import sys
 from collections.abc import Sequence
@@ -41,6 +40,7 @@ from bazzite_scheduler.engine.model import (
 from bazzite_scheduler.engine.questions import DialogAnswerer, Question
 from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.engine.runner import RunControl
+from bazzite_scheduler.storage.event_state import EVENT_TOKEN
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
     WorkflowNotFound,
@@ -52,7 +52,6 @@ from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
 DESKTOP_TRIGGERS = frozenset(
     {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
 )
-EVENT_TOKEN = re.compile(r"^[0-9a-f]{32}$")
 
 EXAMPLES = """\
 examples:
