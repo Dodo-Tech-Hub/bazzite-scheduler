@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
 
+from bazzite_scheduler.host import bridge
 from bazzite_scheduler.triggers.power import power_state
 
 
@@ -90,4 +91,76 @@ def default_route_interface(proc: Path = Path("/proc/net")) -> str | None:
                 routes.append((priority, interface))
         if routes:
             return min(routes)[1]
+    return None
+
+
+def _nmcli(*args: str) -> str:
+    command = bridge.HostCommand("nmcli", args, env={"LC_ALL": "C"}, timeout=5)
+    result = bridge.run(command)
+    if result.exit_status != 0:
+        raise bridge.HostError(
+            f"NetworkManager query failed with exit status {result.exit_status}."
+        )
+    return result.stdout
+
+
+def _nmcli_fields(line: str) -> list[str]:
+    """Split terse nmcli fields after honoring its colon and backslash escapes."""
+    fields: list[str] = []
+    field: list[str] = []
+    chars = iter(line)
+    for char in chars:
+        if char == "\\":
+            escaped = next(chars, "")
+            if escaped not in {":", "\\"}:
+                field.append("\\")
+            field.append(escaped)
+        elif char == ":":
+            fields.append("".join(field))
+            field.clear()
+        else:
+            field.append(char)
+    fields.append("".join(field))
+    return fields
+
+
+def active_wifi_name() -> str | None:
+    """Return the NetworkManager profile name for an active Wi-Fi connection."""
+    output = _nmcli(
+        "-t", "-e", "yes", "-f", "NAME,TYPE,DEVICE", "connection", "show", "--active"
+    )
+    for line in output.split("\n"):
+        match _nmcli_fields(line):
+            case [name, "802-11-wireless", device] if (
+                name and device and device != "--"
+            ):
+                return name
+    return None
+
+
+def known_wifi_networks() -> list[str]:
+    """Return distinct saved Wi-Fi profile names for the picker."""
+    output = _nmcli("-t", "-e", "yes", "-f", "NAME,TYPE", "connection", "show")
+    names = set()
+    for line in output.split("\n"):
+        match _nmcli_fields(line):
+            case [name, "802-11-wireless"] if name:
+                names.add(name)
+    return sorted(names, key=lambda name: (name.casefold(), name))
+
+
+def is_metered(device: str) -> bool | None:
+    """Return NetworkManager's metered classification, if known."""
+    if not device or device.startswith("-"):
+        return None
+    output = _nmcli("-t", "-f", "GENERAL.METERED", "device", "show", device)
+    for line in output.splitlines():
+        key, _, value = line.partition(":")
+        if key == "GENERAL.METERED":
+            return {
+                "yes": True,
+                "yes (guessed)": True,
+                "no": False,
+                "no (guessed)": False,
+            }.get(value.strip())
     return None
