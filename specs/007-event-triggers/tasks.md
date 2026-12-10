@@ -279,15 +279,15 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 ### Tests for User Story 4 (write first, they MUST fail)
 
 - [ ] T121 [P] [US4] Test `installed_games(home, media)` (two libraries, Proton, `Steam Linux Runtime`, and redistributables left out) and `game_name` ("Non-Steam game" for an unknown ID) in `tests/unit/triggers/test_steam_games.py` (research E8).
-- [ ] T122 [P] [US4] Test `step()` for `app_opened`, `app_closed` (last unit gone), `game_started`, `game_closed` (specific game and Any, change to another ID counts as close then start), including `${event_app_name}`, `${event_game_name}`, `${event_game_id}` and the text item, in `tests/unit/triggers/test_event_detect_apps.py` (FR-005, FR-006).
-- [ ] T123 [P] [US4] Test that the watcher parses `registry.vdf` only when its mtime changed and runs `running_apps()` only while an app event is watched, in `tests/unit/triggers/test_event_watch_apps.py` (research E8, E13).
+- [x] T122 [P] [US4] Test `step()` for `app_opened`, `app_closed` (last unit gone), `game_started`, `game_closed` (specific game and Any, change to another ID counts as close then start), including `${event_app_name}`, `${event_game_name}`, `${event_game_id}` and the text item, in `tests/unit/triggers/test_event_detect_changes.py` (FR-005, FR-006).
+- [x] T123 [P] [US4] Test that the watcher parses `registry.vdf` only when its mtime changed and runs `running_apps()` only while an app event is watched, in `tests/unit/triggers/test_event_watch_apps.py` (research E8, E13).
 - [ ] T124 [P] [US4] Test the apps and games part of the event form view-model (picker lists, "Any game", "Not installed" note keeping name and App ID, "Steam is not installed" note, switch rules) in `tests/unit/ui_model/test_event_form_apps.py` (FR-008, edge cases).
 - [ ] T125 [P] [US4] [Bazzite] Test on the host that opening an app from the launcher fires "App opened" within 5 s and an app started from a terminal does not, in `tests/bazzite/test_us4_apps.py` (US4.4).
 
 ### Implementation for User Story 4
 
-- [ ] T126 [US4] Implement `installed_games` and `game_name` in `src/bazzite_scheduler/triggers/steam.py` and wire the registry-mtime cache (and the `pgrep` fallback only if T014 chose it) into the readings of `src/bazzite_scheduler/triggers/event_watch.py`.
-- [ ] T127 [US4] Add the four app and game rules, their variables, and the text item to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.app_opened`, `Event.app_closed`, `Event.game_started`, and `Event.game_closed`.
+- [x] T126 [US4] Implement `installed_games` and `game_name` in `src/bazzite_scheduler/triggers/steam.py` and wire the registry-mtime cache (and the `pgrep` fallback only if T014 chose it) into the readings of `src/bazzite_scheduler/triggers/event_watch.py`.
+- [x] T127 [US4] Add the four app and game rules, their variables, and the text item to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.app_opened`, `Event.app_closed`, `Event.game_started`, and `Event.game_closed`.
 - [ ] T128 [US4] Build the app and game pickers (popover with search entry and "Any" for games, worker thread loading from 002's installed-app list and `installed_games`) in `src/bazzite_scheduler/ui/event_pickers.py` and add their rows to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py` (FR-026).
 - [ ] T129 [US4] [Bazzite] Run quickstart B2 row US4 (App opened Text Editor, Game started and Game closed with an installed game, terminal start) on the test machine and record the result in a note at the end of this phase (SC-001).
 
@@ -330,7 +330,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 - [ ] T139 [P] [US6] Test `step()` for `battery_above` (fires when the level reaches N, re-arms below N) and `charger_connected` and `charger_disconnected` (every change, `event_battery_level` set) in `tests/unit/triggers/test_event_detect_power.py`.
 - [ ] T140 [P] [US6] Test `sleep_gap` and the wake flow with fake clock pairs (30 s gap fires after the network wait of at most 10 s, a second gap during the wait cancels, a gap under 10 s is ignored) in `tests/unit/triggers/test_event_wake.py` (research E5, dark wake).
-- [ ] T141 [P] [US6] Test `step()` for `network_connected`, `network_disconnected`, `wifi_joined`, `wifi_left` (chosen name or Any, `event_network_name`), the `nmcli` call only on a route or interface change and every 60 s on Wi-Fi with a Wi-Fi event watched, in `tests/unit/triggers/test_event_detect_network.py`.
+- [x] T141 [P] [US6] Test `step()` for `network_connected`, `network_disconnected`, `wifi_joined`, `wifi_left` (chosen name or Any, `event_network_name`), the `nmcli` call only on a route or interface change and every 60 s on Wi-Fi with a Wi-Fi event watched, in `tests/unit/triggers/test_event_detect_changes.py and test_event_watch_network.py`.
 - [ ] T142 [P] [US6] Test `session_started` (fires once at watcher start for the current `session_kind`, only for the matching kind) in `tests/unit/triggers/test_event_detect_session.py`.
 - [ ] T143 [P] [US6] Test the power, sleep, session, and network parts of the event form view-model (Wi-Fi picker with "Any", "This computer has no Wi-Fi adapter", session choice Desktop Mode or Gaming Mode) in `tests/unit/ui_model/test_event_form_network.py`.
 - [ ] T144 [P] [US6] [Bazzite] Test on the host that unplugging and replugging the network cable gives one run each and that a suspend and wake gives one "Wake from sleep" run after the network is back, in `tests/bazzite/test_us6_network_wake.py`.

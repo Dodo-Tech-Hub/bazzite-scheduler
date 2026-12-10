@@ -3,9 +3,9 @@
 import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 
-from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Workflow
+from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Workflow
 from bazzite_scheduler.triggers.event_model import (
     EventKind,
     EventSpec,
@@ -18,6 +18,11 @@ from bazzite_scheduler.triggers.power import PowerState
 @dataclass(frozen=True)
 class Readings:
     power: PowerState | None = None
+    apps: frozenset[str] | None = None
+    game_id: str | None = None
+    game_name: str | None = None
+    route_up: bool | None = None
+    wifi_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -75,13 +80,112 @@ _POWER_RULES: dict[EventKind, _Rule] = {
 }
 
 
-def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
-    needs_power = any(
-        event.kind in _POWER_RULES
-        for workflow in watched
-        for event in parse_event_settings(workflow.trigger.extra["event"]).events
+@dataclass(frozen=True)
+class _Match:
+    label: str
+    variables: Mapping[str, str]
+    items: ItemList = NO_ITEMS
+
+
+def _app_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    if prev.apps is None or cur.apps is None or event.app_id is None:
+        return None
+    opened = event.kind is EventKind.APP_OPENED
+    changed = cur.apps - prev.apps if opened else prev.apps - cur.apps
+    if event.app_id not in changed:
+        return None
+    name = event.app_name or event.app_id
+    items = ItemList.of(Kind.TEXT, [name]) if opened else NO_ITEMS
+    return _Match(event_label(event), {"event_app_name": name}, items)
+
+
+def _game_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    if prev.game_id is None or cur.game_id is None or prev.game_id == cur.game_id:
+        return None
+    started = event.kind is EventKind.GAME_STARTED
+    source = cur if started else prev
+    app_id = source.game_id
+    if not app_id or event.game_id not in (None, app_id):
+        return None
+    name = event.game_name or source.game_name or "Non-Steam game"
+    items = ItemList.of(Kind.TEXT, [name]) if started else NO_ITEMS
+    label = event_label(replace(event, game_name=name))
+    return _Match(label, {"event_game_name": name, "event_game_id": app_id}, items)
+
+
+def _route_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    connected = event.kind is EventKind.NETWORK_CONNECTED
+    if (
+        prev.route_up is None
+        or prev.route_up == cur.route_up
+        or cur.route_up is not connected
+    ):
+        return None
+    variables = {"event_network_name": cur.wifi_name or ""} if connected else {}
+    return _Match(event_label(event), variables)
+
+
+def _wifi_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    if (
+        prev.wifi_name is None
+        or cur.wifi_name is None
+        or prev.wifi_name == cur.wifi_name
+    ):
+        return None
+    name = cur.wifi_name if event.kind is EventKind.WIFI_JOINED else prev.wifi_name
+    if not name or event.network not in (None, name):
+        return None
+    return _Match(
+        event_label(replace(event, network=name)), {"event_network_name": name}
     )
-    return frozenset({"power"}) if needs_power else frozenset()
+
+
+_CHANGE_RULES: dict[
+    EventKind, tuple[str, Callable[[EventSpec, Readings, Readings], _Match | None]]
+] = {
+    EventKind.APP_OPENED: ("apps", _app_change),
+    EventKind.APP_CLOSED: ("apps", _app_change),
+    EventKind.GAME_STARTED: ("game", _game_change),
+    EventKind.GAME_CLOSED: ("game", _game_change),
+    EventKind.NETWORK_CONNECTED: ("network", _route_change),
+    EventKind.NETWORK_DISCONNECTED: ("network", _route_change),
+    EventKind.WIFI_JOINED: ("wifi", _wifi_change),
+    EventKind.WIFI_LEFT: ("wifi", _wifi_change),
+}
+
+
+def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
+    needed = set()
+    for workflow in watched:
+        for event in parse_event_settings(workflow.trigger.extra["event"]).events:
+            if event.kind in _POWER_RULES:
+                needed.add("power")
+            elif change := _CHANGE_RULES.get(event.kind):
+                needed.add(change[0])
+    return frozenset(needed)
+
+
+def _observe(
+    event: EventSpec, prev: Readings | None, cur: Readings, armed: bool | None
+) -> tuple[_Match | None, bool]:
+    if rule := _POWER_RULES.get(event.kind):
+        power = cur.power
+        if power is None or not power.has_battery:
+            return None, False
+        fired, ready = rule(
+            event, power, prev.power if prev is not None else None, armed
+        )
+        if not fired:
+            return None, ready
+        level = str(power.level) if power.level is not None else ""
+        return _Match(event_label(event), {"event_battery_level": level}), ready
+    if (
+        (change := _CHANGE_RULES.get(event.kind))
+        and prev is not None
+        and armed is not None
+    ):
+        return change[1](event, prev, cur), True
+    return None, True
 
 
 def _arm_key(workflow_id: str, index: int, event: EventSpec) -> str:
@@ -95,28 +199,19 @@ def step(
     """Update arm flags and keep only the first matching event per workflow."""
     occurrences: list[Occurrence] = []
     next_armed: dict[str, bool] = {}
-    power = cur.power
-    if power is None or not power.has_battery:
-        return occurrences, next_armed
-    previous = prev.power if prev is not None else None
     for workflow in watched:
         chosen = False
         for index, event in enumerate(
             parse_event_settings(workflow.trigger.extra["event"]).events
         ):
-            rule = _POWER_RULES.get(event.kind)
-            if rule is None:
+            if event.kind not in _POWER_RULES and event.kind not in _CHANGE_RULES:
                 continue
             key = _arm_key(workflow.id, index, event)
-            fired, next_armed[key] = rule(event, power, previous, armed.get(key))
-            if fired and not chosen:
-                level = str(power.level) if power.level is not None else ""
+            match, next_armed[key] = _observe(event, prev, cur, armed.get(key))
+            if match is not None and not chosen:
                 occurrences.append(
                     Occurrence(
-                        workflow.id,
-                        index,
-                        event_label(event),
-                        {"event_battery_level": level},
+                        workflow.id, index, match.label, match.variables, match.items
                     )
                 )
                 chosen = True

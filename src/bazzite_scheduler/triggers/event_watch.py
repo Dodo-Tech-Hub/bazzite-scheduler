@@ -25,6 +25,7 @@ from bazzite_scheduler.storage.event_state import (
     WatcherState,
 )
 from bazzite_scheduler.storage.workflows import WorkflowStore
+from bazzite_scheduler.triggers import probes, steam
 from bazzite_scheduler.triggers.event_detect import (
     Occurrence,
     Readings,
@@ -147,6 +148,93 @@ def cooldown_blocks(
     )
 
 
+class _ReadSystem:
+    def __init__(self, net: Path = Path("/sys/class/net")) -> None:
+        self._net = net
+        self._game_stamp: int | None = None
+        self._game: tuple[str | None, str | None] = (None, None)
+        self._wifi_key: tuple[str | None, tuple[tuple[str, str], ...]] | None = None
+        self._wifi_checked: datetime | None = None
+        self._wifi_name: str | None = None
+
+    def _read_game(self) -> tuple[str | None, str | None]:
+        home = Path.home()
+        try:
+            stamp = (home / ".steam/registry.vdf").stat().st_mtime_ns
+        except OSError:
+            self._game_stamp = None
+            self._game = (None, None)
+            return self._game
+        if stamp != self._game_stamp:
+            self._game_stamp = stamp
+            try:
+                app_id = steam.running_app_id(home) or ""
+                if app_id == self._game[0]:
+                    return self._game
+                name = (
+                    steam.game_name(
+                        app_id, steam.installed_games(home, Path("/run/media"))
+                    )
+                    if app_id
+                    else None
+                )
+                self._game = (app_id, name)
+            except OSError, ValueError:
+                self._game = (None, None)
+        return self._game
+
+    def _read_wifi(
+        self, route: str | None, now: datetime, *, periodic: bool
+    ) -> str | None:
+        states = []
+        for wireless in self._net.glob("*/wireless"):
+            try:
+                state = (
+                    (wireless.parent / "operstate").read_text(encoding="ascii").strip()
+                )
+            except OSError:
+                state = ""
+            states.append((wireless.parent.name, state))
+        key = (route, tuple(sorted(states)))
+        expired = self._wifi_checked is None or now - self._wifi_checked >= timedelta(
+            minutes=1
+        )
+        if key != self._wifi_key or (periodic and expired):
+            self._wifi_key, self._wifi_checked = key, now
+            try:
+                self._wifi_name = probes.active_wifi_name() or ""
+            except bridge.HostError:
+                self._wifi_name = None
+        return self._wifi_name
+
+    def read(self, needs: frozenset[str], now: datetime) -> Readings:
+        has_network = "network" in needs or "wifi" in needs
+        route = probes.default_route_interface() if has_network else None
+        has_wifi = "wifi" in needs
+        check_wifi = has_wifi or (
+            route is not None and (self._net / route / "wireless").is_dir()
+        )
+        if check_wifi:
+            wifi = self._read_wifi(route, now, periodic=has_wifi)
+        else:
+            self._wifi_key, self._wifi_checked, self._wifi_name = None, None, None
+            wifi = None
+
+        apps = None
+        if "apps" in needs:
+            with suppress(bridge.HostError):
+                apps = probes.running_apps()
+        game_id, name = self._read_game() if "game" in needs else (None, None)
+        return Readings(
+            power=power_state() if "power" in needs else None,
+            apps=apps,
+            game_id=game_id,
+            game_name=name,
+            route_up=route is not None if has_network else None,
+            wifi_name=wifi,
+        )
+
+
 def watch(
     store: WorkflowStore,
     *,
@@ -161,6 +249,7 @@ def watch(
     state = state if state is not None else EventStateStore()
     started = clock.now()
     previous: Readings | None = None
+    system = _ReadSystem()
     workflows: dict[str, Workflow] = {}
     snapshot = None
     needed: frozenset[str] = frozenset()
@@ -183,7 +272,7 @@ def watch(
                     )
                 workflows, snapshot = reloaded, changed
                 needed = needed_probes(tuple(workflows.values()))
-            current = Readings(power=power_state() if "power" in needed else None)
+            current = system.read(needed, clock.now())
             occurrences, armed = step(
                 previous, current, tuple(workflows.values()), watcher.armed
             )

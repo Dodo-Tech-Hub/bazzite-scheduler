@@ -1,10 +1,17 @@
 """Steam text VDF and RunningAppID handling."""
 
 from pathlib import Path
+from shutil import copytree
 
 import pytest
 
-from bazzite_scheduler.triggers.steam import parse_vdf, running_app_id
+from bazzite_scheduler.triggers.steam import (
+    SteamGame,
+    game_name,
+    installed_games,
+    parse_vdf,
+    running_app_id,
+)
 
 FIXTURES = Path(__file__).resolve().parents[2] / "fixtures" / "steam"
 
@@ -52,3 +59,22 @@ def test_corrupt_app_id_is_unavailable(tmp_path: Path) -> None:
     (tmp_path / ".steam" / "registry.vdf").write_text(registry.replace("4242", "nope"))
     with pytest.raises(ValueError, match="RunningAppID"):
         running_app_id(tmp_path)
+
+
+def test_installed_games_excludes_steam_tools(tmp_path: Path) -> None:
+    copytree(FIXTURES / "home", tmp_path / "home", dirs_exist_ok=True)
+    copytree(FIXTURES / "run", tmp_path / "run")
+    home = tmp_path / "home/test"
+    media = tmp_path / "run/media"
+    libraries = (FIXTURES / "libraryfolders.vdf").read_text(encoding="utf-8")
+    libraries = libraries.replace('"/home/', f'"{tmp_path}/home/')
+    libraries = libraries.replace('"/run/', f'"{tmp_path}/run/')
+    (home / ".local/share/Steam/steamapps/libraryfolders.vdf").write_text(
+        libraries, encoding="utf-8"
+    )
+
+    games = installed_games(home, media)
+
+    assert games == [SteamGame("4242", "Test Game")]
+    assert game_name("4242", games) == "Test Game"
+    assert game_name("9999", games) == "Non-Steam game"
