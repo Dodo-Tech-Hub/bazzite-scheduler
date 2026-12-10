@@ -137,6 +137,9 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TOKEN",
         help="the pending event token (with --trigger Event)",
     )
+    run.add_argument(
+        "--check-conditions", action="store_true", help="check workflow run conditions"
+    )
     stop = commands.add_parser(
         "stop",
         help="stop the active run of a workflow",
@@ -148,6 +151,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Hidden: no `help=`, so they are not listed. Programs the app starts through the bridge.
     commands.add_parser("ask", allow_abbrev=False)
     commands.add_parser("notify", allow_abbrev=False)
+    commands.add_parser("watch-events", allow_abbrev=False)
     listing = commands.add_parser(
         "list",
         help="list stored workflows",
@@ -187,6 +191,20 @@ def _confirm_review(summary: ReviewSummary) -> bool:
 
 
 def _run(args: argparse.Namespace, paths: list[str]) -> int:
+    trigger = Trigger(args.trigger)
+    if trigger is Trigger.EVENT:
+        if not args.event or not EVENT_TOKEN.fullmatch(args.event):
+            return _fail("--trigger Event needs --event with a 32-character token.", 2)
+    elif args.event is not None:
+        return _fail("--event is only for --trigger Event.", 2)
+    if args.check_conditions:
+        if trigger in {Trigger.SCHEDULE, Trigger.FOLDER_CHANGE, Trigger.EVENT}:
+            return _fail(f"--check-conditions cannot be used with {trigger}.", 2)
+        # ponytail: fail closed until 007 T114 wires in the manual condition hooks.
+        return _fail("Manual condition checks are not available in this build.", 1)
+    factory = triggers.TRIGGER_HOOKS.get(trigger)
+    if trigger is Trigger.EVENT and factory is None:
+        return _fail(f"event {args.event} was not found; nothing to do.", 0)
     items = _input_items(args, paths)
     if isinstance(items, str):
         return _fail(items, 2)
@@ -204,18 +222,11 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             problems = check_overrides(workflow, overrides)
             if problems:
                 return _fail(problems[0], 2)
-    trigger = Trigger(args.trigger)
-    if trigger is Trigger.EVENT:
-        if not args.event or not EVENT_TOKEN.match(args.event):
-            return _fail("--trigger Event needs --event with a 32-character token.", 2)
-    elif args.event:
-        return _fail("--event is only for --trigger Event.", 2)
     observers: list[Any] = []
     if args.verbose:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
     if not args.json:
         observers.append(PlainPrinter(sys.stdout, sys.stderr))
-    factory = triggers.TRIGGER_HOOKS.get(trigger)
     hooks = None
     if factory is not None:
         hooks = factory(args.event) if trigger is Trigger.EVENT else factory()
@@ -427,6 +438,9 @@ def main(argv: Sequence[str]) -> int:
         return _stop(args)
     if args.command in {"ask", "notify"}:
         return _hidden(args.command)
+    if args.command == "watch-events":
+        # ponytail: 007 US1 replaces this bootstrap command with the watcher loop.
+        return _fail("The event watcher is not available in this build.", 1)
     if args.command == "schedules":
         return schedules.run(args)
     return _list(args)
