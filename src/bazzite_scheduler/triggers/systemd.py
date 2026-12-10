@@ -172,6 +172,10 @@ def stop_service(unit: str) -> None:
     _call("stop", unit)
 
 
+def try_restart(unit: str) -> None:
+    _call("try-restart", unit)
+
+
 def reset_failed(units: Sequence[str]) -> None:
     if units:
         with suppress(bridge.HostError):

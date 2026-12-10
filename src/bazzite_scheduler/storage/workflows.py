@@ -277,6 +277,8 @@ class WorkflowStore:
             write_atomic(backup, raw)
 
     def delete(self, id: str) -> None:
+        from bazzite_scheduler.storage.event_state import EventStateStore
+
         path = self.path(id)
         if not path.is_file():
             raise WorkflowNotFound(f"No workflow has the id {id}.")
@@ -284,6 +286,7 @@ class WorkflowStore:
         for backup in self.root.glob(f"{id}.json.v*.bak"):
             backup.unlink(missing_ok=True)
         self.runs.delete_all(id)
+        EventStateStore().delete_run(id)
 
     def update_fields(
         self, id: str, *, trust: Trust | None = None, enabled: bool | None = None

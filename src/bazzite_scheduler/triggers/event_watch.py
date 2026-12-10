@@ -15,9 +15,7 @@ from bazzite_scheduler.engine.model import (
     UUID_PATTERN,
     ItemList,
     Kind,
-    Trust,
     Workflow,
-    WorkflowType,
 )
 from bazzite_scheduler.host import bridge
 from bazzite_scheduler.storage.event_state import (
@@ -27,14 +25,16 @@ from bazzite_scheduler.storage.event_state import (
     WatcherState,
 )
 from bazzite_scheduler.storage.workflows import WorkflowStore
-from bazzite_scheduler.triggers import probes
 from bazzite_scheduler.triggers.event_detect import (
     Occurrence,
     Readings,
     needed_probes,
     step,
 )
-from bazzite_scheduler.triggers.event_model import check, parse_event_settings
+from bazzite_scheduler.triggers.event_model import (
+    parse_event_settings,
+    watchable_workflows,
+)
 from bazzite_scheduler.triggers.power import power_state
 
 
@@ -130,20 +130,8 @@ def _snapshot(root: Path) -> tuple[int, tuple[tuple[str, int], ...]]:
 
 
 def _watched_workflows(store: WorkflowStore) -> dict[str, Workflow]:
-    candidates = [
-        workflow
-        for entry in store.list()
-        if (workflow := entry.workflow) is not None
-        and workflow.type is WorkflowType.EVENT
-        and workflow.trust is Trust.TRUSTED
-        and workflow.trigger.enabled
-    ]
-    if not candidates:
-        return {}
-    caps = probes.capabilities()
-    return {
-        workflow.id: workflow for workflow in candidates if not check(workflow, caps)
-    }
+    workflows = (entry.workflow for entry in store.list() if entry.workflow is not None)
+    return {workflow.id: workflow for workflow in watchable_workflows(workflows)}
 
 
 def cooldown_blocks(

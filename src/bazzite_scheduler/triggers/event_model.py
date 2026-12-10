@@ -1,14 +1,15 @@
 """Spec 007 EventSettings, Event, Condition, and shared automatic trigger options."""
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import time
 from enum import StrEnum, auto
 from typing import Any, Literal
 
 from bazzite_scheduler.engine.checks import Issue, IssueCode
-from bazzite_scheduler.engine.model import Workflow
+from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
 from bazzite_scheduler.storage.schema import load_packaged, validate
+from bazzite_scheduler.triggers import probes
 from bazzite_scheduler.triggers.probes import Capabilities
 from bazzite_scheduler.triggers.schedule import Weekday, display_time, display_weekdays
 
@@ -442,3 +443,17 @@ def review_lines(workflow: Workflow) -> list[str]:
     if conditions := conditions_review_line(parse_options(workflow.trigger.extra)):
         lines.append(conditions)
     return lines
+
+
+def watchable_workflows(workflows: Iterable[Workflow]) -> list[Workflow]:
+    candidates = [
+        workflow
+        for workflow in workflows
+        if workflow.type is WorkflowType.EVENT
+        and workflow.trust is Trust.TRUSTED
+        and workflow.trigger.enabled
+    ]
+    if not candidates:
+        return []
+    caps = probes.capabilities()
+    return [workflow for workflow in candidates if not check(workflow, caps)]

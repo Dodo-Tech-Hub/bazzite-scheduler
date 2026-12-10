@@ -18,6 +18,7 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowStore,
 )
 from bazzite_scheduler.triggers import SyncProblem, SyncReport, systemd, units
+from bazzite_scheduler.triggers.event_model import watchable_workflows
 from bazzite_scheduler.triggers.schedule import (
     Schedule,
     ScheduleKind,
@@ -61,7 +62,7 @@ def _id(unit: str) -> str:
 
 
 def _starts_now(unit: str) -> bool:
-    return unit.endswith((".timer", ".path"))
+    return unit == WATCHER_UNIT or unit.endswith((".timer", ".path"))
 
 
 def _schedule(workflow: Workflow | None) -> Schedule | None:
@@ -102,15 +103,14 @@ def _desired(
 
 
 def _snapshot(
-    files: UnitFileStore, only: str | None = None
+    files: UnitFileStore, only: str | None = None, *, include_watcher: bool = False
 ) -> tuple[dict[str, str], set[str], tuple[Path, ...]]:
     installed: dict[str, str] = {}
     unowned: set[str] = set()
     for name in files.list_candidates():
-        # ponytail: the watcher is managed separately until spec 007 wires it into sync (T057).
-        if name == WATCHER_UNIT:
+        if name == WATCHER_UNIT and not include_watcher:
             continue
-        if only is not None and _id(name) != only:
+        if name != WATCHER_UNIT and only is not None and _id(name) != only:
             continue
         try:
             text = files.read(name)
@@ -122,7 +122,11 @@ def _snapshot(
     links = tuple(
         link
         for link in files.list_links()
-        if link.name != WATCHER_UNIT and (only is None or _id(link.name) == only)
+        if (
+            include_watcher
+            if link.name == WATCHER_UNIT
+            else only is None or _id(link.name) == only
+        )
     )
     return installed, unowned, links
 
@@ -146,7 +150,7 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
     changes: list[UnitChange] = []
     problems: list[SyncProblem] = []
     try:
-        installed, unowned, links = _snapshot(files, only)
+        installed, unowned, links = _snapshot(files, only, include_watcher=True)
     except OSError as error:
         return _report(changes, [SyncProblem(only, "Unit folder", str(error))])
 
@@ -155,14 +159,20 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
         for w in workflows
         if w.type == WorkflowType.SCHEDULED and (only is None or w.id == only)
     }
-    ids = set(scheduled) | {_id(name) for name in set(installed) | unowned}
-    ids.update(_id(link.name) for link in links)
+    ids = set(scheduled) | {
+        _id(name) for name in set(installed) | unowned if name != WATCHER_UNIT
+    }
+    ids.update(_id(link.name) for link in links if link.name != WATCHER_UNIT)
     if only is not None:
         ids.add(only)
 
     blocked = {_id(name) for name in unowned}
     problems.extend(
-        SyncProblem(_id(name), name, "This file was not created by Bazzite Scheduler.")
+        SyncProblem(
+            None if name == WATCHER_UNIT else _id(name),
+            name,
+            "This file was not created by Bazzite Scheduler.",
+        )
         for name in sorted(unowned)
     )
     desired: dict[str, str] = {}
@@ -197,6 +207,11 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
         }:
             repeating.add(activator)
 
+    if WATCHER_UNIT not in unowned and watchable_workflows(workflows):
+        desired[WATCHER_UNIT] = units.render_watcher()
+        switches[WATCHER_UNIT] = True
+        repeating.add(WATCHER_UNIT)
+
     old = {name: text for name, text in installed.items() if _id(name) not in blocked}
     observed_names = sorted(old.keys() | desired.keys())
     try:
@@ -221,7 +236,10 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
         if workflow_id in blocked:
             continue
         try:
-            if observed.get(name) in {"enabled", "enabled-runtime"}:
+            if name == WATCHER_UNIT or observed.get(name) in {
+                "enabled",
+                "enabled-runtime",
+            }:
                 systemd.disable(name, now=_starts_now(name))
                 changes.append(UnitChange(workflow_id, name, "disabled"))
             if files.delete(name):
@@ -276,6 +294,14 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
             "activating",
         }
         try:
+            if name == WATCHER_UNIT:
+                if not enabled or previous is None or needs_start:
+                    systemd.enable(name, now=True)
+                    changes.append(UnitChange(workflow_id, name, "enabled"))
+                elif previous != desired[name]:
+                    systemd.try_restart(name)
+                    changes.append(UnitChange(workflow_id, name, "restarted"))
+                continue
             if _starts_now(name) and previous is not None:
                 persistent = "Persistent=true" in desired[name].splitlines()
                 if persistent and (timing_changed or (on and not enabled)):
@@ -429,6 +455,7 @@ def remove_all(store: WorkflowStore) -> ScheduleSyncReport:
         if workflow is None or workflow.type not in {
             WorkflowType.SCHEDULED,
             WorkflowType.FOLDER_ACTION,
+            WorkflowType.EVENT,
         }:
             continue
         try:
