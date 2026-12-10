@@ -113,7 +113,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 - [x] T031 [P] Test `storage/event_state.py`: `events/<id>.json` (`last_start`), `events/watcher.json` (`armed`, `cooldown_hits`, `started`), `events/pending/<token>.json`, and `asks/<token>` read, atomic write, mode 0600, missing file as empty, a pending file with a wrong shape or over-long or control-character values refused (research E21), delete, and removal of pending files older than one hour, in `tests/unit/storage/test_event_state.py`.
 - [x] T032 [P] Test `power_state(root)` on every fake sysfs tree (`has_battery`, `on_ac` by 004's rule, `level` from system batteries only, averaged for two, `scope=Device` ignored, no battery gives `level` None) in `tests/unit/triggers/test_power.py` (research E3).
 - [x] T033 [P] Test `capabilities()` for `has_battery`, `has_wifi`, `has_bluetooth`, `has_steam`, `idle_source` (gnome, kde, none), and `session` from fake trees and environments, with no host call, in `tests/unit/triggers/test_probes_capabilities.py` (research E17).
-- [ ] T034 [P] Test `probes.running_apps()` on a saved `systemctl --user list-units -o json 'app-*'` sample (unescaping `\x2d`, `gnome`, `flatpak`, `glib`, `kde` prefixes, `@<random>.service`), moved from the Quit Application tests of 002, in `tests/unit/triggers/test_probes_running_apps.py`, and that the Quit Application tests now use it.
+- [x] T034 [P] Test `probes.running_apps()` on a saved `systemctl --user list-units -o json 'app-*'` sample (unescaping `\x2d`, `gnome`, `flatpak`, `glib`, `kde` prefixes, `@<random>.service`), moved from the Quit Application tests of 002, in `tests/unit/triggers/test_probes_running_apps.py`, and that the Quit Application tests now use it.
 - [x] T035 [P] Write the golden watcher unit file under `tests/fixtures/units/bazzite-scheduler-events.service` and test the render (marker line, `PartOf` and `WantedBy` `graphical-session.target`, `Restart=on-failure`, `RestartSec=5`, no user text) in `tests/unit/triggers/test_units_watcher.py` (contracts/units.md).
 - [ ] T036 [P] Test `sync` for the watcher unit: written and enabled with the first trusted, enabled Event workflow that has a working event; removed when the last goes off, is untrusted, or has `no_working_event`; `only=<id>` recomputes it with one `is-enabled` call; idempotent; owned-file rule; and `remove_all` removes it and switches Event workflows off, in `tests/unit/triggers/test_unit_sync_watcher.py`.
 - [ ] T037 [P] Test `status` problem codes `watcher_missing`, `watcher_out_of_date`, `watcher_not_active` on the line of every Event workflow that is on, the watcher restart count and last start from the `show` output, and `schedules status` lines for Event workflows (`<state>` words, last line `event watcher`, `--json` `watcher` object), in `tests/unit/triggers/test_unit_sync_watcher_status.py`.
@@ -135,7 +135,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 **Changes to 002 and 003**
 
-- [ ] T048 Move the unit-name to app-ID mapping from Quit Application into `running_apps()` in `src/bazzite_scheduler/triggers/probes.py` and make `src/bazzite_scheduler/actions/apps.py` call it (002 change 1, research E7), checking off the matching 002 test update.
+- [x] T048 Move the unit-name to app-ID mapping from Quit Application into `running_apps()` in `src/bazzite_scheduler/triggers/probes.py` and make `src/bazzite_scheduler/actions/apps.py` call it (002 change 1, research E7), checking off the matching 002 test update.
 
 **Models, state, and probes**
 
@@ -145,7 +145,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 - [x] T052 [P] Implement `src/bazzite_scheduler/storage/event_state.py` (`last_start`, `armed`, `cooldown_hits`, `started`, pending events, answer files, mode 0600, atomic writes, deletion, one-hour cleanup of pending files), citing data-model.md `EventRunState.last_start`, `WatcherState.armed`, `WatcherState.cooldown_hits`, `WatcherState.started`, `PendingEvent`, and `AnswerFile` (FR-030).
 - [x] T053 [P] Implement `PowerState(has_battery, on_ac, level)` and `power_state(root)` in `src/bazzite_scheduler/triggers/power.py`, replacing the `on_battery(root)` that 004 T147 would have built (research E3, analysis A16).
 - [x] T054 Implement `Capabilities` and `capabilities(env, root)` in `src/bazzite_scheduler/triggers/probes.py` with no host call, and `session_kind(env)` (research E8, E17; FR-008).
-- [ ] T055 Implement `running_apps()` in `src/bazzite_scheduler/triggers/probes.py` (one `systemctl --user list-units --type=scope,service --state=active --plain --no-legend -o json 'app-*'` call through `host.bridge.run`, raising `HostError` subclasses for the caller to turn into "cannot be checked").
+- [x] T055 Implement `running_apps()` in `src/bazzite_scheduler/triggers/probes.py` (one `systemctl --user list-units --type=scope,service --state=active --plain --no-legend -o json 'app-*'` call through `host.bridge.run`, raising `HostError` subclasses for the caller to turn into "cannot be checked").
 
 **Watcher unit and sync (004 change 2)**
 

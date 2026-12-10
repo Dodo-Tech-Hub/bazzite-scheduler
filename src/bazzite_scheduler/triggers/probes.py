@@ -1,6 +1,8 @@
 """Read the sandbox-visible system facts used by event triggers."""
 
+import json
 import os
+import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -164,3 +166,71 @@ def is_metered(device: str) -> bool | None:
                 "no (guessed)": False,
             }.get(value.strip())
     return None
+
+
+APP_UNIT_ARGS = (
+    "--user",
+    "list-units",
+    "--type=scope,service",
+    "--state=active",
+    "--plain",
+    "--no-legend",
+    "-o",
+    "json",
+    "app-*",
+)
+_APP_UNIT_NAME = re.compile(
+    r"app-(?:(?:gnome|flatpak|glib|kde)-)?"
+    r"(?P<app>(?:[A-Za-z0-9:_.]|\\x[0-9a-f]{2})+)"
+    r"(?:-[0-9]+\.scope|@[^.\s]+\.service)"
+)
+_UNIT_ESCAPE = re.compile(rb"\\x([0-9a-f]{2})")
+
+
+def _escape_app_id(app_id: str) -> bytes:
+    return "".join(
+        chr(byte)
+        if (chr(byte).isascii() and chr(byte).isalnum())
+        or chr(byte) in ":_"
+        or (byte == ord(".") and index)
+        else f"\\x{byte:02x}"
+        for index, byte in enumerate(app_id.encode())
+    ).encode("ascii")
+
+
+def parse_app_units(result: bridge.HostResult) -> dict[str, list[str]]:
+    """Group original unit names by their unescaped desktop application ID."""
+    failure = "The running apps could not be listed."
+    if result.exit_status:
+        raise bridge.HostError(failure)
+    try:
+        rows = json.loads(result.stdout or "[]")
+    except ValueError as error:
+        raise bridge.HostError(failure) from error
+    if not isinstance(rows, list):
+        raise bridge.HostError(failure)
+
+    apps: dict[str, list[str]] = {}
+    for row in rows:
+        unit = row.get("unit") if isinstance(row, dict) else None
+        if (
+            not isinstance(unit, str)
+            or (match := _APP_UNIT_NAME.fullmatch(unit)) is None
+        ):
+            continue
+        encoded = match["app"].encode("ascii")
+        try:
+            app_id = _UNIT_ESCAPE.sub(
+                lambda escape: bytes.fromhex(escape[1].decode("ascii")), encoded
+            ).decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        if _escape_app_id(app_id) == encoded:
+            apps.setdefault(app_id, []).append(unit)
+    return apps
+
+
+def running_apps() -> frozenset[str]:
+    """List desktop IDs with active application scopes or services."""
+    result = bridge.run(bridge.HostCommand("systemctl", APP_UNIT_ARGS, timeout=5))
+    return frozenset(parse_app_units(result))
