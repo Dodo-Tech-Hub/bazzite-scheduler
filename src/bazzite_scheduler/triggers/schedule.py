@@ -108,11 +108,18 @@ def check_workflow(workflow: Workflow) -> list[Issue]:
 
 
 def review_line(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.event_model import (
+        conditions_review_line,
+        parse_options,
+    )
+
     try:
         schedule = stored_schedule(workflow)
     except ValueError:
         return "Schedule needs setup."
-    return summary(schedule, clock_24h=True) or "Runs on a custom schedule."
+    schedule_line = summary(schedule, clock_24h=True) or "Runs on a custom schedule."
+    conditions = conditions_review_line(parse_options(workflow.trigger.extra))
+    return "\n".join(filter(None, (schedule_line, conditions)))
 
 
 def _unused(kind: ScheduleKind, raw: Mapping[str, object]) -> list[str]:
@@ -302,7 +309,7 @@ _ADVANCED_SUMMARY = re.compile(
 _DST_NOTE = "On the day the clocks go forward, this time does not exist and that run is skipped."
 
 
-def _display_time(value: time, clock_24h: bool) -> str:
+def display_time(value: time, clock_24h: bool) -> str:
     if clock_24h:
         return value.isoformat(timespec="minutes")
     period = "AM" if value.hour < 12 else "PM"
@@ -315,13 +322,18 @@ def _join_parts(parts: Sequence[str]) -> str:
     return f"{', '.join(parts[:-1])} and {parts[-1]}"
 
 
+def display_weekdays(days: Sequence[Weekday]) -> str:
+    names = [name for day, name in zip(Weekday, _DAY_NAMES, strict=True) if day in days]
+    return _join_parts(names) if names else ""
+
+
 def _weekday_summary(indices: set[int], clock: str) -> str:
     if indices == set(range(7)):
         return f"Every day at {clock}"
     if indices == set(range(5)):
         return f"Every weekday at {clock}"
-    names = [_DAY_NAMES[index] for index in sorted(indices)]
-    return f"Every {_join_parts(names)} at {clock}"
+    days = [day for index, day in enumerate(Weekday) if index in indices]
+    return f"Every {display_weekdays(days)} at {clock}"
 
 
 def _advanced_summary(expression: str | None, clock_24h: bool) -> str | None:
@@ -330,7 +342,7 @@ def _advanced_summary(expression: str | None, clock_24h: bool) -> str | None:
     if match is None:
         return None
     times = [
-        _display_time(time.fromisoformat(value), clock_24h)
+        display_time(time.fromisoformat(value), clock_24h)
         for value in match["times"].split(",")
     ]
     clock = _join_parts(times)
@@ -374,7 +386,7 @@ def summary(schedule: Schedule, clock_24h: bool) -> str | None:
 
     if schedule.time is None:
         return None
-    clock = _display_time(schedule.time, clock_24h)
+    clock = display_time(schedule.time, clock_24h)
     match schedule.kind:
         case ScheduleKind.ONCE if schedule.date is not None:
             return f"Once on {schedule.date.isoformat()} at {clock}"

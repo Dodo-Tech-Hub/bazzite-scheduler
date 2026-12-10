@@ -10,7 +10,7 @@ from bazzite_scheduler.engine.checks import Issue, IssueCode
 from bazzite_scheduler.engine.model import Workflow
 from bazzite_scheduler.storage.schema import load_packaged, validate
 from bazzite_scheduler.triggers.probes import Capabilities
-from bazzite_scheduler.triggers.schedule import Weekday
+from bazzite_scheduler.triggers.schedule import Weekday, display_time, display_weekdays
 
 
 class EventKind(StrEnum):
@@ -328,3 +328,117 @@ def check(workflow: Workflow, caps: Capabilities) -> list[Issue]:
             )
         ]
     return []
+
+
+_EVENT_LABELS = {
+    EventKind.BATTERY_BELOW: "Battery falls below {percent}%",
+    EventKind.BATTERY_ABOVE: "Battery rises above {percent}%",
+    EventKind.CHARGER_CONNECTED: "Charger connected",
+    EventKind.CHARGER_DISCONNECTED: "Charger disconnected",
+    EventKind.IDLE: "Idle for {minutes} minutes",
+    EventKind.BACK_FROM_IDLE: "Back from idle",
+    EventKind.WAKE: "Wake from sleep",
+    EventKind.SESSION_STARTED: "Session started: {session}",
+    EventKind.APP_OPENED: "App opened: {app}",
+    EventKind.APP_CLOSED: "App closed: {app}",
+    EventKind.GAME_STARTED: "Game started: {game}",
+    EventKind.GAME_CLOSED: "Game closed: {game}",
+    EventKind.NETWORK_CONNECTED: "Network connected",
+    EventKind.NETWORK_DISCONNECTED: "Network disconnected",
+    EventKind.WIFI_JOINED: "Wi-Fi joined: {network}",
+    EventKind.WIFI_LEFT: "Wi-Fi left: {network}",
+    EventKind.STORAGE_CONNECTED: "Storage connected: {drive}",
+    EventKind.STORAGE_REMOVED: "Storage removed: {drive}",
+    EventKind.BLUETOOTH_CONNECTED: "Bluetooth device connected: {device}",
+    EventKind.BLUETOOTH_DISCONNECTED: "Bluetooth device disconnected: {device}",
+}
+_SESSION_LABELS = {"desktop": "Desktop Mode", "gaming": "Gaming Mode"}
+
+_CONDITION_SUMMARIES = {
+    ConditionKind.PLUGGED_IN: "Plugged in",
+    ConditionKind.ON_BATTERY: "On battery",
+    ConditionKind.BATTERY_AT_LEAST: "Battery at least {percent}%",
+    ConditionKind.BATTERY_BELOW: "Battery below {percent}%",
+    ConditionKind.TIME_BETWEEN: "Between {start} and {end}",
+    ConditionKind.WEEKDAYS: "On {days}",
+    ConditionKind.NETWORK_CONNECTED: "Connected to a network",
+    ConditionKind.ON_WIFI: "On Wi-Fi{network}",
+    ConditionKind.NOT_METERED: "Not on a metered connection",
+    ConditionKind.USER_IDLE: "Idle for at least {minutes} minutes",
+    ConditionKind.USER_ACTIVE: "User is active",
+    ConditionKind.APP_RUNNING: "{app} is running",
+    ConditionKind.APP_NOT_RUNNING: "{app} is not running",
+    ConditionKind.GAME_RUNNING: "{game} is running",
+    ConditionKind.NO_GAME_RUNNING: "No game is running",
+    ConditionKind.DESKTOP_MODE: "In Desktop Mode",
+    ConditionKind.GAMING_MODE: "In Gaming Mode",
+}
+
+
+def event_label(event: EventSpec) -> str:
+    return _EVENT_LABELS[event.kind].format(
+        percent=event.percent if event.percent is not None else "?",
+        minutes=event.minutes if event.minutes is not None else "?",
+        session=_SESSION_LABELS.get(event.session or "", "Any session"),
+        app=event.app_name or "Unknown app",
+        game=event.game_name or "Any game",
+        network=event.network or "Any Wi-Fi",
+        drive=(event.drive.label or event.drive.uuid) if event.drive else "Any drive",
+        device=(event.device.name or event.device.address)
+        if event.device
+        else "Any device",
+    )
+
+
+def condition_summary(condition: ConditionSpec, clock_24h: bool) -> str:
+    return _CONDITION_SUMMARIES[condition.kind].format(
+        percent=condition.percent if condition.percent is not None else "?",
+        minutes=condition.minutes if condition.minutes is not None else "?",
+        start=display_time(condition.start, clock_24h)
+        if condition.start is not None
+        else "?",
+        end=display_time(condition.end, clock_24h)
+        if condition.end is not None
+        else "?",
+        days=display_weekdays(condition.days) or "selected days",
+        app=condition.app_name or "Unknown app",
+        game=condition.game_name or "A game",
+        network=f": {condition.network}" if condition.network else "",
+    )
+
+
+def list_summary(settings: EventSettings) -> str:
+    if not settings.events:
+        return "Event trigger needs setup."
+    label = event_label(settings.events[0])
+    if not label.startswith("Wi-Fi"):
+        label = label[0].lower() + label[1:]
+    remaining = len(settings.events) - 1
+    return f"When {label}" + (f" or {remaining} more" if remaining else "")
+
+
+def conditions_review_line(options: AutomaticOptions) -> str:
+    if not options.conditions:
+        return ""
+    names = " and ".join(
+        condition_summary(condition, True) for condition in options.conditions
+    )
+    return f"Only if: {names}"
+
+
+def review_lines(workflow: Workflow) -> list[str]:
+    raw = workflow.trigger.extra.get("event")
+    settings = parse_event_settings(raw) if raw is not None else None
+    events = [event_label(event) for event in settings.events] if settings else []
+    if events:
+        names = (
+            f"{', '.join(events[:-1])}, or {events[-1]}"
+            if len(events) > 1
+            else events[0]
+        )
+        lines = [f"Runs when: {names}"]
+    else:
+        lines = ["Event trigger needs setup."]
+    if conditions := conditions_review_line(parse_options(workflow.trigger.extra)):
+        lines.append(conditions)
+    return lines

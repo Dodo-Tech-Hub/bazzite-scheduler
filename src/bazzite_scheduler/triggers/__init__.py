@@ -61,8 +61,9 @@ def _check_event(workflow: Workflow, now: datetime) -> list[Issue]:
 
 
 def _event_review(workflow: Workflow) -> str:
-    # ponytail: spec 007 T051 adds the individual event and condition summaries.
-    return "Runs on a configured event."
+    from bazzite_scheduler.triggers.event_model import review_lines
+
+    return "\n".join(review_lines(workflow))
 
 
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
