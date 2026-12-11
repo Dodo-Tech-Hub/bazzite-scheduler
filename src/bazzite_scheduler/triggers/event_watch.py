@@ -114,11 +114,42 @@ def launch_run(
 
 class Clock(Protocol):
     def now(self) -> datetime: ...
+    def pair(self) -> probes.ClockPair: ...
 
 
 class SystemClock:
     def now(self) -> datetime:
         return datetime.now(UTC)
+
+    def pair(self) -> probes.ClockPair:
+        return probes.read_clocks()
+
+
+class WakeMonitor:
+    def __init__(self) -> None:
+        self._previous: probes.ClockPair | None = None
+        self._expires: datetime | None = None
+
+    @property
+    def pending(self) -> bool:
+        return self._expires is not None
+
+    def sample(
+        self, pair: probes.ClockPair, now: datetime, *, watch_wake: bool
+    ) -> bool:
+        previous, self._previous = self._previous, pair
+        slept = previous is not None and probes.sleep_gap(previous, pair) > 10
+        if not watch_wake:
+            self._expires = None
+        elif slept:
+            self._expires = now + timedelta(seconds=10)
+        return slept
+
+    def ready(self, now: datetime, connected: Callable[[], bool]) -> bool:
+        if self._expires is not None and (now >= self._expires or connected()):
+            self._expires = None
+            return True
+        return False
 
 
 def _snapshot(root: Path) -> tuple[int, tuple[tuple[str, int], ...]]:
@@ -164,6 +195,10 @@ class _ReadSystem:
         self._wifi_key: tuple[str | None, tuple[tuple[str, str], ...]] | None = None
         self._wifi_checked: datetime | None = None
         self._wifi_name: str | None = None
+
+    def reset_after_sleep(self) -> None:
+        self._idle_due = None
+        self._wifi_key = None
 
     def _read_game(self) -> tuple[str | None, str | None]:
         home = Path.home()
@@ -311,6 +346,7 @@ def watch(
     started = clock.now()
     previous: Readings | None = None
     system = _ReadSystem()
+    wake = WakeMonitor()
     workflows: dict[str, Workflow] = {}
     snapshot = None
     needed: frozenset[str] = frozenset()
@@ -325,6 +361,7 @@ def watch(
         sys.stderr.write("bazzite-scheduler: event watcher started.\n")
         # ponytail: polling watcher, move the costly probes to D-Bus signals in ui/ if SC-005 fails on the test machine.
         while not stop.is_set():
+            initial = snapshot is None
             changed = _snapshot(store.root)
             if changed != snapshot:
                 reloaded = _watched_workflows(store)
@@ -336,7 +373,25 @@ def watch(
                 watched = tuple(workflows.values())
                 needed = needed_probes(watched)
                 idle = idle_events(watched)
-            current = system.read(needed, clock.now(), idle)
+            now = clock.now()
+            slept = wake.sample(clock.pair(), now, watch_wake="wake" in needed)
+            if slept:
+                system.reset_after_sleep()
+            current = system.read(needed, now, idle)
+            if slept or wake.pending:
+                previous = None
+
+            def connected(route: bool | None = current.route_up) -> bool:
+                return (
+                    route
+                    if route is not None
+                    else probes.default_route_interface() is not None
+                )
+
+            if wake.ready(now, connected):
+                current = replace(current, slept=True)
+            if initial:
+                current = replace(current, session_start=probes.session_kind())
             occurrences, armed = step(
                 previous, current, tuple(workflows.values()), watcher.armed
             )

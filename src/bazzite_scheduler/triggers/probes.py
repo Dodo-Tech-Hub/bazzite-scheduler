@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -306,3 +307,27 @@ def idle_inhibited(source: str) -> bool | None:
     except bridge.HostError:
         return None
     return {"(true,)": True, "(false,)": False}.get(reply)
+
+
+@dataclass(frozen=True)
+class ClockPair:
+    monotonic: float
+    boottime: float
+
+
+def read_clocks() -> ClockPair:
+    monotonic = time.monotonic()
+    boottime = (
+        time.clock_gettime(time.CLOCK_BOOTTIME)
+        if hasattr(time, "CLOCK_BOOTTIME")
+        else monotonic
+    )
+    return ClockPair(monotonic, boottime)
+
+
+def sleep_gap(previous: ClockPair, current: ClockPair) -> float:
+    return max(
+        0.0,
+        (current.boottime - previous.boottime)
+        - (current.monotonic - previous.monotonic),
+    )

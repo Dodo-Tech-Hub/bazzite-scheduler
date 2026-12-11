@@ -25,6 +25,10 @@ class Clock:
     def now(self) -> datetime:
         return self.now_value
 
+    def pair(self) -> probes.ClockPair:
+        seconds = (self.now_value - NOW).total_seconds()
+        return probes.ClockPair(seconds, seconds)
+
 
 class Ticks(Event):
     def __init__(

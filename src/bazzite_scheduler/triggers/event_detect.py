@@ -4,6 +4,7 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from typing import Literal
 
 from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Workflow
 from bazzite_scheduler.triggers.event_model import (
@@ -25,6 +26,8 @@ class Readings:
     wifi_name: str | None = None
     idle_ms: int | None = None
     inhibited: bool = False
+    slept: bool = False
+    session_start: Literal["desktop", "gaming"] | None = None
 
 
 @dataclass(frozen=True)
@@ -156,6 +159,7 @@ _CHANGE_RULES: dict[
 }
 
 
+_SESSION_KINDS = {EventKind.WAKE, EventKind.SESSION_STARTED}
 _IDLE_KINDS = {EventKind.IDLE, EventKind.BACK_FROM_IDLE}
 
 
@@ -195,6 +199,8 @@ def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
         for event in parse_event_settings(workflow.trigger.extra["event"]).events:
             if event.kind in _POWER_RULES:
                 needed.add("power")
+            elif event.kind is EventKind.WAKE:
+                needed.add("wake")
             elif event.kind in _IDLE_KINDS:
                 needed.add("idle")
             elif change := _CHANGE_RULES.get(event.kind):
@@ -205,6 +211,13 @@ def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
 def _observe(
     event: EventSpec, prev: Readings | None, cur: Readings, armed: bool | None
 ) -> tuple[_Match | None, bool]:
+    if event.kind is EventKind.WAKE:
+        return (
+            _Match(event_label(event), {}) if cur.slept and armed is not None else None
+        ), True
+    if event.kind is EventKind.SESSION_STARTED:
+        fired = cur.session_start is not None and event.session == cur.session_start
+        return (_Match(event_label(event), {}) if fired else None), True
     if event.kind in _IDLE_KINDS:
         return _idle_edge(event, prev, cur, armed)
     if rule := _POWER_RULES.get(event.kind):
@@ -247,6 +260,7 @@ def step(
                 event.kind not in _POWER_RULES
                 and event.kind not in _CHANGE_RULES
                 and event.kind not in _IDLE_KINDS
+                and event.kind not in _SESSION_KINDS
             ):
                 continue
             key = _arm_key(workflow.id, index, event)

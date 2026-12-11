@@ -328,18 +328,18 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 ### Tests for User Story 6 (write first, they MUST fail)
 
-- [ ] T139 [P] [US6] Test `step()` for `battery_above` (fires when the level reaches N, re-arms below N) and `charger_connected` and `charger_disconnected` (every change, `event_battery_level` set) in `tests/unit/triggers/test_event_detect_power.py`.
-- [ ] T140 [P] [US6] Test `sleep_gap` and the wake flow with fake clock pairs (30 s gap fires after the network wait of at most 10 s, a second gap during the wait cancels, a gap under 10 s is ignored) in `tests/unit/triggers/test_event_wake.py` (research E5, dark wake).
+- [x] T139 [P] [US6] Test `step()` for `battery_above` (fires when the level reaches N, re-arms below N) and `charger_connected` and `charger_disconnected` (every change, `event_battery_level` set) in `tests/unit/triggers/test_event_detect_power.py`.
+- [x] T140 [P] [US6] Test `sleep_gap` and the wake flow with fake clock pairs (30 s gap fires after the network wait of at most 10 s, a second gap during the wait cancels, a gap under 10 s is ignored) in `tests/unit/triggers/test_event_wake.py` (research E5, dark wake).
 - [x] T141 [P] [US6] Test `step()` for `network_connected`, `network_disconnected`, `wifi_joined`, `wifi_left` (chosen name or Any, `event_network_name`), the `nmcli` call only on a route or interface change and every 60 s on Wi-Fi with a Wi-Fi event watched, in `tests/unit/triggers/test_event_detect_changes.py and test_event_watch_network.py`.
-- [ ] T142 [P] [US6] Test `session_started` (fires once at watcher start for the current `session_kind`, only for the matching kind) in `tests/unit/triggers/test_event_detect_session.py`.
+- [x] T142 [P] [US6] Test `session_started` (fires once at watcher start for the current `session_kind`, only for the matching kind) in `tests/unit/triggers/test_event_detect_session.py`.
 - [ ] T143 [P] [US6] Test the power, sleep, session, and network parts of the event form view-model (Wi-Fi picker with "Any", "This computer has no Wi-Fi adapter", session choice Desktop Mode or Gaming Mode) in `tests/unit/ui_model/test_event_form_network.py`.
 - [ ] T144 [P] [US6] [Bazzite] Test on the host that unplugging and replugging the network cable gives one run each and that a suspend and wake gives one "Wake from sleep" run after the network is back, in `tests/bazzite/test_us6_network_wake.py`.
 
 ### Implementation for User Story 6
 
-- [ ] T145 [US6] Add the `battery_above`, charger, wake, network, Wi-Fi, and `session_started` rules to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.battery_above`, `Event.charger_connected`, `Event.wake`, `Event.wifi_joined`, and `Event.session_started`.
-- [ ] T146 [US6] Implement `sleep_gap`, the `CLOCK_BOOTTIME` versus `monotonic` check, and the network wait in `src/bazzite_scheduler/triggers/probes.py` and `src/bazzite_scheduler/triggers/event_watch.py` (research E5).
-- [ ] T147 [US6] Fire "Session started: <kind>" once at watcher start (or use the session fallback if T016 or T017 chose it) in `src/bazzite_scheduler/triggers/event_watch.py`.
+- [x] T145 [US6] Add the `battery_above`, charger, wake, network, Wi-Fi, and `session_started` rules to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.battery_above`, `Event.charger_connected`, `Event.wake`, `Event.wifi_joined`, and `Event.session_started`.
+- [x] T146 [US6] Implement `sleep_gap`, the `CLOCK_BOOTTIME` versus `monotonic` check, and the network wait in `src/bazzite_scheduler/triggers/probes.py` and `src/bazzite_scheduler/triggers/event_watch.py` (research E5).
+- [x] T147 [US6] Fire "Session started: <kind>" once at watcher start (or use the session fallback if T016 or T017 chose it) in `src/bazzite_scheduler/triggers/event_watch.py`.
 - [ ] T148 [US6] Add the Wi-Fi picker (known networks, "Any") to `src/bazzite_scheduler/ui/event_pickers.py` and the rows of all events of this phase to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
 - [ ] T149 [US6] [Bazzite] Run quickstart B2 row US6 (network cable, suspend and wake, log out and in for Session started: Desktop Mode) on the test machine and record the result in a note at the end of this phase (SC-001).
 - [ ] T150 [US6] [Bazzite] [Hardware] Run quickstart B2 row US6 for charger events and Wi-Fi joined and left on a machine that has them, and record the result; leave open and report "not run" otherwise.
