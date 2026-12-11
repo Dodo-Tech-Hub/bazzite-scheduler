@@ -138,3 +138,96 @@ def test_changed_folder_settings_take_a_quiet_baseline(
     assert saved.folder == folder
     assert not saved.include_hidden
     assert saved.names == frozenset({"existing"})
+
+
+@pytest.mark.parametrize("include_hidden", [False, True])
+def test_temporary_names_and_completed_downloads(
+    tmp_path: Path, include_hidden: bool
+) -> None:
+    folder = tmp_path / "watched"
+    folder.mkdir()
+    workflow = make_workflow(
+        type=WorkflowType.FOLDER_ACTION,
+        trigger=TriggerSettings(
+            enabled=True,
+            notify_on_failure=True,
+            folder={
+                "path": str(folder),
+                "settle_seconds": 2,
+                "include_hidden": include_hidden,
+            },
+        ),
+    )
+    store = WorkflowStore(tmp_path / "workflows")
+    store.save(workflow)
+    state = FolderStateStore(tmp_path)
+    state.reset(workflow)
+    elapsed = 0.0
+    names = (".hidden", "notes.txt~", "movie.mkv.part")
+    for name in names:
+        (folder / name).touch()
+
+    def sleep(delay: float) -> None:
+        nonlocal elapsed
+        elapsed += delay
+
+    hooks = FolderRunHooks(store=store, state=state, clock=lambda: elapsed, sleep=sleep)
+    decision = hooks.before_start(workflow, NO_ITEMS, START)
+    if include_hidden:
+        assert decision == RunWith(
+            ItemList.of(Kind.FILE, [str(folder / name) for name in sorted(names)])
+        )
+    else:
+        assert isinstance(decision, Quiet)
+        finished = folder / "movie.mkv"
+        (folder / "movie.mkv.part").rename(finished)
+        assert hooks.before_start(workflow, NO_ITEMS, START) == RunWith(
+            ItemList.of(Kind.FILE, [str(finished)])
+        )
+
+
+@pytest.mark.parametrize("symlink", [False, True])
+def test_subfolders_settle_recursively_and_symlinks_settle_independently(
+    tmp_path: Path, symlink: bool
+) -> None:
+    folder = tmp_path / "watched"
+    existing = folder / "existing"
+    existing.mkdir(parents=True)
+    workflow = make_workflow(
+        type=WorkflowType.FOLDER_ACTION,
+        trigger=TriggerSettings(
+            enabled=True,
+            notify_on_failure=True,
+            folder={"path": str(folder), "settle_seconds": 2, "include_hidden": False},
+        ),
+    )
+    store = WorkflowStore(tmp_path / "workflows")
+    store.save(workflow)
+    state = FolderStateStore(tmp_path)
+    state.reset(workflow)
+
+    elapsed = 0.0
+    arrival = folder / "arrival"
+    if symlink:
+        target = tmp_path / "target"
+        target.mkdir()
+        arrival.symlink_to(target, target_is_directory=True)
+    else:
+        arrival.mkdir()
+        target = arrival
+    growing = target / "growing"
+    growing.touch()
+
+    def sleep(delay: float) -> None:
+        nonlocal elapsed
+        elapsed += delay
+        if elapsed <= 3:
+            with growing.open("ab") as stream:
+                stream.write(b"x")
+            (existing / f"new-{elapsed}").touch()
+
+    hooks = FolderRunHooks(store=store, state=state, clock=lambda: elapsed, sleep=sleep)
+    assert hooks.before_start(workflow, NO_ITEMS, START) == RunWith(
+        ItemList.of(Kind.FILE, [str(arrival)])
+    )
+    assert elapsed == (2 if symlink else 5)
