@@ -276,7 +276,7 @@ class StartPage(Adw.NavigationPage):
 
     def _type_status(self, workflow: Workflow) -> str | None:
         description = type_status(workflow)
-        if workflow.type is not WorkflowType.SCHEDULED:
+        if workflow.type not in {WorkflowType.SCHEDULED, WorkflowType.EVENT}:
             return description
         state = schedule_status_text(
             workflow,

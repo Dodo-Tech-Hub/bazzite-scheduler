@@ -10,10 +10,11 @@ from bazzite_scheduler.ui import types
 from tests.unit.builders import make_workflow
 
 
-def test_types_holds_only_manual() -> None:
+def test_types_picker_order() -> None:
     assert [t.type for t in types.TYPES] == [
         WorkflowType.MANUAL,
         WorkflowType.SCHEDULED,
+        WorkflowType.EVENT,
     ]
     assert types.TYPES[0] is types.MANUAL
 

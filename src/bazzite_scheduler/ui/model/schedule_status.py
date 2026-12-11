@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow
+from bazzite_scheduler.engine.model import RunRecord, Trust, Workflow, WorkflowType
 from bazzite_scheduler.triggers.schedule import ScheduleKind
 from bazzite_scheduler.triggers.unit_sync import ScheduleState, WorkflowStatus
 from bazzite_scheduler.ui.model.run_history import run_result_label
@@ -36,11 +36,17 @@ def schedule_status_text(
         state = status.state
     elif workflow.trust is Trust.UNTRUSTED:
         state = ScheduleState.NEEDS_REVIEW
+    elif not workflow.trigger.enabled:
+        state = ScheduleState.PAUSED
     else:
         state = (
-            ScheduleState.ACTIVE if workflow.trigger.enabled else ScheduleState.PAUSED
+            ScheduleState.WATCHING
+            if workflow.type is WorkflowType.EVENT
+            else ScheduleState.ACTIVE
         )
     text = schedule_state_label(state)
+    if status is not None and status.reason:
+        text += f": {status.reason}"
     if state is ScheduleState.ACTIVE:
         kind = (workflow.trigger.schedule or {}).get("kind")
         if status is not None and status.next is not None:

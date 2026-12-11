@@ -22,10 +22,23 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers import probes
+from bazzite_scheduler.triggers.event_model import (
+    AutomaticOptions,
+    default_event_settings,
+    serialize_event_settings,
+    serialize_options,
+)
 from bazzite_scheduler.triggers.schedule import default_schedule, serialize_schedule
 
 UNTITLED = "Untitled Workflow"
 MAX_NAME = 100
+_AUTOMATIC_TYPES = {
+    WorkflowType.SCHEDULED,
+    WorkflowType.EVENT,
+    WorkflowType.FOLDER_ACTION,
+}
+_AUTOMATIC_FIELDS = ("conditions", "ask_before_running", "notify_when_run")
 
 MergeKey = tuple[str, ...]
 
@@ -251,11 +264,15 @@ class ChangeType:
     def apply(self, workflow: Workflow, registry: Registry) -> Workflow:
         if self.type is workflow.type:
             return workflow
-        return replace(
-            workflow,
-            type=self.type,
-            trigger=trigger_defaults(self.type, workflow.trust),
-        )
+        trigger = trigger_defaults(self.type, workflow.trust)
+        if workflow.type in _AUTOMATIC_TYPES and self.type in _AUTOMATIC_TYPES:
+            shared = {
+                name: workflow.trigger.extra[name]
+                for name in _AUTOMATIC_FIELDS
+                if name in workflow.trigger.extra
+            }
+            trigger = replace(trigger, extra={**trigger.extra, **shared})
+        return replace(workflow, type=self.type, trigger=trigger)
 
 
 def trigger_defaults(workflow_type: WorkflowType, trust: Trust) -> TriggerSettings:
@@ -264,6 +281,16 @@ def trigger_defaults(workflow_type: WorkflowType, trust: Trust) -> TriggerSettin
             enabled=trust is Trust.TRUSTED,
             notify_on_failure=True,
             schedule=serialize_schedule(default_schedule()),
+        )
+    if workflow_type is WorkflowType.EVENT:
+        settings = default_event_settings(probes.capabilities())
+        return TriggerSettings(
+            enabled=trust is Trust.TRUSTED,
+            notify_on_failure=True,
+            extra={
+                **serialize_options(AutomaticOptions()),
+                "event": serialize_event_settings(settings),
+            },
         )
     return TriggerSettings()
 

@@ -316,6 +316,12 @@ class Canvas(Gtk.ScrolledWindow):
         """Show the header of the workflow's type; a change of type (or its undo) swaps it."""
         workflow_type = self.document.workflow.type
         if workflow_type == self._header_type:
+            if workflow_type is WorkflowType.EVENT:
+                from bazzite_scheduler.ui.event_header import EventHeader
+
+                child = self.header_slot.get_first_child()
+                if isinstance(child, EventHeader):
+                    child.refresh()
             return
         self._header_type = workflow_type
         scheduled = self.schedule_header()
