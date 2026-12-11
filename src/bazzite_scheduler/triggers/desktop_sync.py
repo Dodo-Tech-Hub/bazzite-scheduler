@@ -1,16 +1,24 @@
 """Reconcile generated entries in the three desktop integration folders."""
 
 import errno
+import logging
 import os
 import stat
 from collections.abc import Sequence
 from pathlib import Path
 
-from bazzite_scheduler.engine.model import is_uuid
+from bazzite_scheduler.engine.model import Workflow, is_uuid
+from bazzite_scheduler.host import bridge
 from bazzite_scheduler.storage.atomic import write_atomic
 from bazzite_scheduler.storage.owned_files import MAX_READ, owner_of
+from bazzite_scheduler.storage.paths import data_home
 from bazzite_scheduler.triggers import SyncProblem, SyncReport
-from bazzite_scheduler.triggers.desktop_entries import Entry, EntryFolders, Place
+from bazzite_scheduler.triggers.desktop_entries import (
+    Entry,
+    EntryFolders,
+    Place,
+    desired_entries,
+)
 
 
 def _belongs(path: Path, place: Place, owner: str) -> bool:
@@ -40,7 +48,9 @@ def _file_problem(error: OSError) -> str:
     return "The desktop entry could not be updated."
 
 
-def reconcile_entries(entries: Sequence[Entry], folders: EntryFolders) -> SyncReport:
+def reconcile_entries(
+    entries: Sequence[Entry], folders: EntryFolders, *, refresh_launcher: bool = False
+) -> SyncReport:
     """Apply rendered entries and remove stale entries using the ownership marker."""
     roots = {
         Place.DOLPHIN: folders.dolphin,
@@ -48,6 +58,7 @@ def reconcile_entries(entries: Sequence[Entry], folders: EntryFolders) -> SyncRe
         Place.LAUNCHER: folders.launcher,
     }
     changes: list[str] = []
+    launcher_changed = False
     problems: list[SyncProblem] = []
     desired: dict[Path, Entry] = {}
     blocked: set[Place] = set()
@@ -88,6 +99,7 @@ def reconcile_entries(entries: Sequence[Entry], folders: EntryFolders) -> SyncRe
             try:
                 path.unlink()
                 changes.append(f"Removed {path.name}.")
+                launcher_changed |= place is Place.LAUNCHER
             except OSError as error:
                 problems.append(SyncProblem(owner, place, _file_problem(error)))
 
@@ -103,7 +115,8 @@ def reconcile_entries(entries: Sequence[Entry], folders: EntryFolders) -> SyncRe
             if current is not None:
                 if stat.S_ISLNK(current.st_mode):
                     raise OSError(errno.ELOOP, "Entry is a link")
-                if owner_of(path) != entry.workflow_id:
+                owner = owner_of(path)
+                if owner is None or not _belongs(path, entry.place, owner):
                     problems.append(
                         SyncProblem(
                             entry.workflow_id,
@@ -117,8 +130,33 @@ def reconcile_entries(entries: Sequence[Entry], folders: EntryFolders) -> SyncRe
                 continue
             write_atomic(path, content, mode=entry.mode)
             changes.append(f"Updated {path.name}.")
+            launcher_changed |= entry.place is Place.LAUNCHER
         except OSError as error:
             problems.append(
                 SyncProblem(entry.workflow_id, entry.place, _file_problem(error))
             )
+    if refresh_launcher and launcher_changed:
+        _refresh_launcher(folders.launcher)
     return SyncReport(tuple(changes), tuple(problems))
+
+
+def _refresh_launcher(folder: Path) -> None:
+    logger = logging.getLogger(__name__)
+    try:
+        result = bridge.run(
+            bridge.HostCommand(
+                "update-desktop-database", ("-q", str(folder)), timeout=10
+            )
+        )
+        if result.exit_status:
+            logger.warning("Could not refresh the desktop launcher list.")
+    except bridge.HostError as error:
+        logger.warning("Could not refresh the desktop launcher list: %s", error)
+
+
+def sync(workflows: Sequence[Workflow], only: str | None = None) -> SyncReport:
+    """Reconcile all desktop entries together so duplicate names stay consistent."""
+    folders = EntryFolders.defaults()
+    entries, problems = desired_entries(workflows, folders, data_home() / "icons")
+    report = reconcile_entries(entries, folders, refresh_launcher=True)
+    return SyncReport(report.changes, (*problems, *report.problems))

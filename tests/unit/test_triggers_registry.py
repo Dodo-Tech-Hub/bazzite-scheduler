@@ -18,7 +18,6 @@ from tests.unit.fake_actions import make_registry
 def test_schedule_family_is_registered() -> None:
     assert Trigger.SCHEDULE in triggers.TRIGGER_HOOKS
     assert WorkflowType.SCHEDULED in triggers.TYPE_RULES
-    assert len(triggers.SYNCS) == 1
 
 
 def test_sync_all_with_no_family_calls_nothing(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -101,7 +101,15 @@ TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.EVENT: TypeRules(_check_event, _event_review),
     WorkflowType.FOLDER_ACTION: TypeRules(_check_folder, _folder_review),
 }
-SYNCS: list[SyncFunction] = [_sync_schedules]
+
+
+def _sync_desktop(workflows: Sequence[Workflow], only: str | None) -> SyncReport:
+    from bazzite_scheduler.triggers.desktop_sync import sync
+
+    return sync(workflows, only)
+
+
+SYNCS: list[SyncFunction] = [_sync_schedules, _sync_desktop]
 
 
 def sync_all(

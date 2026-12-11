@@ -88,3 +88,59 @@ def test_write_errors_report_the_workflow_and_place(
     report = reconcile_entries([entry], folders)
     assert not report.changes
     assert report.problems == (SyncProblem(entry.workflow_id, entry.place, message),)
+
+
+def test_registered_sync_uses_all_workflows_and_updates_launcher_cache(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bazzite_scheduler import triggers
+    from bazzite_scheduler.engine.model import WorkflowType
+    from bazzite_scheduler.host import bridge
+    from bazzite_scheduler.triggers import unit_sync
+
+    folders = EntryFolders(tmp_path / "dolphin", tmp_path / "files", tmp_path / "apps")
+    monkeypatch.setattr(EntryFolders, "defaults", lambda: folders)
+    monkeypatch.setattr(desktop_sync, "data_home", lambda: tmp_path / "private")
+    first, second = [make_workflow(type=WorkflowType.APPLICATION) for _ in range(2)]
+    scheduler_problem = SyncProblem(first.id, "Timer", "Timer failed.")
+    monkeypatch.setattr(
+        unit_sync,
+        "sync",
+        lambda *_, **__: triggers.SyncReport(problems=(scheduler_problem,)),
+    )
+    calls: list[bridge.HostCommand] = []
+
+    def host_run(command: bridge.HostCommand) -> bridge.HostResult:
+        calls.append(command)
+        return bridge.HostResult(0, "", "")
+
+    monkeypatch.setattr(bridge, "run", host_run)
+    assert triggers.sync_all([first, second], only=first.id) == [scheduler_problem]
+    assert len(list(folders.launcher.glob("*.desktop"))) == 2
+    assert [(cmd.program, tuple(cmd.args)) for cmd in calls] == [
+        ("update-desktop-database", ("-q", str(folders.launcher)))
+    ]
+    assert triggers.sync_all([first, second], only=first.id) == [scheduler_problem]
+    assert len(calls) == 1
+    assert triggers.sync_all([]) == [scheduler_problem]
+    assert list(folders.launcher.glob("*.desktop")) == []
+    assert len(calls) == 2
+
+
+def test_owned_script_name_can_be_reassigned_when_a_duplicate_is_deleted(
+    entry_setup: tuple[Entry, EntryFolders],
+) -> None:
+    entry, folders = entry_setup
+    next_id = make_workflow().id
+    second = replace(
+        entry,
+        path=entry.path.with_name(f"{entry.path.name} (2)"),
+        workflow_id=next_id,
+        content=entry.content.replace(entry.workflow_id, next_id),
+    )
+    assert not reconcile_entries([entry, second], folders).problems
+    survivor = replace(second, path=entry.path)
+    assert not reconcile_entries([survivor], folders).problems
+    assert entry.path.read_text() == survivor.content
+    assert not second.path.exists()

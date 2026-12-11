@@ -63,7 +63,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T016 [P] Unit test the removal path of `sync` in `tests/unit/triggers/test_desktop_sync.py`: a marked file that is not desired is removed, a marked file of a workflow no longer in the list is removed, `sync([])` removes every marked file and leaves every other file byte-identical (SC-009, FR-026).
 - [x] T017 [P] Unit test the guards of `sync` in `tests/unit/triggers/test_desktop_sync.py`: a foreign file at an entry path is never overwritten or removed, a symbolic link at an entry path is never written through or removed, a link to a marked file is not followed, an entry whose path is outside the three folders is refused, a hand-edited marked file is rewritten (FR-017, FR-055).
 - [x] T018 [P] Unit test the problems of `sync` in `tests/unit/triggers/test_desktop_sync.py`: a read-only folder, a full disk (`OSError`), a link, and a foreign file each return a `SyncProblem` with the workflow id, the place as `target`, and one plain sentence, and `sync` never raises (`data-model.md` `Sync problem.workflow_id`, `Sync problem.place`, `Sync problem.message`; 001 R20 names the field `target`).
-- [ ] T019 [P] Unit test in `tests/unit/triggers/test_desktop_sync_registration.py` that `triggers.sync_all` calls `desktop_sync.sync` once with the full workflow list and joins its problems with those of other families (001 research R20).
+- [x] T019 [P] Unit test in `tests/unit/triggers/test_desktop_sync.py` that `triggers.sync_all` calls `desktop_sync.sync` once with the full workflow list and joins its problems with those of other families (001 research R20).
 
 ### Implementation
 
@@ -76,7 +76,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T026 Add removal of owned files that are not desired to `sync` in `src/bazzite_scheduler/triggers/desktop_sync.py`, so that `sync([])` is "Remove all desktop entries" (FR-021, FR-023, FR-025, FR-026).
 - [x] T027 Add creation of missing folders with `make_dir` and `write_atomic(..., mode=entry.mode)` for new, changed, or wrong-mode entries to `sync` in `src/bazzite_scheduler/triggers/desktop_sync.py` (FR-014, FR-021; `data-model.md` `Desktop entry.mode`).
 - [x] T028 Add the guards to `sync` in `src/bazzite_scheduler/triggers/desktop_sync.py`: never write or remove through a link or an unowned file, refuse paths outside the three folders, turn every `OSError` into a `SyncProblem` and never raise (FR-027, FR-055; `data-model.md` `Sync problem.message`).
-- [ ] T029 Register `desktop_sync.sync` in `sync_all` in `src/bazzite_scheduler/triggers/__init__.py` (001 research R20, R26).
+- [x] T029 Register `desktop_sync.sync` in `sync_all` in `src/bazzite_scheduler/triggers/__init__.py` (001 research R20, R26).
 
 **Checkpoint**: Foundation ready, user stories can begin.
 
@@ -184,13 +184,13 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [ ] T083 [P] [US3] Unit test both launcher templates in `tests/unit/triggers/test_desktop_render_launcher.py`: output equals `contracts/launcher-entry.md` for all 9 kinds, kind `nothing` has no `MimeType`, no `--`, and no `%F`, mode 0o600, marker on line 1, and `desktop-file-validate` passes when the tool is present (`data-model.md` `Desktop entry.content`, `Desktop entry.mode`).
 - [x] T084 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_render.py` that the launcher file name and `Exec` stay identical after a rename and contain no workflow name (FR-016, US3.5; `data-model.md` `Desktop entry.path`).
 - [ ] T085 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_exec_launcher.py` that the launcher `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over `hostile_names.py` gives the exact argument list with `Application` as trigger (FR-050, SC-003).
-- [ ] T086 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_refresh.py`, with a fake host bridge, that `sync` runs `update-desktop-database -q <applications folder>` only when that folder changed, ignores a failure with a logged warning, and starts nothing for service menu and script changes (FR-018, research D6).
+- [x] T086 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_sync.py`, with a fake host bridge, that `sync` runs `update-desktop-database -q <applications folder>` only when that folder changed, ignores a failure with a logged warning, and starts nothing for service menu and script changes (FR-018, research D6).
 - [ ] T087 [P] [US3] Unit test the Application header model in `tests/unit/ui_model/test_desktop_header_application.py`: the sentence "Application receives [kind] opened with it or dropped on it", all 9 kind options including `nothing`, and the launcher name (`data-model.md` `Desktop settings.kind`; FR-003, FR-004).
 
 ### Implementation
 
 - [x] T088 Add the launcher renderer (both templates, mode 0o600, ID-based path) and register it for `Place.LAUNCHER` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-012, FR-015, FR-016; `data-model.md` `Desktop entry.content`, `Desktop entry.path`).
-- [ ] T089 Run `update-desktop-database -q` on the applications folder through `host.bridge` after a change there, best effort, in `src/bazzite_scheduler/triggers/desktop_sync.py` (FR-018, research D6).
+- [x] T089 Run `update-desktop-database -q` on the applications folder through `host.bridge` after a change there, best effort, in `src/bazzite_scheduler/triggers/desktop_sync.py` (FR-018, research D6).
 - [ ] T090 Extend the header view-model with the Application sentence and options in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-003, FR-004).
 - [ ] T091 Add the `APPLICATION` `TypeSupport` (tile text, header factory with kind dropdown including `nothing`, icon chooser, progress switch) to `src/bazzite_scheduler/ui/application_type.py` (FR-001, FR-003).
 - [ ] T092 Append `APPLICATION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
