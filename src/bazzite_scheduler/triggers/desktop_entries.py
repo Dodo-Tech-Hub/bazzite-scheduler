@@ -286,3 +286,32 @@ RENDERERS: dict[Place, Renderer] = {
     Place.FILES: render_files,
     Place.LAUNCHER: render_launcher,
 }
+
+
+_REVIEW_KINDS = {
+    "files_and_folders": "files and folders",
+    "files": "files",
+    "folders": "folders",
+    "images": "image files",
+    "audio": "audio files",
+    "video": "video files",
+    "pdf": "PDF files",
+    "text": "text files",
+}
+
+
+def review_line(workflow: Workflow) -> str:
+    settings = desktop_settings(workflow)
+    if settings is None:
+        return ""
+    name = _display_name(workflow)
+    if workflow.type is WorkflowType.APPLICATION:
+        return f"Adds “{name}” to the app launcher."
+    if settings.kind == "nothing":
+        return "Choose what the Quick Action receives."
+    menu = {
+        "dolphin_and_files": "Dolphin and Files menus",
+        "dolphin": "Dolphin menu",
+        "files": "Files menu",
+    }[settings.file_managers]
+    return f"Adds “{name}” to the {menu} for {_REVIEW_KINDS[settings.kind]}."

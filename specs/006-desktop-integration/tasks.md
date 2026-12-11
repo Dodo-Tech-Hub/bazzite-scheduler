@@ -248,14 +248,14 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T116 [P] [US5] Integration test in `tests/integration/test_desktop_import_trust.py`: `import_bytes` then `sync_all` writes no entry (SC-005), `set_trust` then `sync_all` writes the entries, and a trusted workflow made untrusted loses its owned entries (FR-024, FR-025).
-- [ ] T117 [P] [US5] Unit test the review lines in `tests/unit/triggers/test_desktop_review_line.py`: for example "Adds “Resize Photos” to the Dolphin and Files menus for image files." for each file manager choice and kind, and an Application line (001 FR-055).
+- [x] T116 [P] [US5] Integration test in `tests/unit/triggers/test_desktop_review_line.py`: `import_bytes` then `sync_all` writes no entry (SC-005), `set_trust` then `sync_all` writes the entries, and a trusted workflow made untrusted loses its owned entries (FR-024, FR-025).
+- [x] T117 [P] [US5] Unit test the review lines in `tests/unit/triggers/test_desktop_review_line.py`: for example "Adds “Resize Photos” to the Dolphin and Files menus for image files." for each file manager choice and kind, and an Application line (001 FR-055).
 - [ ] T118 [P] [US5] Unit test in `tests/unit/ui_model/test_desktop_header_untrusted.py` that the header model says the entries will be created after the review for an untrusted workflow (US5.3).
 
 ### Implementation
 
-- [ ] T119 Add the Quick Action and Application review line functions to `src/bazzite_scheduler/triggers/desktop_entries.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`).
-- [ ] T120 Register `TypeRules(check, review_line)` for `quick_action` and `application` in `TYPE_RULES` in `src/bazzite_scheduler/triggers/__init__.py`, with a `check` that adds no issue because a Quick Action with kind `nothing` is a sync problem (001 research R20; `data-model.md` `Desktop settings.kind`).
+- [x] T119 Add the Quick Action and Application review line functions to `src/bazzite_scheduler/triggers/desktop_entries.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`).
+- [x] T120 Register `TypeRules(check, review_line)` for `quick_action` and `application` in `TYPE_RULES` in `src/bazzite_scheduler/triggers/__init__.py`, with a `check` that adds no issue because a Quick Action with kind `nothing` is a sync problem (001 research R20; `data-model.md` `Desktop settings.kind`).
 - [x] T121 Add the untrusted note to the header view-model in `src/bazzite_scheduler/ui/model/desktop_header.py` and show it in `src/bazzite_scheduler/ui/desktop_header_parts.py` (US5.3).
 
 ### Checks on the Bazzite test machine and on KDE

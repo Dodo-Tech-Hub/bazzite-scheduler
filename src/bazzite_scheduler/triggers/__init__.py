@@ -96,10 +96,22 @@ TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
     Trigger.EVENT: _event_hooks,
     Trigger.FOLDER_CHANGE: _folder_hooks,
 }
+def _desktop_review(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.desktop_entries import review_line
+
+    return review_line(workflow)
+
+
+def _check_desktop(_workflow: Workflow, _now: datetime) -> list[Issue]:
+    return []
+
+
 TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),
     WorkflowType.EVENT: TypeRules(_check_event, _event_review),
     WorkflowType.FOLDER_ACTION: TypeRules(_check_folder, _folder_review),
+    WorkflowType.QUICK_ACTION: TypeRules(_check_desktop, _desktop_review),
+    WorkflowType.APPLICATION: TypeRules(_check_desktop, _desktop_review),
 }
 
 
