@@ -155,8 +155,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [ ] T070 Send the `running-<workflow-id>` notification through `ui/notifications.py` after 3 seconds if the run is still active, and withdraw it when the run ends, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-035).
 - [ ] T071 Send the `failed-<workflow-id>` and `skipped-<workflow-id>` notifications and stay silent on success in `src/bazzite_scheduler/ui/desktop_run.py` (FR-036, FR-037).
 - [ ] T072 Add the `stop-run(s)` action to the `Gio.Application` of `src/bazzite_scheduler/ui/desktop_run.py` so Stop calls `control.stop()` when the target is this run's workflow (research D8).
-- [ ] T073 Add the small `Adw.Window` (name, current action, finished of total, progress bar, Stop, closes on success, error and Show Details on failure) to `src/bazzite_scheduler/ui/progress_window.py` (FR-038, research D9).
-- [ ] T074 Use `Adw.Application` and show `ProgressWindow` only when `show_progress_window` is on, and exit when the run and the window have ended, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-038).
+- [x] T073 Add the small `Adw.Window` (name, current action, finished of total, progress bar, Stop, closes on success, error and Show Details on failure) to `src/bazzite_scheduler/ui/progress_window.py` (FR-038, research D9).
+- [x] T074 Use `Adw.Application` and show `ProgressWindow` only when `show_progress_window` is on, and exit when the run and the window have ended, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-038).
 
 ### Checks on the Bazzite test machine and on KDE
 
