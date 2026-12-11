@@ -5,6 +5,7 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
@@ -101,12 +102,43 @@ def test_event_needs_a_token_and_only_event_takes_one() -> None:
     assert run_cli("run", WORKFLOW, "--event", TOKEN).returncode == 2
 
 
-def test_desktop_triggers_exit_3_without_ui() -> None:
+def test_desktop_triggers_exit_3_without_ui(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
     install_fixture("emit-a-b.json")
-    result = run_cli("run", WORKFLOW, "--trigger", "Quick Action (Dolphin)")
-    assert result.returncode == 3
-    assert "not available in this build" in result.stderr
+    monkeypatch.setitem(sys.modules, "bazzite_scheduler.ui.desktop_run", None)
+    code = cli.main(["run", WORKFLOW, "--trigger", "Quick Action (Dolphin)"])
+    assert code == 3
+    assert "not available in this build" in capsys.readouterr().err
     assert records() == []
+
+
+@pytest.mark.parametrize(
+    "trigger",
+    [
+        Trigger.QUICK_ACTION_DOLPHIN,
+        Trigger.QUICK_ACTION_FILES,
+        Trigger.APPLICATION,
+    ],
+)
+def test_desktop_trigger_hands_selection_and_exit_code_to_adapter(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, trigger: Trigger
+) -> None:
+    module = ModuleType("bazzite_scheduler.ui.desktop_run")
+    first = str(tmp_path / "a b.txt")
+    second = str(tmp_path / "- second")
+
+    def run_from_desktop(ref: str, **options: object) -> RunOutcome:
+        assert ref == WORKFLOW
+        assert options["trigger"] == trigger
+        assert options["items"] == ItemList.of(Kind.FILE, [first, second])
+        assert options["registry"] is not None
+        assert options["types"] is triggers.TYPE_RULES
+        return RunOutcome(None, None, 7)
+
+    module.__dict__["run_from_desktop"] = run_from_desktop
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    assert cli.main(["run", WORKFLOW, "--trigger", trigger, "--", first, second]) == 7
 
 
 def test_a_quiet_hook_prints_to_stderr_with_no_record(

@@ -48,12 +48,9 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers.desktop_input import DESKTOP_TRIGGERS
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
-
-DESKTOP_TRIGGERS = frozenset(
-    {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
-)
 
 EXAMPLES = """\
 examples:
@@ -283,7 +280,7 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 "answerer": DialogAnswerer(),
             }
             if trigger in DESKTOP_TRIGGERS:
-                outcome = _from_desktop(args.workflow, call)
+                outcome = _from_desktop(args.workflow, {**call, "registry": registry})
                 if isinstance(outcome, int):
                     return outcome
             else:
