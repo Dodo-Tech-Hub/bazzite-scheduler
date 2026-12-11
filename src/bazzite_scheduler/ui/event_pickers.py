@@ -143,3 +143,31 @@ def picker(
     popover.connect("show", refresh)
     search.connect("search-changed", render)
     return button
+
+
+def grouped_menu[K](
+    label: str,
+    groups: Sequence[tuple[str, Sequence[tuple[K, str]]]],
+    select: Callable[[K], None],
+) -> Gtk.MenuButton:
+    button = Gtk.MenuButton(label=label, halign=Gtk.Align.START)
+    popover = Gtk.Popover()
+    menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+    scroll = Gtk.ScrolledWindow(
+        min_content_width=250, max_content_height=420, propagate_natural_height=True
+    )
+    scroll.set_child(menu)
+    popover.set_child(scroll)
+    button.set_popover(popover)
+
+    def picked(key: K) -> None:
+        popover.popdown()
+        select(key)
+
+    for title, items in groups:
+        menu.append(Gtk.Label(label=title, xalign=0))
+        for key, text in items:
+            item = Gtk.Button(label=text, has_frame=False)
+            item.connect("clicked", lambda _, choice=key: picked(choice))
+            menu.append(item)
+    return button

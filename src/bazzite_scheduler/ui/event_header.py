@@ -13,6 +13,7 @@ from gi.repository import Adw, Gtk  # noqa: E402
 from bazzite_scheduler.engine.model import TriggerSettings, Trust  # noqa: E402
 from bazzite_scheduler.triggers import probes  # noqa: E402
 from bazzite_scheduler.triggers.event_model import (  # noqa: E402
+    ConditionSpec,
     EventKind,
     EventSettings,
     EventSpec,
@@ -21,8 +22,11 @@ from bazzite_scheduler.triggers.event_model import (  # noqa: E402
     parse_options,
     serialize_options,
 )
+from bazzite_scheduler.triggers.unit_sync import WorkflowStatus  # noqa: E402
 from bazzite_scheduler.ui import event_pickers  # noqa: E402
+from bazzite_scheduler.ui.conditions_section import ConditionsSection  # noqa: E402
 from bazzite_scheduler.ui.model import event_form as form  # noqa: E402
+from bazzite_scheduler.ui.model.conditions_form import AUTOMATIC_SWITCHES  # noqa: E402
 from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
 
@@ -91,6 +95,7 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
         self.context = context
         self._caps = probes.capabilities()
         self._shown: tuple[TriggerSettings, Trust, bool] | None = None
+        self._status: WorkflowStatus | None = None
         self.refresh()
 
     def refresh(self) -> None:
@@ -136,25 +141,14 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
                 group.add(Adw.ActionRow(title="or"))
             group.add(self._event_row(index, event, len(settings.events) > 1))
 
-        add = Gtk.MenuButton(label="Add event", halign=Gtk.Align.START)
+        add = event_pickers.grouped_menu("Add event", form.EVENT_GROUPS, self._add)
         add.set_sensitive(editable and len(settings.events) < form.MAX_EVENTS)
-        popover = Gtk.Popover()
-        menu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-        scroll = Gtk.ScrolledWindow(
-            min_content_width=250, max_content_height=420, propagate_natural_height=True
-        )
-        scroll.set_child(menu)
-        popover.set_child(scroll)
-        add.set_popover(popover)
-        for title, kinds in form.EVENT_GROUPS:
-            menu.append(Gtk.Label(label=title, xalign=0))
-            for kind, label in kinds:
-                item = Gtk.Button(label=label, has_frame=False)
-                item.connect(
-                    "clicked", lambda _, choice=kind: self._add(choice, popover)
-                )
-                menu.append(item)
         self.append(add)
+        conditions = ConditionsSection(
+            parse_options(trigger.extra), self._caps, self._set_conditions
+        )
+        conditions.set_sensitive(editable)
+        self.append(conditions)
 
         options = Adw.PreferencesGroup(title="More options")
         options.set_sensitive(editable)
@@ -185,16 +179,28 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
             ),
         )
         options.add(notice)
-        for key, label in (
-            ("ask_before_running", "Ask before running"),
-            ("notify_when_run", "Notify when run"),
-        ):
+        for key, label in AUTOMATIC_SWITCHES:
             option = Adw.SwitchRow(title=label, active=bool(trigger.extra.get(key)))
             option.connect(
                 "notify::active",
                 lambda row, _, name=key: self._set_option(name, row.get_active()),
             )
             options.add(option)
+
+        self._diagnostics = Gtk.Label(xalign=0, wrap=True, use_markup=False)
+        diagnostics = Gtk.Expander(label="Diagnostics", child=self._diagnostics)
+        self.append(diagnostics)
+        self.set_status(self._status)
+
+    def set_status(self, status: WorkflowStatus | None) -> None:
+        self._status = status
+        hits = status.cooldown_hits if status is not None else None
+        details = [f"Skipped by cooldown: {hits}"] if hits is not None else []
+        if status is not None and status.problems:
+            details.extend(status.problems)
+        if status is not None and status.reason:
+            details.append(status.reason)
+        self._diagnostics.set_text("\n".join(details) or "No watcher diagnostics yet.")
 
     def _event_row(
         self, index: int, event: EventSpec, can_remove: bool
@@ -315,8 +321,7 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
             form.with_settings(trigger, edit(form.settings_for(trigger, self._caps)))
         )
 
-    def _add(self, kind: EventKind, popover: Gtk.Popover) -> None:
-        popover.popdown()
+    def _add(self, kind: EventKind) -> None:
         self._edit_settings(lambda settings: form.add_event(settings, kind))
 
     def _remove(self, index: int) -> None:
@@ -343,3 +348,10 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
     def _set_option(self, name: str, active: bool) -> None:
         trigger = self.context.document.workflow.trigger
         self._commit(replace(trigger, extra={**trigger.extra, name: bool(active)}))
+
+    def _set_conditions(self, conditions: tuple[ConditionSpec, ...]) -> None:
+        trigger = self.context.document.workflow.trigger
+        options = replace(parse_options(trigger.extra), conditions=conditions)
+        self._commit(
+            replace(trigger, extra={**trigger.extra, **serialize_options(options)})
+        )

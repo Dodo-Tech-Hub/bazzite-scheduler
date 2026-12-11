@@ -49,6 +49,7 @@ class WorkflowStatus:
     last_trigger: datetime | None
     problems: tuple[str, ...]
     reason: str | None = None
+    cooldown_hits: int | None = None
 
 
 @dataclass(frozen=True)
@@ -510,6 +511,7 @@ def _event_status(
             problems.append("watcher_not_active")
     caps = probes.capabilities()
     state_store = EventStateStore()
+    cooldown_hits = state_store.read_watcher().cooldown_hits
     rows = []
     needed = False
     for workflow in workflows:
@@ -535,7 +537,15 @@ def _event_status(
                 )
         last_start = state_store.read_run(workflow.id).last_start
         rows.append(
-            WorkflowStatus(workflow.id, state, None, last_start, row_problems, reason)
+            WorkflowStatus(
+                workflow.id,
+                state,
+                None,
+                last_start,
+                row_problems,
+                reason,
+                cooldown_hits.get(workflow.id, 0),
+            )
         )
     return rows, needed
 

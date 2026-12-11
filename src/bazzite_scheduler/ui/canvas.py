@@ -33,6 +33,7 @@ from bazzite_scheduler.ui.setting_rows import RowContext  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, support_for  # noqa: E402
 
 if TYPE_CHECKING:
+    from bazzite_scheduler.ui.event_header import EventHeader
     from bazzite_scheduler.ui.schedule_header import ScheduleHeader
 
 HINT = "Drag actions here, or double-click an action in the library."
@@ -316,12 +317,11 @@ class Canvas(Gtk.ScrolledWindow):
         """Show the header of the workflow's type; a change of type (or its undo) swaps it."""
         workflow_type = self.document.workflow.type
         if workflow_type == self._header_type:
-            if workflow_type is WorkflowType.EVENT:
-                from bazzite_scheduler.ui.event_header import EventHeader
-
-                child = self.header_slot.get_first_child()
-                if isinstance(child, EventHeader):
-                    child.refresh()
+            if (
+                workflow_type is WorkflowType.EVENT
+                and (event := self.event_header()) is not None
+            ):
+                event.refresh()
             return
         self._header_type = workflow_type
         scheduled = self.schedule_header()
@@ -340,6 +340,14 @@ class Canvas(Gtk.ScrolledWindow):
         from bazzite_scheduler.ui.schedule_header import ScheduleHeader
 
         return child if isinstance(child, ScheduleHeader) else None
+
+    def event_header(self) -> EventHeader | None:
+        child = self.header_slot.get_first_child()
+        if child is None or self._header_type is not WorkflowType.EVENT:
+            return None
+        from bazzite_scheduler.ui.event_header import EventHeader
+
+        return child if isinstance(child, EventHeader) else None
 
     def refresh(self) -> None:
         """Bring the list store and every card to the model; the store is spliced only where the cards differ (R4)."""

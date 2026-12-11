@@ -243,11 +243,13 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _update_schedule_header(self) -> None:
         editor = self.editor
-        if (
-            editor is not None
-            and (header := editor.canvas.schedule_header()) is not None
-        ):
-            header.set_status(self._schedule_rows.get(editor.document.workflow.id))
+        if editor is None:
+            return
+        status = self._schedule_rows.get(editor.document.workflow.id)
+        if (scheduled := editor.canvas.schedule_header()) is not None:
+            scheduled.set_status(status)
+        if (event := editor.canvas.event_header()) is not None:
+            event.set_status(status)
 
     def edit_schedule(self, workflow_id: str) -> None:
         self.open_workflow(workflow_id)
