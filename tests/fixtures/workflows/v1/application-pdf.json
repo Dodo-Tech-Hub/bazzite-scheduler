@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "id": "00600000-0000-4000-8000-000000000004",
+  "name": "Open PDF Workflow",
+  "type": "application",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {
+    "desktop": {
+      "kind": "pdf",
+      "file_managers": "dolphin_and_files",
+      "icon": "document-save",
+      "show_progress_window": true
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

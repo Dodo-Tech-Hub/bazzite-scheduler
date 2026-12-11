@@ -34,12 +34,12 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 **Purpose**: Permissions, fixtures, test helpers, and the one Bazzite check that gates every template.
 
-- [ ] T001 Add `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, and `--filesystem=xdg-data/applications:create` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml`, and no other filesystem permission (FR-010 to FR-012, spec table "Flatpak permissions").
-- [ ] T002 [P] Add a trusted Quick Action fixture (kind `images`, `dolphin_and_files`, name `Resize Photos`, one `test.emit-text` action) in `tests/fixtures/workflows/v1/quick-action-images.json`, valid against `$defs/desktop` of 001's workflow schema.
-- [ ] T003 [P] Add an untrusted Quick Action fixture (kind `files_and_folders`, `trust` untrusted, `trigger.enabled` false) in `tests/fixtures/workflows/v1/quick-action-untrusted.json`.
-- [ ] T004 [P] Add a Quick Action fixture with kind `nothing` (the hand-edited or imported case that must give a sync problem) in `tests/fixtures/workflows/v1/quick-action-nothing-kind.json`.
-- [ ] T005 [P] Add a trusted Application fixture (kind `pdf`, icon `document-save`, `show_progress_window` true) in `tests/fixtures/workflows/v1/application-pdf.json`.
-- [ ] T006 [P] Add a trusted Application fixture (kind `nothing`, icon empty) in `tests/fixtures/workflows/v1/application-nothing.json`.
+- [x] T001 Add `--filesystem=xdg-data/kio/servicemenus:create`, `--filesystem=xdg-data/nautilus/scripts:create`, and `--filesystem=xdg-data/applications:create` to `finish-args` in `io.github.dodotechhub.bazzitescheduler.yml`, and no other filesystem permission (FR-010 to FR-012, spec table "Flatpak permissions").
+- [x] T002 [P] Add a trusted Quick Action fixture (kind `images`, `dolphin_and_files`, name `Resize Photos`, one `test.emit-text` action) in `tests/fixtures/workflows/v1/quick-action-images.json`, valid against `$defs/desktop` of 001's workflow schema.
+- [x] T003 [P] Add an untrusted Quick Action fixture (kind `files_and_folders`, `trust` untrusted, `trigger.enabled` false) in `tests/fixtures/workflows/v1/quick-action-untrusted.json`.
+- [x] T004 [P] Add a Quick Action fixture with kind `nothing` (the hand-edited or imported case that must give a sync problem) in `tests/fixtures/workflows/v1/quick-action-nothing-kind.json`.
+- [x] T005 [P] Add a trusted Application fixture (kind `pdf`, icon `document-save`, `show_progress_window` true) in `tests/fixtures/workflows/v1/application-pdf.json`.
+- [x] T006 [P] Add a trusted Application fixture (kind `nothing`, icon empty) in `tests/fixtures/workflows/v1/application-nothing.json`.
 - [ ] T007 [P] Add the hostile file name list of SC-003 (at least 20 names: spaces, quotes, newline, `$( )`, backticks, `;`, `%`, `\`, leading `-` and `--`, non-Latin text, emoji) in `tests/fixtures/hostile_names.py`.
 - [ ] T008 [P] Add a fake `flatpak` shell script that appends its arguments NUL-separated, and its stdin, to the file named by `FAKE_FLATPAK_LOG` in `tests/fixtures/fake_flatpak/flatpak`.
 - [ ] T009 [P] Add a test helper that parses an `Exec` value by the Desktop Entry Specification (quoting, `\\` unescape, `%F` expands to one argument per file, `%%`) in `tests/unit/triggers/desktop_exec_parser.py`.

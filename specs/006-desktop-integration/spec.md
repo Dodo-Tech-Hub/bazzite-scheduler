@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "Milestone 3: two workflow types. Quick Action: a workflow that appears in the file manager's right-click menu (KDE Dolphin service menus and GNOME Files scripts) and receives the selected files and folders, filtered by kind. Application: a workflow saved as a launcher entry that runs when launched and accepts files dropped on it or opened with it. Cover what gets created where, updates on rename and save, removal on delete or type change, untrusted import, progress and errors when launched from a menu, run records, both desktops, Flatpak permissions, and injection safety for file names."
 
