@@ -32,6 +32,14 @@ INHIBITED = (
     "org.gnome.SessionManager.IsInhibited",
     "8",
 )
+KDE_INHIBITED = (
+    *BASE,
+    "org.freedesktop.PowerManagement.Inhibit",
+    "--object-path",
+    "/org/freedesktop/PowerManagement/Inhibit",
+    "--method",
+    "org.freedesktop.PowerManagement.Inhibit.HasInhibit",
+)
 
 
 @pytest.mark.parametrize(
@@ -60,3 +68,22 @@ def test_idle_inhibitor_and_missing_sources(monkeypatch: pytest.MonkeyPatch) -> 
     assert idle_ms("none") is None
     assert idle_inhibited("none") is None
     assert len(fake.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("reply", "expected"), [("(true,)", True), ("(false,)", False)]
+)
+def test_kde_inhibitor_reply(
+    monkeypatch: pytest.MonkeyPatch, reply: str, expected: bool
+) -> None:
+    monkeypatch.setattr(
+        bridge, "run", FakeBridge({KDE_INHIBITED: bridge.HostResult(0, reply, "")})
+    )
+    assert idle_inhibited("kde") is expected
+
+
+def test_idle_inhibitor_host_error_is_unknown(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        bridge, "run", FakeBridge({INHIBITED: bridge.HostUnreachable()})
+    )
+    assert idle_inhibited("gnome") is None

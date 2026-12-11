@@ -10,6 +10,7 @@ import pytest
 
 from bazzite_scheduler.engine.model import Trust, Workflow
 from bazzite_scheduler.storage.event_state import EventRunState, EventStateStore
+from bazzite_scheduler.storage.runs import RunRecordStore
 from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers import event_watch, probes
 from bazzite_scheduler.triggers.event_detect import Occurrence
@@ -155,6 +156,7 @@ def test_cooldown_blocks_launch_and_restart_sets_a_fresh_baseline(
         )
     assert not launched
     assert state.read_watcher().cooldown_hits == {workflow.id: 1}
+    assert RunRecordStore().list(workflow.id) == []
     assert list(state.read_watcher().armed.values()) == [False]
 
 

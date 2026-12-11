@@ -58,3 +58,13 @@ def test_malformed_fields_are_not_silently_discarded(
 ) -> None:
     with pytest.raises(ValueError):
         parse_schedule({**serialize_schedule(default_schedule()), **changes})
+
+
+def test_schedule_has_no_legacy_power_option() -> None:
+    schedule = default_schedule()
+    raw = serialize_schedule(schedule)
+    assert not hasattr(schedule, "only_on_ac_power")
+    assert "only_on_ac_power" not in raw
+    assert parse_schedule(raw) == schedule
+    with pytest.raises(ValueError):
+        parse_schedule({**raw, "only_on_ac_power": True})

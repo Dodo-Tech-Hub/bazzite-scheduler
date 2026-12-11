@@ -206,3 +206,32 @@ def test_imported_event_cannot_watch_or_claim_a_valid_pending_token(
     assert outcome.record is not None
     assert outcome.record.reason is Reason.NEEDS_REVIEW
     assert state.read_pending(TOKEN) == pending
+
+
+def test_skipped_event_does_not_start_cooldown(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bazzite_scheduler.engine.hooks import Skip
+    from bazzite_scheduler.triggers.event_watch import cooldown_blocks
+
+    workflow = WorkflowStore().load_path(FIXTURE)
+    extra = dict(workflow.trigger.extra)
+    extra["event"] = {**extra["event"], "cooldown_minutes": 5}
+    workflow = replace(workflow, trigger=replace(workflow.trigger, extra=extra))
+    state = EventStateStore(tmp_path)
+    state.write_pending(
+        TOKEN, PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW, FINGERPRINT)
+    )
+    monkeypatch.setattr(
+        event_run,
+        "pre_run",
+        lambda *args, **kwargs: Skip(Reason.CONDITIONS_NOT_MET, "Skipped"),
+    )
+
+    decision = event_run.EventRunHooks(TOKEN, state).before_start(
+        workflow, NO_ITEMS, NOW
+    )
+
+    assert isinstance(decision, Skip)
+    assert state.read_run(workflow.id).last_start is None
+    assert not cooldown_blocks(workflow, NOW, state=state)
