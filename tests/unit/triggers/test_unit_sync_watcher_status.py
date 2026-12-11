@@ -88,6 +88,9 @@ def test_cli_includes_watcher_status_in_text_and_json(
         },
     )
 
+    rows, _ = unit_sync.status([event_workflow])
+    assert rows[0].watcher == unit_sync.WatcherStatus(True, 2, STARTED)
+
     assert main(["schedules", "status", "--json"]) == 0
     payload = json.loads(capsys.readouterr().out)
     start_text = STARTED.astimezone().isoformat(timespec="milliseconds")

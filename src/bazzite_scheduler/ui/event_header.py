@@ -28,6 +28,7 @@ from bazzite_scheduler.ui.conditions_section import ConditionsSection  # noqa: E
 from bazzite_scheduler.ui.model import event_form as form  # noqa: E402
 from bazzite_scheduler.ui.model.conditions_form import AUTOMATIC_SWITCHES  # noqa: E402
 from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
+from bazzite_scheduler.ui.model.schedule_repair import event_diagnostics_text  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
 
 _APP_KINDS = {EventKind.APP_OPENED, EventKind.APP_CLOSED}
@@ -194,13 +195,7 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
 
     def set_status(self, status: WorkflowStatus | None) -> None:
         self._status = status
-        hits = status.cooldown_hits if status is not None else None
-        details = [f"Skipped by cooldown: {hits}"] if hits is not None else []
-        if status is not None and status.problems:
-            details.extend(status.problems)
-        if status is not None and status.reason:
-            details.append(status.reason)
-        self._diagnostics.set_text("\n".join(details) or "No watcher diagnostics yet.")
+        self._diagnostics.set_text(event_diagnostics_text(status))
 
     def _event_row(
         self, index: int, event: EventSpec, can_remove: bool

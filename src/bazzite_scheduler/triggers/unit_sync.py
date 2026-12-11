@@ -50,6 +50,7 @@ class WorkflowStatus:
     problems: tuple[str, ...]
     reason: str | None = None
     cooldown_hits: int | None = None
+    watcher: WatcherStatus | None = None
 
 
 @dataclass(frozen=True)
@@ -545,6 +546,7 @@ def _event_status(
                 row_problems,
                 reason,
                 cooldown_hits.get(workflow.id, 0),
+                watcher,
             )
         )
     return rows, needed
