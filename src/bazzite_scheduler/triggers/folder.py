@@ -5,10 +5,18 @@ import stat
 import unicodedata
 from collections.abc import Callable, Set
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 
+from bazzite_scheduler.engine.checks import Issue, IssueCode
 from bazzite_scheduler.engine.model import Workflow
 from bazzite_scheduler.storage import paths
+from bazzite_scheduler.storage.schema import load_packaged, validate
+from bazzite_scheduler.triggers.event_model import (
+    check_automatic_options,
+    conditions_review_line,
+    parse_options,
+)
 
 DRIVE_ROOTS = (Path("/run/media"), Path("/var/mnt"))
 
@@ -154,3 +162,30 @@ def stored_folder(workflow: Workflow) -> FolderSettings:
     return FolderSettings(
         Path(data["path"]), data["settle_seconds"], data["include_hidden"]
     )
+
+
+def folder_issues(workflow: Workflow, _now: datetime) -> list[Issue]:
+    trigger = workflow.trigger
+    if (
+        trigger.folder is None
+        or trigger.enabled is None
+        or trigger.notify_on_failure is None
+    ):
+        return [Issue(IssueCode.MISSING_FOLDER, "Choose a folder.")]
+    definitions = load_packaged("workflow-v1")["$defs"]
+    if problem := validate(dict(trigger.folder), definitions["folder"]):
+        return [Issue(IssueCode.BAD_FOLDER, str(problem))]
+    if message := check_folder(trigger.folder["path"]):
+        return [Issue(IssueCode.BAD_FOLDER, message)]
+    return check_automatic_options(trigger.extra)
+
+
+def review_line(workflow: Workflow) -> str:
+    trigger = workflow.trigger
+    folder = trigger.folder.get("path") if trigger.folder is not None else None
+    lines = [f"Runs when files are added to {folder}" if folder else "Choose a folder."]
+    if not check_automatic_options(trigger.extra) and (
+        conditions := conditions_review_line(parse_options(trigger.extra))
+    ):
+        lines.append(conditions)
+    return "\n".join(lines)
