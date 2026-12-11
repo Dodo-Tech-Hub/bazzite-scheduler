@@ -213,15 +213,15 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 ### Tests for User Story 2 (write first, they MUST fail)
 
 - [ ] T087 [P] [US2] Test `idle_ms(source)` and `idle_inhibited(source)` on the saved GNOME and KDE `gdbus` replies, an unknown source returning None, and a host error giving None, in `tests/unit/triggers/test_probes_idle.py` (research E4).
-- [ ] T088 [P] [US2] Test `step()` for `idle` (fires once per period, re-arms when idle drops below N, inhibitor blocks it unless `ignore_inhibitors`) and `back_from_idle` (needs a previous idle period of at least N minutes, once per period, default 5), in `tests/unit/triggers/test_event_detect_idle.py`.
-- [ ] T089 [P] [US2] Test the idle poll cadence (`min(time to nearest threshold, 60 s)`, never under 5 s, every 5 s while idle with a Back from idle event waiting, no idle call while only other kinds are watched) in `tests/unit/triggers/test_event_watch_idle.py` (research E4, E13).
+- [x] T088 [P] [US2] Test `step()` for `idle` (fires once per period, re-arms when idle drops below N, inhibitor blocks it unless `ignore_inhibitors`) and `back_from_idle` (needs a previous idle period of at least N minutes, once per period, default 5), in `tests/unit/triggers/test_event_detect_idle.py`.
+- [x] T089 [P] [US2] Test the idle poll cadence (`min(time to nearest threshold, 60 s)`, never under 5 s, every 5 s while idle with a Back from idle event waiting, no idle call while only other kinds are watched) in `tests/unit/triggers/test_event_watch_idle.py` (research E4, E13).
 - [ ] T090 [P] [US2] Test the idle part of the event form view-model (minutes choices 1, 2, 5, 10, 15, 30, 60, default 15 and 5, the "Count as idle even when an app keeps the screen awake" switch, note "Does not work in Gaming Mode" and "Does not work on this desktop") in `tests/unit/ui_model/test_event_form_idle.py`.
 - [ ] T091 [P] [US2] [Bazzite] Test on the host that "Idle for 1 minute" fires once within 5 s of the minute and not again until input resumes, in `tests/bazzite/test_us2_idle.py`.
 
 ### Implementation for User Story 2
 
 - [x] T092 [US2] Implement `idle_ms` and `idle_inhibited` in `src/bazzite_scheduler/triggers/probes.py` with the `gdbus` argv of research E4 per `idle_source`.
-- [ ] T093 [US2] Add the `idle` and `back_from_idle` rules and the last idle period to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.idle` and `Event.back_from_idle`.
+- [x] T093 [US2] Add the `idle` and `back_from_idle` rules and the last idle period to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.idle` and `Event.back_from_idle`.
 - [ ] T094 [US2] Add the adaptive idle polling and the "idle probe needed" rule to `needed_probes` and `watch()` in `src/bazzite_scheduler/triggers/event_detect.py` and `src/bazzite_scheduler/triggers/event_watch.py`.
 - [ ] T095 [US2] Add the idle controls (minutes dropdown, ignore-inhibitors switch, capability note) to the lookup tables of `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
 - [ ] T096 [US2] [Bazzite] Run quickstart B2 row US2 (idle 2 minutes, back from idle with 1 minute minimum, then a full-screen video) on the test machine and record the result in a note at the end of this phase (SC-001).

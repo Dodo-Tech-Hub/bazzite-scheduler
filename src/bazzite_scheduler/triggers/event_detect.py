@@ -23,6 +23,8 @@ class Readings:
     game_name: str | None = None
     route_up: bool | None = None
     wifi_name: str | None = None
+    idle_ms: int | None = None
+    inhibited: bool = False
 
 
 @dataclass(frozen=True)
@@ -154,12 +156,47 @@ _CHANGE_RULES: dict[
 }
 
 
+_IDLE_KINDS = {EventKind.IDLE, EventKind.BACK_FROM_IDLE}
+
+
+def idle_events(watched: Sequence[Workflow]) -> tuple[EventSpec, ...]:
+    return tuple(
+        event
+        for workflow in watched
+        for event in parse_event_settings(workflow.trigger.extra["event"]).events
+        if event.kind in _IDLE_KINDS
+    )
+
+
+def idle_threshold_ms(event: EventSpec) -> int:
+    return (event.minutes or (15 if event.kind is EventKind.IDLE else 5)) * 60_000
+
+
+def _idle_edge(
+    event: EventSpec, prev: Readings | None, cur: Readings, armed: bool | None
+) -> tuple[_Match | None, bool]:
+    if cur.idle_ms is None:
+        return None, False
+    threshold = idle_threshold_ms(event)
+    qualifies = cur.idle_ms >= threshold and (
+        event.ignore_inhibitors or not cur.inhibited
+    )
+    have_baseline = prev is not None and prev.idle_ms is not None and armed is True
+    if event.kind is EventKind.IDLE:
+        fired, ready = have_baseline and qualifies, not qualifies
+    else:
+        fired, ready = have_baseline and cur.idle_ms < threshold, qualifies
+    return (_Match(event_label(event), {}) if fired else None), ready
+
+
 def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
     needed = set()
     for workflow in watched:
         for event in parse_event_settings(workflow.trigger.extra["event"]).events:
             if event.kind in _POWER_RULES:
                 needed.add("power")
+            elif event.kind in _IDLE_KINDS:
+                needed.add("idle")
             elif change := _CHANGE_RULES.get(event.kind):
                 needed.add(change[0])
     return frozenset(needed)
@@ -168,6 +205,8 @@ def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
 def _observe(
     event: EventSpec, prev: Readings | None, cur: Readings, armed: bool | None
 ) -> tuple[_Match | None, bool]:
+    if event.kind in _IDLE_KINDS:
+        return _idle_edge(event, prev, cur, armed)
     if rule := _POWER_RULES.get(event.kind):
         power = cur.power
         if power is None or not power.has_battery:
@@ -204,7 +243,11 @@ def step(
         for index, event in enumerate(
             parse_event_settings(workflow.trigger.extra["event"]).events
         ):
-            if event.kind not in _POWER_RULES and event.kind not in _CHANGE_RULES:
+            if (
+                event.kind not in _POWER_RULES
+                and event.kind not in _CHANGE_RULES
+                and event.kind not in _IDLE_KINDS
+            ):
                 continue
             key = _arm_key(workflow.id, index, event)
             match, next_armed[key] = _observe(event, prev, cur, armed.get(key))

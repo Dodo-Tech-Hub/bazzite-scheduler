@@ -29,10 +29,14 @@ from bazzite_scheduler.triggers import probes, steam
 from bazzite_scheduler.triggers.event_detect import (
     Occurrence,
     Readings,
+    idle_events,
+    idle_threshold_ms,
     needed_probes,
     step,
 )
 from bazzite_scheduler.triggers.event_model import (
+    EventKind,
+    EventSpec,
     parse_event_settings,
     watchable_workflows,
 )
@@ -151,6 +155,10 @@ def cooldown_blocks(
 class _ReadSystem:
     def __init__(self, net: Path = Path("/sys/class/net")) -> None:
         self._net = net
+        self._idle_plan: tuple[EventSpec, ...] = ()
+        self._idle_source = "none"
+        self._idle_due: datetime | None = None
+        self._idle_sample: tuple[int | None, bool] = (None, False)
         self._game_stamp: int | None = None
         self._game: tuple[str | None, str | None] = (None, None)
         self._wifi_key: tuple[str | None, tuple[tuple[str, str], ...]] | None = None
@@ -207,7 +215,57 @@ class _ReadSystem:
                 self._wifi_name = None
         return self._wifi_name
 
-    def read(self, needs: frozenset[str], now: datetime) -> Readings:
+    def _read_idle(
+        self, events: tuple[EventSpec, ...], now: datetime
+    ) -> tuple[int | None, bool]:
+        if not events:
+            self._idle_due = None
+            return None, False
+        source = probes.idle_source()
+        if (
+            events == self._idle_plan
+            and source == self._idle_source
+            and self._idle_due is not None
+            and now < self._idle_due
+        ):
+            return self._idle_sample
+        self._idle_plan, self._idle_source = events, source
+        level = probes.idle_ms(source)
+        inhibited = False
+        delay = 5.0
+        if level is not None:
+            thresholds = [(event, idle_threshold_ms(event)) for event in events]
+            reached = [
+                (event, threshold)
+                for event, threshold in thresholds
+                if level >= threshold
+            ]
+            if any(not event.ignore_inhibitors for event, _ in reached):
+                inhibited = probes.idle_inhibited(source) is True
+            if not any(
+                event.kind is EventKind.BACK_FROM_IDLE
+                or (inhibited and not event.ignore_inhibitors)
+                for event, _ in reached
+            ):
+                delay = max(
+                    5.0,
+                    min(
+                        (
+                            (threshold - level) / 1000
+                            for _, threshold in thresholds
+                            if threshold > level
+                        ),
+                        default=60.0,
+                    ),
+                )
+                delay = min(delay, 60.0)
+        self._idle_sample = (level, inhibited)
+        self._idle_due = now + timedelta(seconds=delay)
+        return self._idle_sample
+
+    def read(
+        self, needs: frozenset[str], now: datetime, idle: tuple[EventSpec, ...] = ()
+    ) -> Readings:
         has_network = "network" in needs or "wifi" in needs
         route = probes.default_route_interface() if has_network else None
         has_wifi = "wifi" in needs
@@ -225,6 +283,7 @@ class _ReadSystem:
             with suppress(bridge.HostError):
                 apps = probes.running_apps()
         game_id, name = self._read_game() if "game" in needs else (None, None)
+        idle_ms, inhibited = self._read_idle(idle, now)
         return Readings(
             power=power_state() if "power" in needs else None,
             apps=apps,
@@ -232,6 +291,8 @@ class _ReadSystem:
             game_name=name,
             route_up=route is not None if has_network else None,
             wifi_name=wifi,
+            idle_ms=idle_ms,
+            inhibited=inhibited,
         )
 
 
@@ -253,6 +314,7 @@ def watch(
     workflows: dict[str, Workflow] = {}
     snapshot = None
     needed: frozenset[str] = frozenset()
+    idle: tuple[EventSpec, ...] = ()
     try:
         if not store.root.is_dir():
             raise FileNotFoundError("The workflows folder could not be read.")
@@ -271,8 +333,10 @@ def watch(
                         f"bazzite-scheduler: watching {len(reloaded)} workflows.\n"
                     )
                 workflows, snapshot = reloaded, changed
-                needed = needed_probes(tuple(workflows.values()))
-            current = system.read(needed, clock.now())
+                watched = tuple(workflows.values())
+                needed = needed_probes(watched)
+                idle = idle_events(watched)
+            current = system.read(needed, clock.now(), idle)
             occurrences, armed = step(
                 previous, current, tuple(workflows.values()), watcher.armed
             )

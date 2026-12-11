@@ -29,18 +29,19 @@ def session_kind(
     return "gaming" if "gamescope" in desktops else "desktop"
 
 
+def idle_source(env: Mapping[str, str] = os.environ) -> Literal["gnome", "kde", "none"]:
+    if session_kind(env) == "desktop":
+        desktops = env.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
+        if "gnome" in desktops:
+            return "gnome"
+        if "kde" in desktops:
+            return "kde"
+    return "none"
+
+
 def capabilities(
     env: Mapping[str, str] = os.environ, root: Path = Path("/")
 ) -> Capabilities:
-    session = session_kind(env)
-    idle_source: Literal["gnome", "kde", "none"] = "none"
-    if session == "desktop":
-        desktops = env.get("XDG_CURRENT_DESKTOP", "").casefold().split(":")
-        if "gnome" in desktops:
-            idle_source = "gnome"
-        elif "kde" in desktops:
-            idle_source = "kde"
-
     sys_class = root / "sys/class"
     home = env.get("HOME")
     steam = False
@@ -55,8 +56,8 @@ def capabilities(
         has_wifi=any(path.is_dir() for path in (sys_class / "net").glob("*/wireless")),
         has_bluetooth=any((sys_class / "bluetooth").glob("hci*")),
         has_steam=steam,
-        idle_source=idle_source,
-        session=session,
+        idle_source=idle_source(env),
+        session=session_kind(env),
     )
 
 
