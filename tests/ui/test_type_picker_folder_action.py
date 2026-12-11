@@ -12,9 +12,15 @@ pytestmark = pytest.mark.ui
 require_gtk()
 
 
-def test_folder_action_tile(app: Any, window: Any, wait_idle: Any, find: Any) -> None:
+def test_folder_action_tile(
+    app: Any, window: Any, wait_idle: Any, find: Any, accessible: Any
+) -> None:
     picker = open_picker(app, window, wait_idle)
-    find(picker, "type-tile-folder_action").set_active(True)
+    tile = find(picker, "type-tile-folder_action")
+    assert (
+        "Runs when files or folders are added to a folder." in accessible(tile)["label"]
+    )
+    tile.set_active(True)
     find(picker, "type-create").emit("clicked")
     assert wait_idle(lambda: window.editor is not None)
     editor = window.editor
