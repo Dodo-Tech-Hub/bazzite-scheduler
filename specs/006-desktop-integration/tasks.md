@@ -144,17 +144,17 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T065 [P] [US2] Unit test the notification builders in `tests/unit/ui_model/test_desktop_notifications.py`: `running-<id>` with Stop (`app.stop-run`, target id), `failed-<id>` with action name and reason or refusal message and Show Details (`app.show-run`, target `<id>/<run-id>`, also default action), `skipped-<id>` "<name> is already running." with no button, and none for success (`data-model.md` `Notifications of a desktop-started run`; FR-035 to FR-037).
-- [ ] T066 [P] [US2] Unit test the progress counter in `tests/unit/ui_model/test_desktop_progress.py`: from event sequences it gives current action name, finished and total counts, closes on success, keeps the error on failure (FR-038).
+- [x] T065 [P] [US2] Unit test the notification builders in `tests/unit/ui_model/test_desktop_run_feedback.py`: `running-<id>` with Stop (`app.stop-run`, target id), `failed-<id>` with action name and reason or refusal message and Show Details (`app.show-run`, target `<id>/<run-id>`, also default action), `skipped-<id>` "<name> is already running." with no button, and none for success (`data-model.md` `Notifications of a desktop-started run`; FR-035 to FR-037).
+- [x] T066 [P] [US2] Unit test the progress counter in `tests/unit/ui_model/test_desktop_run_feedback.py`: from event sequences it gives current action name, finished and total counts, closes on success, keeps the error on failure (FR-038).
 - [ ] T067 [P] [US2] Integration test in `tests/integration/test_desktop_run_record.py` that `engine.launch.start_run` with `DesktopInputHooks` and each desktop trigger writes the trigger name and input items to the run record, writes `failed` with `nothing_selected` or `input_not_accepted` for a refused Quick Action input, writes `skipped` with `already_running` for a second start, and runs the saved file version (FR-030, FR-031, FR-033, FR-040).
 
 ### Implementation
 
-- [ ] T068 Add the notification builders (ids, titles, bodies, buttons) to `src/bazzite_scheduler/ui/model/desktop_notifications.py` using 001's `engine.notifications.Notification` type (`data-model.md` `Notifications of a desktop-started run`).
-- [ ] T069 Add the progress counter fed by run events to `src/bazzite_scheduler/ui/model/desktop_progress.py` (FR-038).
-- [ ] T070 Send the `running-<workflow-id>` notification through `ui/notifications.py` after 3 seconds if the run is still active, and withdraw it when the run ends, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-035).
-- [ ] T071 Send the `failed-<workflow-id>` and `skipped-<workflow-id>` notifications and stay silent on success in `src/bazzite_scheduler/ui/desktop_run.py` (FR-036, FR-037).
-- [ ] T072 Add the `stop-run(s)` action to the `Gio.Application` of `src/bazzite_scheduler/ui/desktop_run.py` so Stop calls `control.stop()` when the target is this run's workflow (research D8).
+- [x] T068 Add the notification builders (ids, titles, bodies, buttons) to `src/bazzite_scheduler/ui/model/desktop_notifications.py` using 001's `engine.notifications.Notification` type (`data-model.md` `Notifications of a desktop-started run`).
+- [x] T069 Add the progress counter fed by run events to `src/bazzite_scheduler/ui/model/desktop_progress.py` (FR-038).
+- [x] T070 Send the `running-<workflow-id>` notification through `ui/notifications.py` after 3 seconds if the run is still active, and withdraw it when the run ends, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-035).
+- [x] T071 Send the `failed-<workflow-id>` and `skipped-<workflow-id>` notifications and stay silent on success in `src/bazzite_scheduler/ui/desktop_run.py` (FR-036, FR-037).
+- [x] T072 Add the `stop-run(s)` action to the `Gio.Application` of `src/bazzite_scheduler/ui/desktop_run.py` so Stop calls `control.stop()` when the target is this run's workflow (research D8).
 - [x] T073 Add the small `Adw.Window` (name, current action, finished of total, progress bar, Stop, closes on success, error and Show Details on failure) to `src/bazzite_scheduler/ui/progress_window.py` (FR-038, research D9).
 - [x] T074 Use `Adw.Application` and show `ProgressWindow` only when `show_progress_window` is on, and exit when the run and the window have ended, in `src/bazzite_scheduler/ui/desktop_run.py` (FR-038).
 

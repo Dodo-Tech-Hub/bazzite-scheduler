@@ -13,18 +13,7 @@ from gi.repository import Gio, GLib  # noqa: E402
 from bazzite_scheduler.engine.events import Event, RunStarted  # noqa: E402
 from bazzite_scheduler.engine.hooks import TypeRules  # noqa: E402
 from bazzite_scheduler.engine.launch import RunOutcome, open_workflow, start_run  # noqa: E402
-from bazzite_scheduler.engine.model import (  # noqa: E402
-    ItemList,
-    Reason,
-    RunResult,
-    Trigger,
-    WorkflowType,
-)
-from bazzite_scheduler.engine.notifications import (  # noqa: E402
-    Notification,
-    NotificationAction,
-    NotificationButton,
-)
+from bazzite_scheduler.engine.model import ItemList, Trigger, WorkflowType  # noqa: E402
 from bazzite_scheduler.engine.questions import Answerer  # noqa: E402
 from bazzite_scheduler.engine.registry import Registry  # noqa: E402
 from bazzite_scheduler.engine.runner import RunControl  # noqa: E402
@@ -33,6 +22,10 @@ from bazzite_scheduler.triggers.desktop_entries import desktop_settings  # noqa:
 from bazzite_scheduler.triggers.desktop_input import (  # noqa: E402
     QUICK_ACTION_TRIGGERS,
     DesktopInputHooks,
+)
+from bazzite_scheduler.ui.model.desktop_notifications import (  # noqa: E402
+    ended_notice,
+    running_notice,
 )
 from bazzite_scheduler.ui.notifications import APP_ID, send, withdraw  # noqa: E402
 
@@ -50,33 +43,6 @@ def _content_type(path: str) -> str:
         return ""
     value = info.get_content_type()
     return str(value) if value else ""
-
-
-def _finished(application: Gio.Application, outcome: RunOutcome) -> None:
-    record = outcome.record
-    if record is None:
-        return
-    if record.result is RunResult.FAILED:
-        target = f"{record.workflow_id}/{record.run_id}"
-        send(
-            Notification(
-                id=f"failed-{record.workflow_id}",
-                title=f"{record.workflow_name} failed",
-                body=record.message or "Open the run log for details.",
-                default_action=NotificationAction("app.show-run", target),
-                buttons=(NotificationButton("Show Details", "app.show-run", target),),
-            ),
-            application,
-        )
-    elif record.result is RunResult.SKIPPED and record.reason is Reason.ALREADY_RUNNING:
-        send(
-            Notification(
-                id=f"skipped-{record.workflow_id}",
-                title=f"{record.workflow_name} is already running.",
-                body="",
-            ),
-            application,
-        )
 
 
 def run_from_desktop(
@@ -137,19 +103,9 @@ def run_from_desktop(
     def show_running(event: RunStarted) -> bool:
         nonlocal timer, notified
         timer = 0
-        notification_id = f"running-{event.workflow_id}"
-        if send(
-            Notification(
-                id=notification_id,
-                title=f"{event.workflow_name} is running",
-                body="",
-                buttons=(
-                    NotificationButton("Stop", "app.stop-run", event.workflow_id),
-                ),
-            ),
-            application,
-        ):
-            notified = notification_id
+        notice = running_notice(event)
+        if send(notice, application):
+            notified = notice.id
         return False
 
     def started_on_main(event: RunStarted) -> bool:
@@ -160,8 +116,7 @@ def run_from_desktop(
 
             window = ProgressWindow(
                 progress_application,
-                event.workflow_name,
-                event.action_count,
+                event,
                 control.stop,
             )
             window.connect("close-request", window_closed)
@@ -192,8 +147,12 @@ def run_from_desktop(
             loop.quit()
             return False
         outcome = future.result()
-        if registered:
-            _finished(application, outcome)
+        if (
+            registered
+            and outcome.record is not None
+            and (notice := ended_notice(outcome.record)) is not None
+        ):
+            send(notice, application)
         if window is None:
             loop.quit()
         else:

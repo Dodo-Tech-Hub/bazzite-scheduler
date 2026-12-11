@@ -96,6 +96,8 @@ TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
     Trigger.EVENT: _event_hooks,
     Trigger.FOLDER_CHANGE: _folder_hooks,
 }
+
+
 def _desktop_review(workflow: Workflow) -> str:
     from bazzite_scheduler.triggers.desktop_entries import review_line
 

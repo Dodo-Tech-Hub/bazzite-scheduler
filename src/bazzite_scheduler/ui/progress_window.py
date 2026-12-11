@@ -8,14 +8,9 @@ gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
 from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
-from bazzite_scheduler.engine.events import (  # noqa: E402
-    ActionFailed,
-    ActionFinished,
-    ActionSkipped,
-    ActionStarted,
-    Event,
-)
-from bazzite_scheduler.engine.model import RunRecord, RunResult  # noqa: E402
+from bazzite_scheduler.engine.events import Event, RunStarted  # noqa: E402
+from bazzite_scheduler.engine.model import RunRecord  # noqa: E402
+from bazzite_scheduler.ui.model.desktop_progress import DesktopProgress  # noqa: E402
 from bazzite_scheduler.ui.notifications import APP_ID  # noqa: E402
 
 
@@ -29,16 +24,17 @@ class ProgressWindow(Adw.Window):  # type: ignore[misc]
     def __init__(
         self,
         application: Gio.Application,
-        name: str,
-        total: int,
+        event: RunStarted,
         stop: Callable[[], None],
     ) -> None:
         super().__init__(
-            application=application, title=name, default_width=360, resizable=False
+            application=application,
+            title=event.workflow_name,
+            default_width=360,
+            resizable=False,
         )
         self._application = application
-        self._total = total
-        self._completed = 0
+        self._model = DesktopProgress(event.run_id, event.action_count)
         self._record: RunRecord | None = None
         view = Adw.ToolbarView()
         view.add_top_bar(Adw.HeaderBar())
@@ -52,7 +48,7 @@ class ProgressWindow(Adw.Window):  # type: ignore[misc]
         )
         view.set_content(body)
         self.set_content(view)
-        self._current = Gtk.Label(label="Starting…", xalign=0, wrap=True)
+        self._current = Gtk.Label(label=self._model.current, xalign=0, wrap=True)
         body.append(self._current)
         self._progress = Gtk.ProgressBar(show_text=True)
         body.append(self._progress)
@@ -70,24 +66,20 @@ class ProgressWindow(Adw.Window):  # type: ignore[misc]
         buttons.append(self._details)
 
     def _update_bar(self) -> None:
-        self._progress.set_fraction(self._completed / self._total if self._total else 0)
-        self._progress.set_text(f"{self._completed} of {self._total} actions")
+        self._progress.set_fraction(self._model.fraction)
+        self._progress.set_text(self._model.text)
 
     def observe(self, event: Event) -> None:
-        if isinstance(event, ActionStarted):
-            self._current.set_text(event.name)
-        elif isinstance(event, ActionFinished | ActionSkipped):
-            self._completed = min(self._completed + 1, self._total)
-            self._update_bar()
-        elif isinstance(event, ActionFailed):
-            self._current.set_text(event.message)
+        self._model.observe(event)
+        self._current.set_text(self._model.current)
+        self._update_bar()
 
     def finish(self, record: RunRecord | None) -> None:
-        if record is None or record.result is not RunResult.FAILED:
+        if not self._model.finish(record):
             self.close()
             return
         self._record = record
-        self._current.set_text(record.message or "Open the run log for details.")
+        self._current.set_text(self._model.current)
         self._stop.set_visible(False)
         self._details.set_visible(True)
 
