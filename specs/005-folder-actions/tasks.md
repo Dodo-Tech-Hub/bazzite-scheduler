@@ -166,7 +166,7 @@ description: "Task list for Folder Actions (005)"
 
 ### Tests for User Story 3 (write first, see them fail)
 
-- [ ] T071 [P] [US3] Write unit tests in `tests/unit/triggers/test_folder_run_restart.py` showing that state saved by one hooks object is used by a new hooks object (a new process), that items added while off give exactly one `RunWith` of those items, and that items processed earlier are not given again (US3 scenarios 2 and 3).
+- [x] T071 [P] [US3] Write unit tests in `tests/unit/triggers/test_folder_run_followup.py` showing that state saved by one hooks object is used by a new hooks object (a new process), that items added while off give exactly one `RunWith` of those items, and that items processed earlier are not given again (US3 scenarios 2 and 3).
 - [x] T072 [P] [US3] Update the golden `tests/fixtures/units/folder_action.service` and its assertions in `tests/unit/triggers/test_folder_units_render.py` to expect `[Install] WantedBy=default.target` (FR-019, research F2).
 - [x] T073 [P] [US3] Add a case to `tests/unit/triggers/test_unit_sync_folder_enable.py` expecting `enable <service>` without `--now` after `enable --now <path>`, so turning on starts no check (research F2).
 

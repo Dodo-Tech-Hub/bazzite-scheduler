@@ -24,10 +24,16 @@ from tests.unit.builders import START, make_record, make_workflow
 
 
 @pytest.mark.parametrize(
-    "result", [RunResult.SUCCEEDED, RunResult.FAILED, RunResult.STOPPED]
+    ("result", "restart"),
+    [
+        (RunResult.SUCCEEDED, False),
+        (RunResult.FAILED, False),
+        (RunResult.STOPPED, False),
+        (RunResult.SUCCEEDED, True),
+    ],
 )
 def test_followup_processes_arrivals_without_replaying_inputs_or_outputs(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: RunResult
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, result: RunResult, restart: bool
 ) -> None:
     folder = tmp_path / "watched"
     folder.mkdir()
@@ -95,9 +101,20 @@ def test_followup_processes_arrivals_without_replaying_inputs_or_outputs(
     snapshot = state.load(workflow.id)
     assert snapshot is not None and snapshot.names == frozenset({"first", "generated"})
 
+    expected = [str(folder / "incoming"), str(folder / "text-output")]
+    if restart:
+        (folder / "while-off").touch()
+        expected.append(str(folder / "while-off"))
+        hooks = folder_run.FolderRunHooks(
+            store=WorkflowStore(store.root),
+            state=FolderStateStore(tmp_path),
+            clock=lambda: clock,
+            sleep=sleep,
+            can_ask=False,
+        )
     later = START + timedelta(seconds=5)
     assert hooks.before_start(workflow, NO_ITEMS, later) == RunWith(
-        ItemList.of(Kind.FILE, [str(folder / "incoming"), str(folder / "text-output")])
+        ItemList.of(Kind.FILE, expected)
     )
     hooks.on_event(
         RunStarted("two", later, workflow.id, workflow.name, Trigger.FOLDER_CHANGE, 0)
