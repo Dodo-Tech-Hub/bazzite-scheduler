@@ -43,6 +43,12 @@ def _matches(path: Path, mode: int, content: bytes) -> bool:
         )
 
 
+def _check_entry_folder(root: Path, place: Place) -> None:
+    paths = (root,) if place is Place.LAUNCHER else (root.parent, root)
+    if any(path.is_symlink() for path in paths):
+        raise OSError(errno.ELOOP, "Desktop folder is a link")
+
+
 def _file_problem(error: OSError) -> str:
     if error.errno == errno.ENOSPC:
         return "The disk is full."
@@ -86,8 +92,7 @@ def reconcile_entries(
         if place in blocked:
             continue
         try:
-            if root.is_symlink():
-                raise OSError(errno.ELOOP, "Desktop folder is a link")
+            _check_entry_folder(root, place)
             present = sorted(root.iterdir())
         except FileNotFoundError:
             continue
@@ -113,6 +118,7 @@ def reconcile_entries(
             continue
         path = entry.path
         try:
+            _check_entry_folder(path.parent, entry.place)
             try:
                 current = path.lstat()
             except FileNotFoundError:

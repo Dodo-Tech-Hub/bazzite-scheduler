@@ -201,3 +201,26 @@ def test_sync_repairs_missing_entries_and_tracks_workflow_edits(
     ).problems
     assert not launcher.exists()
     assert foreign.read_text() == "foreign"
+
+
+def test_sync_refuses_an_entry_folder_with_a_symlinked_parent(tmp_path: Path) -> None:
+    external = tmp_path / "elsewhere"
+    external.mkdir()
+    parent = tmp_path / "nautilus"
+    parent.symlink_to(external, target_is_directory=True)
+    folders = EntryFolders(tmp_path / "dolphin", parent / "scripts", tmp_path / "apps")
+    workflow_id = make_workflow().id
+    entry = Entry(
+        Place.FILES,
+        workflow_id,
+        folders.files / "Resize",
+        0o700,
+        f"#!/bin/sh\n{marker_line(workflow_id)}\n",
+        "Resize",
+    )
+    report = reconcile_entries([entry], folders)
+    assert not report.changes
+    assert report.problems == (
+        SyncProblem(None, Place.FILES, "There is a link where the entry should go."),
+    )
+    assert list(external.iterdir()) == []

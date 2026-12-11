@@ -2,7 +2,9 @@ from pathlib import Path
 
 import pytest
 
+from bazzite_scheduler.engine.events import Event
 from bazzite_scheduler.engine.hooks import RUN, Fail
+from bazzite_scheduler.engine.launch import RunOutcome
 from bazzite_scheduler.engine.model import (
     NO_ITEMS,
     ItemList,
@@ -64,3 +66,10 @@ def test_quick_action_input(
             assert result.message == "Nothing was selected."
         elif selection in (["relative"], ["missing"]):
             assert result.message.endswith("works only on files on this computer.")
+
+
+def test_desktop_hook_does_not_schedule_another_run() -> None:
+    workflow = make_workflow(type=WorkflowType.QUICK_ACTION)
+    hooks = DesktopInputHooks(lambda _: "")
+    hooks.on_event(Event("run", START))
+    assert not hooks.after_run(workflow, RunOutcome(None, None, 0))
