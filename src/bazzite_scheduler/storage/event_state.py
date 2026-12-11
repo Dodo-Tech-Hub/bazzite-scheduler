@@ -48,6 +48,7 @@ class PendingEvent:
     variables: Mapping[str, str]
     items: ItemList
     fired: datetime
+    fingerprint: str
 
 
 def _read(path: Path, limit: int) -> bytes:
@@ -102,6 +103,7 @@ def _pending(data: dict[str, Any]) -> PendingEvent:
         "variables",
         "items",
         "fired",
+        "fingerprint",
     }:
         raise ValueError("Invalid pending event fields.")
     workflow_id = data["workflow_id"]
@@ -110,6 +112,11 @@ def _pending(data: dict[str, Any]) -> PendingEvent:
     index = data["event_index"]
     if type(index) is not int or not 0 <= index < 10:
         raise ValueError("Invalid event index.")
+    fingerprint = data["fingerprint"]
+    if not isinstance(fingerprint, str) or not re.fullmatch(
+        r"[0-9a-f]{64}", fingerprint
+    ):
+        raise ValueError("Invalid event fingerprint.")
     label = data["label"]
     if not label or not _safe_text(label, 128):
         raise ValueError("Invalid event label.")
@@ -140,6 +147,7 @@ def _pending(data: dict[str, Any]) -> PendingEvent:
         variables,
         ItemList.of(Kind(kind), values),
         _time(data["fired"]),
+        fingerprint,
     )
 
 
@@ -224,6 +232,7 @@ class EventStateStore:
                 "values": list(event.items.values),
             },
             "fired": format_time(event.fired),
+            "fingerprint": event.fingerprint,
         }
         _pending(data)
         _write_object(self._token_path(token), data)

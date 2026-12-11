@@ -26,6 +26,7 @@ PENDING = PendingEvent(
     {"event_app_name": "Calculator"},
     ItemList.of(Kind.TEXT, ["Calculator"]),
     NOW,
+    "1" * 64,
 )
 
 
@@ -117,3 +118,14 @@ def test_cleanup_removes_only_stale_pending_event_files(tmp_path: Path) -> None:
     assert store.read_pending(TOKEN) is None
     assert store.read_pending(fresh) == PENDING
     assert unrelated.exists()
+
+
+def test_pending_without_fingerprint_is_ignored(tmp_path: Path) -> None:
+    store = EventStateStore(tmp_path)
+    store.write_pending(TOKEN, PENDING)
+    path = tmp_path / "events" / "pending" / f"{TOKEN}.json"
+    data = json.loads(path.read_text())
+    del data["fingerprint"]
+    path.write_text(json.dumps(data))
+
+    assert store.consume_pending(TOKEN, WORKFLOW) is None

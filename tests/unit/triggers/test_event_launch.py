@@ -39,7 +39,9 @@ def test_event_details_stay_in_a_private_file(
     state = EventStateStore(tmp_path)
     name = 'a name; "quoted"\n' + "x" * 64
     items = ItemList.of(Kind.TEXT, [name])
-    occurrence = Occurrence(WORKFLOW, 0, name, {"event_app_name": name}, items)
+    occurrence = Occurrence(
+        WORKFLOW, 0, name, {"event_app_name": name}, items, "1" * 64
+    )
     monkeypatch.setattr(
         "bazzite_scheduler.triggers.event_watch.secrets.token_hex", lambda _: TOKEN
     )
@@ -50,6 +52,7 @@ def test_event_details_stay_in_a_private_file(
         assert pending is not None
         assert pending.workflow_id == WORKFLOW
         assert pending.event_index == 0
+        assert pending.fingerprint == occurrence.fingerprint
         assert pending.fired == NOW
         cleaned = name.replace("\n", "")[:64]
         assert pending.label == cleaned
@@ -70,7 +73,9 @@ def test_invalid_launch_identifiers_are_refused(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, workflow_id: str, token: str
 ) -> None:
     state = EventStateStore(tmp_path)
-    occurrence = Occurrence(workflow_id, 0, "Wake from sleep", {}, ItemList.empty())
+    occurrence = Occurrence(
+        workflow_id, 0, "Wake from sleep", {}, ItemList.empty(), "1" * 64
+    )
     monkeypatch.setattr(
         "bazzite_scheduler.triggers.event_watch.secrets.token_hex", lambda _: token
     )
@@ -88,7 +93,9 @@ def test_failed_launch_cleans_up_the_pending_file(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     state = EventStateStore(tmp_path)
-    occurrence = Occurrence(WORKFLOW, 0, "Wake from sleep", {}, ItemList.empty())
+    occurrence = Occurrence(
+        WORKFLOW, 0, "Wake from sleep", {}, ItemList.empty(), "1" * 64
+    )
     monkeypatch.setattr(
         "bazzite_scheduler.triggers.event_watch.secrets.token_hex", lambda _: TOKEN
     )

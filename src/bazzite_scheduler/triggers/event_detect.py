@@ -1,9 +1,7 @@
 """Pure Event edge detection using the readings of each watcher tick."""
 
-import hashlib
-import json
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Literal
 
@@ -13,6 +11,7 @@ from bazzite_scheduler.triggers.event_model import (
     DriveRef,
     EventKind,
     EventSpec,
+    event_fingerprint,
     event_label,
     parse_event_settings,
 )
@@ -41,7 +40,8 @@ class Occurrence:
     event_index: int
     label: str
     variables: Mapping[str, str]
-    items: ItemList = NO_ITEMS
+    items: ItemList
+    fingerprint: str
 
 
 type ArmState = Mapping[str, bool]
@@ -288,11 +288,6 @@ def _observe(
     return None, True
 
 
-def _arm_key(workflow_id: str, index: int, event: EventSpec) -> str:
-    settings = json.dumps(asdict(event), sort_keys=True).encode("utf-8")
-    return f"{workflow_id}/{index}/{hashlib.sha256(settings).hexdigest()}"
-
-
 def step(
     prev: Readings | None, cur: Readings, watched: Sequence[Workflow], armed: ArmState
 ) -> tuple[list[Occurrence], ArmState]:
@@ -311,12 +306,18 @@ def step(
                 and event.kind not in _SESSION_KINDS
             ):
                 continue
-            key = _arm_key(workflow.id, index, event)
+            fingerprint = event_fingerprint(event)
+            key = f"{workflow.id}/{index}/{fingerprint}"
             match, next_armed[key] = _observe(event, prev, cur, armed.get(key))
             if match is not None and not chosen:
                 occurrences.append(
                     Occurrence(
-                        workflow.id, index, match.label, match.variables, match.items
+                        workflow.id,
+                        index,
+                        match.label,
+                        match.variables,
+                        match.items,
+                        fingerprint,
                     )
                 )
                 chosen = True

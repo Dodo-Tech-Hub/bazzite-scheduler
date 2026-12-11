@@ -1,5 +1,7 @@
 """Spec 007 EventSettings, Event, Condition, and shared automatic trigger options."""
 
+import hashlib
+import json
 from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from datetime import time
@@ -118,6 +120,11 @@ class EventSpec:
     network: str | None = None
     drive: DriveRef | None = None
     device: DeviceRef | None = None
+
+
+def event_fingerprint(event: EventSpec) -> str:
+    settings = json.dumps(asdict(event), sort_keys=True).encode("utf-8")
+    return hashlib.sha256(settings).hexdigest()
 
 
 @dataclass(frozen=True)

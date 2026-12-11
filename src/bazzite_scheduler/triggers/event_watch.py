@@ -79,6 +79,7 @@ def launch_run(
             {name: _clean_text(value) for name, value in occurrence.variables.items()},
             items,
             fired,
+            occurrence.fingerprint,
         ),
     )
     command = bridge.HostCommand(

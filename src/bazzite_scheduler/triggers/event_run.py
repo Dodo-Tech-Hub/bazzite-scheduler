@@ -14,7 +14,10 @@ from bazzite_scheduler.triggers.automatic import (
     notify_run_started,
     pre_run,
 )
-from bazzite_scheduler.triggers.event_model import parse_event_settings
+from bazzite_scheduler.triggers.event_model import (
+    event_fingerprint,
+    parse_event_settings,
+)
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 
 
@@ -48,6 +51,10 @@ class EventRunHooks:
         settings = parse_event_settings(raw)
         if pending.event_index >= len(settings.events):
             return Quiet(f"event {self.token} was not found; nothing to do.")
+        if pending.fingerprint != event_fingerprint(
+            settings.events[pending.event_index]
+        ):
+            return Quiet(f"event {self.token} changed; nothing to do.")
         line = f"Event: {pending.label}"
         if decision := pre_run(
             workflow,

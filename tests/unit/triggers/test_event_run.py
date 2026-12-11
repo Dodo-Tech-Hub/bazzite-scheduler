@@ -21,12 +21,18 @@ from bazzite_scheduler.engine.model import (
 from bazzite_scheduler.storage.event_state import EventStateStore, PendingEvent
 from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers import event_run
+from bazzite_scheduler.triggers.event_model import (
+    EventKind,
+    EventSpec,
+    event_fingerprint,
+)
 from tests.unit.builders import make_record
 
 FIXTURE = Path("tests/fixtures/workflows/v1/event_battery.json")
 TOKEN = "53" * 16
 NOW = datetime(2026, 12, 10, tzinfo=UTC)
 LABEL = "Battery falls below 20%"
+FINGERPRINT = event_fingerprint(EventSpec(EventKind.BATTERY_BELOW, percent=20))
 INPUT = ItemList.of(Kind.TEXT, ["input"])
 
 
@@ -37,7 +43,7 @@ def test_tokens_for_other_workflows_are_not_claimed(tmp_path: Path) -> None:
     assert isinstance(hooks.before_start(workflow, NO_ITEMS, NOW), Quiet)
 
     foreign = PendingEvent(
-        "00700000-0000-4000-8000-000000000999", 0, LABEL, {}, INPUT, NOW
+        "00700000-0000-4000-8000-000000000999", 0, LABEL, {}, INPUT, NOW, FINGERPRINT
     )
     state.write_pending(TOKEN, foreign)
     assert isinstance(hooks.before_start(workflow, NO_ITEMS, NOW), Quiet)
@@ -59,7 +65,15 @@ def test_event_token_supplies_inputs_and_cooldown_starts_with_the_run(
     state = EventStateStore(tmp_path)
     state.write_pending(
         TOKEN,
-        PendingEvent(workflow.id, 0, LABEL, {"event_battery_level": "19"}, INPUT, NOW),
+        PendingEvent(
+            workflow.id,
+            0,
+            LABEL,
+            {"event_battery_level": "19"},
+            INPUT,
+            NOW,
+            FINGERPRINT,
+        ),
     )
     hooks = event_run.EventRunHooks(TOKEN, state)
     assert hooks.before_start(workflow, NO_ITEMS, NOW) == RunWith(
@@ -77,7 +91,9 @@ def test_event_token_supplies_inputs_and_cooldown_starts_with_the_run(
 def test_a_converted_workflow_cannot_run_the_pending_event(tmp_path: Path) -> None:
     workflow = WorkflowStore().load_path(FIXTURE)
     state = EventStateStore(tmp_path)
-    state.write_pending(TOKEN, PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW))
+    state.write_pending(
+        TOKEN, PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW, FINGERPRINT)
+    )
 
     decision = event_run.EventRunHooks(TOKEN, state).before_start(
         replace(workflow, type=WorkflowType.MANUAL), NO_ITEMS, NOW
@@ -107,3 +123,33 @@ def test_failure_notification_respects_trigger_setting(
     )
     assert hooks.after_run(silent, RunOutcome(failure, None, 1)) is False
     assert calls == ["notification"]
+
+
+@pytest.mark.parametrize(
+    "events",
+    [
+        [{"kind": "battery_below", "percent": 30}],
+        [
+            {"kind": "battery_below", "percent": 30},
+            {"kind": "battery_below", "percent": 20},
+        ],
+    ],
+)
+def test_a_saved_event_edit_invalidates_the_pending_occurrence(
+    tmp_path: Path, events: list[dict[str, str | int]]
+) -> None:
+    workflow = WorkflowStore().load_path(FIXTURE)
+    state = EventStateStore(tmp_path)
+    state.write_pending(
+        TOKEN, PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW, FINGERPRINT)
+    )
+    extra = dict(workflow.trigger.extra)
+    extra["event"] = {**extra["event"], "events": events}
+    edited = replace(workflow, trigger=replace(workflow.trigger, extra=extra))
+
+    decision = event_run.EventRunHooks(TOKEN, state).before_start(edited, NO_ITEMS, NOW)
+
+    assert isinstance(decision, Quiet)
+    assert f"event {TOKEN} changed" in decision.message
+    assert state.read_pending(TOKEN) is None
+    assert state.read_run(workflow.id).last_start is None

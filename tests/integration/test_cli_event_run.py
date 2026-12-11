@@ -7,6 +7,11 @@ from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind
 from bazzite_scheduler.storage.active import RunLock
 from bazzite_scheduler.storage.event_state import EventStateStore, PendingEvent
 from bazzite_scheduler.storage.runs import RunRecordStore
+from bazzite_scheduler.triggers.event_model import (
+    EventKind,
+    EventSpec,
+    event_fingerprint,
+)
 from tests.integration.support import FIXTURES, install_data, run_cli
 
 TOKEN = "25" * 16
@@ -25,7 +30,15 @@ def _pending(workflow_id: str, *, items: ItemList = NO_ITEMS) -> EventStateStore
     store = EventStateStore()
     store.write_pending(
         TOKEN,
-        PendingEvent(workflow_id, 0, LABEL, {}, items, datetime.now(UTC)),
+        PendingEvent(
+            workflow_id,
+            0,
+            LABEL,
+            {},
+            items,
+            datetime.now(UTC),
+            event_fingerprint(EventSpec(EventKind.NETWORK_CONNECTED)),
+        ),
     )
     return store
 
