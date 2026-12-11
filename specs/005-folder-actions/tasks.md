@@ -77,7 +77,7 @@ description: "Task list for Folder Actions (005)"
 - [x] T030 Register `TYPE_RULES[WorkflowType.FOLDER_ACTION] = TypeRules(check=folder_issues, review_line=...)` in `src/bazzite_scheduler/triggers/__init__.py`.
 - [x] T031 Add the pure state computation (first match wins, texts per FR-022 and FR-027) to `src/bazzite_scheduler/ui/model/folder_header.py` with no `gi` import.
 - [x] T032 Extend `src/bazzite_scheduler/storage/unit_files.py` so the owned-name pattern accepts `.path` and owned symlinks are also found in `paths.target.wants/` (no change if 004 already did it, then the tests only confirm).
-- [ ] T033 [P] Register the pytest markers `bazzite` and `removable_drive` in `pyproject.toml` under `[tool.pytest.ini_options]`.
+- [x] T033 [P] Register the pytest markers `bazzite` and `removable_drive` in `pyproject.toml` under `[tool.pytest.ini_options]`.
 - [ ] T034 Add `tests/bazzite/conftest.py` that skips every `bazzite` test unless `BS_BAZZITE=1`, skips `removable_drive` tests unless `BS_USB_FOLDER` names a folder on a removable drive, and offers helpers for `BS` (`flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`), a `~/bs-test` folder with cleanup (`BS schedules remove-all --yes`), a Folder Action workflow builder whose action appends its input paths to `~/bs-test/out.txt` (001 Run Test Command or 002 Run Shell Script), a `wait_for_runs(n)` poll over run records, and an interactive `pause("...")` prompt for physical steps.
 
 **Checkpoint**: Pure rules, store, type rules, fixtures, and the harness exist; the foundational tests pass.
@@ -287,9 +287,9 @@ description: "Task list for Folder Actions (005)"
 
 ### Tests for User Story 7 (write first, see them fail)
 
-- [ ] T115 [P] [US7] Write unit tests in `tests/unit/triggers/test_unit_sync_folder_untrusted.py` showing an untrusted Folder Action never gets units, Repair keeps it off, and a confirmed review leaves the switch off (state Paused) (FR-026).
-- [ ] T116 [P] [US7] Write a unit test in `tests/unit/storage/test_import_folder_action.py` showing `import_bytes` of the Folder Action fixture gives `trust` untrusted and `trigger.enabled` false and calls no `sync_all` (FR-026).
-- [ ] T117 [P] [US7] Write a unit test in `tests/unit/test_review_folder_action.py` showing `review_summary` with `TYPE_RULES` contains the line "Runs when files are added to <path>" (FR-026).
+- [x] T115 [P] [US7] Write unit tests in `tests/unit/triggers/test_unit_sync_folder_untrusted.py` showing an untrusted Folder Action never gets units, Repair keeps it off, and a confirmed review leaves the switch off (state Paused) (FR-026).
+- [x] T116 [P] [US7] Write a unit test in `tests/unit/triggers/test_unit_sync_folder_untrusted.py` showing `import_bytes` of the Folder Action fixture gives `trust` untrusted and `trigger.enabled` false and calls no `sync_all` (FR-026).
+- [x] T117 [P] [US7] Write a unit test in `tests/unit/triggers/test_unit_sync_folder_untrusted.py` showing `review_summary` with `TYPE_RULES` contains the line "Runs when files are added to <path>" (FR-026).
 - [ ] T118 [P] [US7] Write widget tests in `tests/ui/test_folder_header_import.py` showing an imported Folder Action whose folder is missing shows the path with "Folder not found", asks for a folder, and keeps the switch insensitive until one is chosen (US7 scenario 3, data-model `Folder.path`).
 
 ### Implementation for User Story 7
