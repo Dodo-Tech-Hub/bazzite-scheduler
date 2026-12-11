@@ -309,7 +309,7 @@ description: "Task list for Folder Actions (005)"
 
 **Purpose**: Scale, soak, hardware rows, architecture, permissions, security review, and the final report.
 
-- [ ] T122 [P] Write and run a unit test in `tests/unit/triggers/test_folder_scale.py` for 50,000 names covering load, scan, diff, and save under 1 s on the development machine (SC-006).
+- [x] T122 [P] Write and run a unit test in `tests/unit/triggers/test_folder_scale.py` for 50,000 names covering load, scan, diff, and save under 1 s on the development machine (SC-006).
 - [ ] T123 [Bazzite] Write and run `tests/bazzite/test_folder_scale.py` timing one check of a folder with 50,000 items on the test machine and recording the number, noting that the Steam Deck target of 5 s is not checked there (SC-006).
 - [ ] T124 [Bazzite] [RemovableDrive] Write and run `tests/bazzite/test_folder_soak.py` adding 1,000 items in mixed ways (copy, move, rename, 200-file batches) across 3 reboots and 2 drive unmounts with `pause` prompts, and expecting every item processed exactly once and none while incomplete (SC-003).
 - [ ] T125 [Bazzite] Run quickstart B2 row Gaming Mode on a Bazzite deck image (a file added gives a run with trigger "Folder change"), and write "not checked: no Gaming Mode session on dodolab" in the final report when no deck image is available.
