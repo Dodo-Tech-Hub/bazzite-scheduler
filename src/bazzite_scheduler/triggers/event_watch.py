@@ -1,9 +1,10 @@
 """Hand detected events to independent transient systemd runs."""
 
+import getpass
 import secrets
 import sys
 import unicodedata
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
@@ -35,6 +36,7 @@ from bazzite_scheduler.triggers.event_detect import (
     step,
 )
 from bazzite_scheduler.triggers.event_model import (
+    DriveRef,
     EventKind,
     EventSpec,
     parse_event_settings,
@@ -186,6 +188,7 @@ def cooldown_blocks(
 class _ReadSystem:
     def __init__(self, net: Path = Path("/sys/class/net")) -> None:
         self._net = net
+        self._drives: dict[Path, DriveRef] = {}
         self._idle_plan: tuple[EventSpec, ...] = ()
         self._idle_source = "none"
         self._idle_due: datetime | None = None
@@ -298,6 +301,23 @@ class _ReadSystem:
         self._idle_due = now + timedelta(seconds=delay)
         return self._idle_sample
 
+    def _read_drives(self) -> Mapping[Path, DriveRef] | None:
+        try:
+            mounted = probes.mounted_drives(getpass.getuser())
+            additions = mounted - self._drives.keys()
+            identities = probes.drive_ids() if additions else {}
+        except OSError, bridge.HostError:
+            return None
+        self._drives = {
+            mount: (
+                self._drives[mount]
+                if mount in self._drives
+                else identities.get(mount, DriveRef("", mount.name))
+            )
+            for mount in mounted
+        }
+        return self._drives
+
     def read(
         self, needs: frozenset[str], now: datetime, idle: tuple[EventSpec, ...] = ()
     ) -> Readings:
@@ -318,6 +338,19 @@ class _ReadSystem:
             with suppress(bridge.HostError):
                 apps = probes.running_apps()
         game_id, name = self._read_game() if "game" in needs else (None, None)
+        drives = None
+        if "drives" in needs:
+            drives = self._read_drives()
+        else:
+            self._drives = {}
+        devices = None
+        if "bluetooth" in needs:
+            with suppress(bridge.HostError):
+                devices = {
+                    device.address: device.name
+                    for device in probes.bluetooth_devices()
+                    if device.connected
+                }
         idle_ms, inhibited = self._read_idle(idle, now)
         return Readings(
             power=power_state() if "power" in needs else None,
@@ -328,6 +361,8 @@ class _ReadSystem:
             wifi_name=wifi,
             idle_ms=idle_ms,
             inhibited=inhibited,
+            drives=drives,
+            bt_connected=devices,
         )
 
 

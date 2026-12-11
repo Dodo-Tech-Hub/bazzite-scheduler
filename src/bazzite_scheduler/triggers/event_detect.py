@@ -4,10 +4,13 @@ import hashlib
 import json
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
+from pathlib import Path
 from typing import Literal
 
 from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Workflow
 from bazzite_scheduler.triggers.event_model import (
+    DeviceRef,
+    DriveRef,
     EventKind,
     EventSpec,
     event_label,
@@ -26,6 +29,8 @@ class Readings:
     wifi_name: str | None = None
     idle_ms: int | None = None
     inhibited: bool = False
+    drives: Mapping[Path, DriveRef] | None = None
+    bt_connected: Mapping[str, str] | None = None
     slept: bool = False
     session_start: Literal["desktop", "gaming"] | None = None
 
@@ -145,8 +150,47 @@ def _wifi_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | No
     )
 
 
+def _storage_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    if prev.drives is None or cur.drives is None:
+        return None
+    connected = event.kind is EventKind.STORAGE_CONNECTED
+    source, other = (
+        (cur.drives, prev.drives) if connected else (prev.drives, cur.drives)
+    )
+    for mount in sorted(source):
+        drive = source[mount]
+        if mount in other and drive.uuid == other[mount].uuid:
+            continue
+        if event.drive is not None and event.drive.uuid != drive.uuid:
+            continue
+        name = drive.label or mount.name
+        label = event_label(replace(event, drive=DriveRef(drive.uuid, name)))
+        items = ItemList.of(Kind.FILE, [str(mount)]) if connected else NO_ITEMS
+        return _Match(label, {"event_drive_name": name}, items)
+    return None
+
+
+def _bluetooth_change(event: EventSpec, prev: Readings, cur: Readings) -> _Match | None:
+    if prev.bt_connected is None or cur.bt_connected is None:
+        return None
+    connected = event.kind is EventKind.BLUETOOTH_CONNECTED
+    source, other = (
+        (cur.bt_connected, prev.bt_connected)
+        if connected
+        else (prev.bt_connected, cur.bt_connected)
+    )
+    for address in sorted(source.keys() - other.keys()):
+        if event.device is not None and event.device.address != address:
+            continue
+        name = source[address]
+        label = event_label(replace(event, device=DeviceRef(address, name)))
+        return _Match(label, {"event_device_name": name})
+    return None
+
+
 _CHANGE_RULES: dict[
-    EventKind, tuple[str, Callable[[EventSpec, Readings, Readings], _Match | None]]
+    EventKind,
+    tuple[str, Callable[[EventSpec, Readings, Readings], _Match | None]],
 ] = {
     EventKind.APP_OPENED: ("apps", _app_change),
     EventKind.APP_CLOSED: ("apps", _app_change),
@@ -156,6 +200,10 @@ _CHANGE_RULES: dict[
     EventKind.NETWORK_DISCONNECTED: ("network", _route_change),
     EventKind.WIFI_JOINED: ("wifi", _wifi_change),
     EventKind.WIFI_LEFT: ("wifi", _wifi_change),
+    EventKind.STORAGE_CONNECTED: ("drives", _storage_change),
+    EventKind.STORAGE_REMOVED: ("drives", _storage_change),
+    EventKind.BLUETOOTH_CONNECTED: ("bluetooth", _bluetooth_change),
+    EventKind.BLUETOOTH_DISCONNECTED: ("bluetooth", _bluetooth_change),
 }
 
 

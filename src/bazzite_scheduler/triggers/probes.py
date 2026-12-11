@@ -7,10 +7,13 @@ import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Literal
+from typing import TYPE_CHECKING, Any, Literal
 
 from bazzite_scheduler.host import bridge
 from bazzite_scheduler.triggers.power import power_state
+
+if TYPE_CHECKING:
+    from bazzite_scheduler.triggers.event_model import DriveRef
 
 
 @dataclass(frozen=True)
@@ -331,3 +334,121 @@ def sleep_gap(previous: ClockPair, current: ClockPair) -> float:
         (current.boottime - previous.boottime)
         - (current.monotonic - previous.monotonic),
     )
+
+
+@dataclass(frozen=True)
+class BluetoothDevice:
+    address: str
+    name: str
+    paired: bool
+    connected: bool
+
+
+_DRIVE_UUID = re.compile(r"[A-Za-z0-9-]{1,64}")
+_DEVICE_ADDRESS = re.compile(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}")
+
+
+def mounted_drives(user: str, media: Path = Path("/run/media")) -> frozenset[Path]:
+    if not user or Path(user).name != user or user in {".", ".."}:
+        return frozenset()
+    try:
+        return frozenset(
+            path for path in (media / user).iterdir() if os.path.ismount(path)
+        )
+    except FileNotFoundError:
+        return frozenset()
+
+
+def _json_query(program: str, *args: str) -> dict[str, Any]:
+    result = bridge.run(bridge.HostCommand(program, args, timeout=5))
+    if result.exit_status != 0:
+        raise bridge.HostError(f"{program} returned exit status {result.exit_status}.")
+    try:
+        data = json.loads(result.stdout)
+    except ValueError as error:
+        raise bridge.HostError(f"Could not read the {program} reply.") from error
+    if not isinstance(data, dict):
+        raise bridge.HostError(f"Could not read the {program} reply.")
+    return data
+
+
+def drive_ids() -> dict[Path, DriveRef]:
+    from bazzite_scheduler.triggers.event_model import DriveRef
+
+    devices = _json_query("lsblk", "-J", "-o", "UUID,LABEL,MOUNTPOINTS").get(
+        "blockdevices"
+    )
+    if not isinstance(devices, list):
+        raise bridge.HostError("Could not read the lsblk device list.")
+    pending = list(devices)
+    drives: dict[Path, DriveRef] = {}
+    while pending:
+        entry = pending.pop()
+        if not isinstance(entry, dict):
+            continue
+        children = entry.get("children")
+        if isinstance(children, list):
+            pending.extend(children)
+        uuid, label, mounts = (
+            entry.get("uuid"),
+            entry.get("label"),
+            entry.get("mountpoints"),
+        )
+        if (
+            not isinstance(uuid, str)
+            or not _DRIVE_UUID.fullmatch(uuid)
+            or not isinstance(mounts, list)
+        ):
+            continue
+        drive = DriveRef(uuid, label if isinstance(label, str) else "")
+        for mount in mounts:
+            if isinstance(mount, str) and Path(mount).is_absolute():
+                drives[Path(mount)] = drive
+    return drives
+
+
+def _bluez_property(properties: dict[str, Any], name: str) -> object:
+    variant = properties.get(name)
+    return variant.get("data") if isinstance(variant, dict) else variant
+
+
+def bluetooth_devices() -> list[BluetoothDevice]:
+    data = _json_query(
+        "busctl",
+        "--system",
+        "--json=short",
+        "call",
+        "org.bluez",
+        "/",
+        "org.freedesktop.DBus.ObjectManager",
+        "GetManagedObjects",
+    ).get("data")
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    if not isinstance(data, dict):
+        raise bridge.HostError("Could not read the BlueZ managed objects.")
+    interfaces = [value for value in data.values() if isinstance(value, dict)]
+    if not any("org.bluez.Adapter1" in entry for entry in interfaces):
+        return []
+    devices = []
+    for entry in interfaces:
+        properties = entry.get("org.bluez.Device1")
+        if not isinstance(properties, dict):
+            continue
+        address = _bluez_property(properties, "Address")
+        if not isinstance(address, str) or not _DEVICE_ADDRESS.fullmatch(
+            address.upper()
+        ):
+            continue
+        name = _bluez_property(properties, "Name") or _bluez_property(
+            properties, "Alias"
+        )
+        devices.append(
+            BluetoothDevice(
+                address.upper(),
+                name if isinstance(name, str) and name else address.upper(),
+                _bluez_property(properties, "Paired") is True,
+                _bluez_property(properties, "Connected") is True,
+            )
+        )
+    return devices

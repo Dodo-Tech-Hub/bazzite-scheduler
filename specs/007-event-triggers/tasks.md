@@ -303,15 +303,15 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 ### Tests for User Story 5 (write first, they MUST fail)
 
-- [ ] T130 [P] [US5] Test `mounted_drives` (`os.path.ismount` filter on a fake `/run/media/<user>`), `drive_ids` on the saved `lsblk -J` output, and `bluetooth_devices` on the saved `busctl --json=short` reply (address, name or alias, paired, connected; no `Adapter1` means no adapter) in `tests/unit/triggers/test_probes_devices.py` (research E9).
-- [ ] T131 [P] [US5] Test `step()` for `storage_connected` (one file item, `event_drive_name`), `storage_removed` (UUID from the watcher's own memory, no items), `bluetooth_connected`, and `bluetooth_disconnected` (chosen or Any), in `tests/unit/triggers/test_event_detect_devices.py` (FR-006).
+- [x] T130 [P] [US5] Test `mounted_drives` (`os.path.ismount` filter on a fake `/run/media/<user>`), `drive_ids` on the saved `lsblk -J` output, and `bluetooth_devices` on the saved `busctl --json=short` reply (address, name or alias, paired, connected; no `Adapter1` means no adapter) in `tests/unit/triggers/test_probes_devices.py` (research E9). Tests use simulated replies. The live host reply checks remain open in Phase 2.
+- [x] T131 [P] [US5] Test `step()` for `storage_connected` (one file item, `event_drive_name`), `storage_removed` (UUID from the watcher's own memory, no items), `bluetooth_connected`, and `bluetooth_disconnected` (chosen or Any), in `tests/unit/triggers/test_event_detect_devices.py` (FR-006).
 - [ ] T132 [P] [US5] Test the devices part of the event form view-model (drive and device pickers with "Any", chosen drives kept in the list, "Not found on this computer" note, "This computer has no Bluetooth adapter") in `tests/unit/ui_model/test_event_form_devices.py`.
 - [ ] T133 [P] [US5] [Bazzite] [RemovableDrive] Test on the host that inserting and removing a USB stick gives one run each, with the mount folder as input on insert, in `tests/bazzite/test_us5_storage.py`.
 
 ### Implementation for User Story 5
 
-- [ ] T134 [US5] Implement `mounted_drives`, `drive_ids`, and `bluetooth_devices` in `src/bazzite_scheduler/triggers/probes.py` (one `lsblk` call per new mount, one `busctl` call per tick only while a Bluetooth event is watched).
-- [ ] T135 [US5] Add the four device rules, the remembered mount-to-UUID map, and the items and variables to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.storage_connected`, `Event.storage_removed`, `Event.bluetooth_connected`, and `Event.bluetooth_disconnected`.
+- [x] T134 [US5] Implement `mounted_drives`, `drive_ids`, and `bluetooth_devices` in `src/bazzite_scheduler/triggers/probes.py` (one `lsblk` call per new mount, one `busctl` call per tick only while a Bluetooth event is watched).
+- [x] T135 [US5] Add the four device rules, the remembered mount-to-UUID map, and the items and variables to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.storage_connected`, `Event.storage_removed`, `Event.bluetooth_connected`, and `Event.bluetooth_disconnected`.
 - [ ] T136 [US5] Add the drive and Bluetooth device pickers to `src/bazzite_scheduler/ui/event_pickers.py` and their rows to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
 - [ ] T137 [US5] [Bazzite] [RemovableDrive] Run quickstart B2 row US5 storage (connected Any, removed that stick) and record the result in a note at the end of this phase; leave open without a USB stick.
 - [ ] T138 [US5] [Bazzite] [Hardware] Run quickstart B2 row US5 Bluetooth (connected and disconnected with `${event_device_name}`) and record the result; without a Bluetooth adapter leave open and report "not run".
