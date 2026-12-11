@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
 
 from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType, is_uuid
+from bazzite_scheduler.storage.owned_files import marker_line
 from bazzite_scheduler.storage.paths import host_data_home
 from bazzite_scheduler.triggers import SyncProblem
 
@@ -104,11 +105,15 @@ def kind_label(kind: str) -> str:
 
 
 def desktop_string(value: str) -> str:
-    clean = "".join(
-        char for char in value if ord(char) >= 32 and not 127 <= ord(char) <= 159
-    )
+    clean = _strip_controls(value)
     body = clean.lstrip(" ")
     return r"\s" * (len(clean) - len(body)) + body.replace("\\", r"\\")
+
+
+def _strip_controls(value: str) -> str:
+    return "".join(
+        char for char in value if ord(char) >= 32 and not 127 <= ord(char) <= 159
+    )
 
 
 def icon_value(workflow_id: str, icon: str, icons_dir: Path) -> str:
@@ -120,7 +125,6 @@ def icon_value(workflow_id: str, icon: str, icons_dir: Path) -> str:
 
 
 Renderer = Callable[[Workflow, DesktopSettings, EntryFolders, Path], Entry]
-RENDERERS: dict[Place, Renderer] = {}
 _QUICK_ACTION_PLACES = {
     "dolphin_and_files": (Place.DOLPHIN, Place.FILES),
     "dolphin": (Place.DOLPHIN,),
@@ -132,6 +136,7 @@ def desired_entries(
     workflows: Sequence[Workflow], folders: EntryFolders, icons_dir: Path
 ) -> tuple[list[Entry], list[SyncProblem]]:
     entries: list[Entry] = []
+    used_names: set[str] = set()
     problems: list[SyncProblem] = []
     for workflow in sorted(
         workflows, key=lambda workflow: (workflow.created, workflow.id)
@@ -159,5 +164,125 @@ def desired_entries(
                 continue
             renderer = RENDERERS.get(place)
             if renderer is not None:
-                entries.append(renderer(workflow, settings, folders, icons_dir))
+                entry = renderer(workflow, settings, folders, icons_dir)
+                if place is Place.FILES:
+                    name = entry.menu_name
+                    index = 2
+                    while name in used_names:
+                        name = f"{entry.menu_name} ({index})"
+                        index += 1
+                    used_names.add(name)
+                    entry = replace(entry, menu_name=name, path=folders.files / name)
+                entries.append(entry)
     return entries, problems
+
+
+def clean_script_name(value: str) -> str:
+    cleaned = _strip_controls(value).replace("/", "-").strip().lstrip(".").rstrip("~")
+    clipped = cleaned[:100].encode("utf-8")[:200].decode("utf-8", errors="ignore")
+    return clipped.strip().lstrip(".").rstrip("~").strip() or "Workflow"
+
+
+def _display_name(workflow: Workflow) -> str:
+    return _strip_controls(workflow.name).strip()[:100] or "Workflow"
+
+
+def _desktop_path(folder: Path, workflow_id: str) -> Path:
+    if not is_uuid(workflow_id):
+        raise ValueError("Invalid workflow ID.")
+    return folder / f"bazzite-scheduler-{workflow_id}.desktop"
+
+
+def render_dolphin(
+    workflow: Workflow,
+    settings: DesktopSettings,
+    folders: EntryFolders,
+    icons_dir: Path,
+) -> Entry:
+    path = _desktop_path(folders.dolphin, workflow.id)
+    mime = KINDS[settings.kind].dolphin_mime
+    if mime is None:
+        raise ValueError("Choose what the Quick Action receives.")
+    name = _display_name(workflow)
+    icon = desktop_string(icon_value(workflow.id, settings.icon, icons_dir))
+    content = (
+        f"{marker_line(workflow.id)}\n"
+        "[Desktop Entry]\n"
+        "Type=Service\n"
+        "X-KDE-ServiceTypes=KonqPopupMenu/Plugin\n"
+        f"MimeType={mime}\n"
+        "X-KDE-Protocols=file\n"
+        "Actions=run\n\n"
+        "[Desktop Action run]\n"
+        f"Name={desktop_string(name)}\n"
+        f"Icon={icon}\n"
+        f"Exec=flatpak run --command=bazzite-scheduler {APP_ID} run --trigger "
+        f'"Quick Action (Dolphin)" {workflow.id} -- %F\n'
+    )
+    return Entry(Place.DOLPHIN, workflow.id, path, 0o700, content, name)
+
+
+def render_launcher(
+    workflow: Workflow,
+    settings: DesktopSettings,
+    folders: EntryFolders,
+    icons_dir: Path,
+) -> Entry:
+    path = _desktop_path(folders.launcher, workflow.id)
+    name = _display_name(workflow)
+    icon = desktop_string(icon_value(workflow.id, settings.icon, icons_dir))
+    mime = KINDS[settings.kind].launcher_mime
+    command = f"flatpak run --command=bazzite-scheduler {APP_ID} run --trigger Application {workflow.id}"
+    if mime is not None:
+        command += f" -- %F\nMimeType={mime}"
+    content = (
+        f"{marker_line(workflow.id)}\n"
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        f"Name={desktop_string(name)}\n"
+        "Comment=Workflow made with Bazzite Scheduler\n"
+        f"Icon={icon}\n"
+        f"Exec={command}\n"
+        "Categories=Utility;\n"
+        "Terminal=false\n"
+        "StartupNotify=false\n"
+    )
+    return Entry(Place.LAUNCHER, workflow.id, path, 0o600, content, name)
+
+
+_FILES_SCRIPT_BODY = r"""if [ "$#" -eq 0 ] && [ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]; then
+    printf '%s\n' '{"id": "not-local", "title": "Bazzite Scheduler", "body": "Quick Actions work only on files on this computer."}' |
+        flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
+    exit 0
+fi
+for arg do
+    case $arg in
+        /*) ;;
+        *) arg=$PWD/$arg ;;
+    esac
+    set -- "$@" "$arg"
+    shift
+done
+exec flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger "Quick Action (Files)" {workflow_id} -- "$@"
+"""
+
+
+def render_files(
+    workflow: Workflow,
+    _settings: DesktopSettings,
+    folders: EntryFolders,
+    _icons_dir: Path,
+) -> Entry:
+    if not is_uuid(workflow.id):
+        raise ValueError("Invalid workflow ID.")
+    name = clean_script_name(workflow.name)
+    body = _FILES_SCRIPT_BODY.replace("{workflow_id}", workflow.id)
+    content = f"#!/bin/sh\n{marker_line(workflow.id)}\n{body}"
+    return Entry(Place.FILES, workflow.id, folders.files / name, 0o700, content, name)
+
+
+RENDERERS: dict[Place, Renderer] = {
+    Place.DOLPHIN: render_dolphin,
+    Place.FILES: render_files,
+    Place.LAUNCHER: render_launcher,
+}

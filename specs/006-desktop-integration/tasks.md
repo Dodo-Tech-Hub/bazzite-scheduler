@@ -90,8 +90,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T030 [P] [US1] Unit test the Dolphin template in `tests/unit/triggers/test_desktop_render_dolphin.py`: output equals `contracts/dolphin-service-menu.md` for every kind except `nothing`, marker on line 1, mode 0o700, path `bazzite-scheduler-<id>.desktop`, `Name` and `Icon` escaped (`data-model.md` `Desktop entry.content`, `Desktop entry.menu_name`).
-- [ ] T031 [P] [US1] Unit test the Files script template in `tests/unit/triggers/test_desktop_render_files_script.py`: output equals `contracts/files-script.md` with the marker on line 2, mode 0o700, the menu name only in the file name and never in the content (`data-model.md` `Desktop entry.content`, `Desktop entry.path`).
+- [x] T030 [P] [US1] Unit test the Dolphin template in `tests/unit/triggers/test_desktop_render.py`: output equals `contracts/dolphin-service-menu.md` for every kind except `nothing`, marker on line 1, mode 0o700, path `bazzite-scheduler-<id>.desktop`, `Name` and `Icon` escaped (`data-model.md` `Desktop entry.content`, `Desktop entry.menu_name`).
+- [x] T031 [P] [US1] Unit test the Files script template in `tests/unit/triggers/test_desktop_render.py`: output equals `contracts/files-script.md` with the marker on line 2, mode 0o700, the menu name only in the file name and never in the content (`data-model.md` `Desktop entry.content`, `Desktop entry.path`).
 - [ ] T032 [P] [US1] Unit test `clean_script_name` and duplicate numbering in `tests/unit/triggers/test_desktop_names.py`: control characters removed, `/` replaced, leading `.` and trailing `~` removed, cut to 100 characters and 200 bytes, empty becomes `Workflow`, right-to-left text and emoji kept, ` (2)` suffix in creation order then id and stable across calls (`data-model.md` `Desktop entry.menu_name`).
 - [ ] T033 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_exec_dolphin.py` that the Dolphin `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over every name of `hostile_names.py` gives the exact argument list of the contract, one argument per name after `--`, and that a workflow id that is not a UUID is refused (FR-050, FR-051, SC-003).
 - [ ] T034 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_script_hostile.py` that the rendered Files script run with `sh`, the fake `flatpak` first in `PATH`, a working folder with a hostile name, every name of `hostile_names.py` and a 1,000-name selection gives every name once, unchanged, absolute, in order, after `--` (FR-050, SC-003, SC-007).
@@ -106,8 +106,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 ### Implementation
 
 - [ ] T042 Add `clean_script_name` and unique menu names with the ` (n)` suffix to `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-053, edge cases; `data-model.md` `Desktop entry.menu_name`).
-- [ ] T043 Add the Dolphin renderer (template, mode 0o700, ID-based path, `Name` and `Icon` escaping) and register it for `Place.DOLPHIN` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-010, FR-015, FR-016; `data-model.md` `Desktop entry.content`).
-- [ ] T044 Add the Files script renderer (constant template with marker on line 2, mode 0o700, cleaned menu name as file name) and register it for `Place.FILES` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-011, FR-050; `data-model.md` `Desktop entry.path`).
+- [x] T043 Add the Dolphin renderer (template, mode 0o700, ID-based path, `Name` and `Icon` escaping) and register it for `Place.DOLPHIN` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-010, FR-015, FR-016; `data-model.md` `Desktop entry.content`).
+- [x] T044 Add the Files script renderer (constant template with marker on line 2, mode 0o700, cleaned menu name as file name) and register it for `Place.FILES` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-011, FR-050; `data-model.md` `Desktop entry.path`).
 - [ ] T045 Add `install_custom_icon(workflow_id, data, suffix)` with the 1 MiB and PNG or SVG rule to `src/bazzite_scheduler/triggers/desktop_sync.py` (`data-model.md` `Custom icon.Path`, `Custom icon.Source`).
 - [ ] T046 Add `DESKTOP_TRIGGERS`, `QUICK_ACTION_TRIGGERS`, `InputRefusal`, and `check_input(workflow, items, content_type)` to `src/bazzite_scheduler/triggers/desktop_input.py` (FR-032, FR-033; `data-model.md` `Input refusal.Reason`).
 - [ ] T047 Add `DesktopInputHooks` implementing 001's `TriggerHooks` (`before_start` returns `Fail`, `on_event` no-op, `after_run` False) to `src/bazzite_scheduler/triggers/desktop_input.py`.
@@ -182,14 +182,14 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 ### Tests (write first, they MUST fail before implementation)
 
 - [ ] T083 [P] [US3] Unit test both launcher templates in `tests/unit/triggers/test_desktop_render_launcher.py`: output equals `contracts/launcher-entry.md` for all 9 kinds, kind `nothing` has no `MimeType`, no `--`, and no `%F`, mode 0o600, marker on line 1, and `desktop-file-validate` passes when the tool is present (`data-model.md` `Desktop entry.content`, `Desktop entry.mode`).
-- [ ] T084 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_launcher_identity.py` that the launcher file name and `Exec` stay identical after a rename and contain no workflow name (FR-016, US3.5; `data-model.md` `Desktop entry.path`).
+- [x] T084 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_render.py` that the launcher file name and `Exec` stay identical after a rename and contain no workflow name (FR-016, US3.5; `data-model.md` `Desktop entry.path`).
 - [ ] T085 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_exec_launcher.py` that the launcher `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over `hostile_names.py` gives the exact argument list with `Application` as trigger (FR-050, SC-003).
 - [ ] T086 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_refresh.py`, with a fake host bridge, that `sync` runs `update-desktop-database -q <applications folder>` only when that folder changed, ignores a failure with a logged warning, and starts nothing for service menu and script changes (FR-018, research D6).
 - [ ] T087 [P] [US3] Unit test the Application header model in `tests/unit/ui_model/test_desktop_header_application.py`: the sentence "Application receives [kind] opened with it or dropped on it", all 9 kind options including `nothing`, and the launcher name (`data-model.md` `Desktop settings.kind`; FR-003, FR-004).
 
 ### Implementation
 
-- [ ] T088 Add the launcher renderer (both templates, mode 0o600, ID-based path) and register it for `Place.LAUNCHER` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-012, FR-015, FR-016; `data-model.md` `Desktop entry.content`, `Desktop entry.path`).
+- [x] T088 Add the launcher renderer (both templates, mode 0o600, ID-based path) and register it for `Place.LAUNCHER` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-012, FR-015, FR-016; `data-model.md` `Desktop entry.content`, `Desktop entry.path`).
 - [ ] T089 Run `update-desktop-database -q` on the applications folder through `host.bridge` after a change there, best effort, in `src/bazzite_scheduler/triggers/desktop_sync.py` (FR-018, research D6).
 - [ ] T090 Extend the header view-model with the Application sentence and options in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-003, FR-004).
 - [ ] T091 Add the `APPLICATION` `TypeSupport` (tile text, header factory with kind dropdown including `nothing`, icon chooser, progress switch) to `src/bazzite_scheduler/ui/application_type.py` (FR-001, FR-003).
