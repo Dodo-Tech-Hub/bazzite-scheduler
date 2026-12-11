@@ -98,8 +98,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [ ] T035 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_script_special.py` that the script with no arguments and `NAUTILUS_SCRIPT_SELECTED_URIS=sftp://h/x` starts no run and calls the fake `flatpak` with `notify` and the constant JSON on stdin, and that no arguments and no URIs start a run with no items (FR-033).
 - [x] T036 [P] [US1] Unit test `check_input` in `tests/unit/triggers/test_desktop_input.py`: no items gives `nothing_selected`, a relative path, a missing path, a PDF for `images`, and a folder for `files` give `input_not_accepted` with the messages of the data model, a valid selection and 1,000 items give `None`, content types come from an injected dictionary (`data-model.md` `Input refusal.Reason`; FR-032).
 - [ ] T037 [P] [US1] Unit test `DesktopInputHooks` in `tests/unit/triggers/test_desktop_input_hooks.py`: `before_start` returns `Fail(reason, message)` or `RUN`, `on_event` does nothing, `after_run` returns False, and `QUICK_ACTION_TRIGGERS` excludes `Application` (001 research R20).
-- [ ] T038 [P] [US1] Unit test the Quick Action header model in `tests/unit/ui_model/test_desktop_header_quick_action.py`: the one-sentence text "Workflow receives [kind] in [Dolphin and Files | Dolphin | Files]", kind options without `nothing`, the menu name including a duplicate suffix, and a blank name message (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`, `Desktop entry.menu_name`; FR-002, FR-004, FR-053).
-- [ ] T039 [P] [US1] Unit test the header notes in `tests/unit/ui_model/test_desktop_header_notes.py`: the Files note when Files is selected and the kind is not `files_and_folders`, the help text that Linux has no menu for selected text, and the note that Files shows no icons for scripts (FR-006, FR-007, FR-008).
+- [x] T038 [P] [US1] Unit test the Quick Action header model in `tests/unit/ui_model/test_desktop_header.py`: the one-sentence text "Workflow receives [kind] in [Dolphin and Files | Dolphin | Files]", kind options without `nothing`, the menu name including a duplicate suffix, and a blank name message (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`, `Desktop entry.menu_name`; FR-002, FR-004, FR-053).
+- [x] T039 [P] [US1] Unit test the header notes in `tests/unit/ui_model/test_desktop_header.py`: the Files note when Files is selected and the kind is not `files_and_folders`, the help text that Linux has no menu for selected text, and the note that Files shows no icons for scripts (FR-006, FR-007, FR-008).
 - [ ] T040 [P] [US1] Unit test `install_custom_icon` in `tests/unit/triggers/test_desktop_icon_install.py`: PNG and SVG bytes up to 1 MiB are copied to `icons/<workflow-id>.png|.svg` with mode 0600, a larger or other-format file is refused, a new pick replaces the old file including one with the other extension (`data-model.md` `Custom icon.Path`, `Custom icon.Source`; FR-007).
 - [ ] T041 [P] [US1] Integration test in `tests/integration/test_cli_desktop_trigger.py` that `run --trigger "Quick Action (Files)"`, `"Quick Action (Dolphin)"`, and `Application` call `ui.desktop_run.run_from_desktop` with the paths after `--` unchanged, and any other trigger does not (001 cli.md run rules).
 
@@ -112,11 +112,11 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T046 Add `DESKTOP_TRIGGERS`, `QUICK_ACTION_TRIGGERS`, `InputRefusal`, and `check_input(workflow, items, content_type)` to `src/bazzite_scheduler/triggers/desktop_input.py` (FR-032, FR-033; `data-model.md` `Input refusal.Reason`).
 - [x] T047 Add `DesktopInputHooks` implementing 001's `TriggerHooks` (`before_start` returns `Fail`, `on_event` no-op, `after_run` False) to `src/bazzite_scheduler/triggers/desktop_input.py`.
 - [x] T048 Add `run_from_desktop(args)` to `src/bazzite_scheduler/ui/desktop_run.py`: a `Gio.Application` with the app id and `NON_UNIQUE`, `engine.launch.start_run` in a worker thread with `DesktopInputHooks` for Quick Action triggers only, a `Gio.File.query_info` content-type function, and the 001 exit code, taking the `RunArgs` that `cli.main` passes, which no 001 contract defines (FR-034, FR-039; research D8; see Notes).
-- [ ] T049 Add the header view-model (sentence, kind and file manager options, menu name from `desired_entries`, notes, blank-name message) to `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-002, FR-006, FR-007, FR-008).
+- [x] T049 Add the header view-model (sentence, kind and file manager options, menu name from `desired_entries`, notes, blank-name message) to `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-002, FR-006, FR-007, FR-008).
 - [ ] T050 Add the shared header controls (kind dropdown, file manager chips, Show progress window switch) that write `trigger.desktop` through 003's document edits to `src/bazzite_scheduler/ui/desktop_header_parts.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`, `Desktop settings.show_progress_window`; FR-038).
 - [ ] T051 Add the icon chooser (app default, the themed list of `data-model.md` `Desktop settings.icon`, and an image picked with the file chooser portal whose bytes go to `install_custom_icon`) to `src/bazzite_scheduler/ui/desktop_icon_chooser.py` (FR-007).
 - [ ] T052 Add the `QUICK_ACTION` `TypeSupport` (tile text, header factory using the header controls and icon chooser) to `src/bazzite_scheduler/ui/quick_action_type.py` (FR-001, FR-002; 003 research R12).
-- [ ] T053 Append `QUICK_ACTION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
+- [x] T053 Append `QUICK_ACTION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
 
 ### Checks on the Bazzite test machine and on KDE
 
@@ -185,15 +185,15 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T084 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_render.py` that the launcher file name and `Exec` stay identical after a rename and contain no workflow name (FR-016, US3.5; `data-model.md` `Desktop entry.path`).
 - [ ] T085 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_exec_launcher.py` that the launcher `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over `hostile_names.py` gives the exact argument list with `Application` as trigger (FR-050, SC-003).
 - [x] T086 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_sync.py`, with a fake host bridge, that `sync` runs `update-desktop-database -q <applications folder>` only when that folder changed, ignores a failure with a logged warning, and starts nothing for service menu and script changes (FR-018, research D6).
-- [ ] T087 [P] [US3] Unit test the Application header model in `tests/unit/ui_model/test_desktop_header_application.py`: the sentence "Application receives [kind] opened with it or dropped on it", all 9 kind options including `nothing`, and the launcher name (`data-model.md` `Desktop settings.kind`; FR-003, FR-004).
+- [x] T087 [P] [US3] Unit test the Application header model in `tests/unit/ui_model/test_desktop_header.py`: the sentence "Application receives [kind] opened with it or dropped on it", all 9 kind options including `nothing`, and the launcher name (`data-model.md` `Desktop settings.kind`; FR-003, FR-004).
 
 ### Implementation
 
 - [x] T088 Add the launcher renderer (both templates, mode 0o600, ID-based path) and register it for `Place.LAUNCHER` in `src/bazzite_scheduler/triggers/desktop_entries.py` (FR-012, FR-015, FR-016; `data-model.md` `Desktop entry.content`, `Desktop entry.path`).
 - [x] T089 Run `update-desktop-database -q` on the applications folder through `host.bridge` after a change there, best effort, in `src/bazzite_scheduler/triggers/desktop_sync.py` (FR-018, research D6).
-- [ ] T090 Extend the header view-model with the Application sentence and options in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-003, FR-004).
+- [x] T090 Extend the header view-model with the Application sentence and options in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-003, FR-004).
 - [ ] T091 Add the `APPLICATION` `TypeSupport` (tile text, header factory with kind dropdown including `nothing`, icon chooser, progress switch) to `src/bazzite_scheduler/ui/application_type.py` (FR-001, FR-003).
-- [ ] T092 Append `APPLICATION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
+- [x] T092 Append `APPLICATION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
 
 ### Checks on the Bazzite test machine and on KDE
 

@@ -323,6 +323,13 @@ class Canvas(Gtk.ScrolledWindow):
                 and (event := self.event_header()) is not None
             ):
                 event.refresh()
+            elif workflow_type in {WorkflowType.QUICK_ACTION, WorkflowType.APPLICATION}:
+                from bazzite_scheduler.ui.desktop_header_parts import DesktopHeader
+
+                if isinstance(
+                    header := self.header_slot.get_first_child(), DesktopHeader
+                ):
+                    header.refresh()
             return
         self._header_type = workflow_type
         scheduled = self.schedule_header()

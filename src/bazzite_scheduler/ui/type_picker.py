@@ -31,7 +31,13 @@ class TypePicker(Adw.Dialog):
         )
         self.tiles: dict[WorkflowType, Gtk.ToggleButton] = {}
 
-        tiles = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, homogeneous=True)
+        tiles = Gtk.FlowBox(
+            row_spacing=12,
+            column_spacing=12,
+            max_children_per_line=3,
+            selection_mode=Gtk.SelectionMode.NONE,
+            homogeneous=True,
+        )
         first: Gtk.ToggleButton | None = None
         for support in self.types:
             tile = Gtk.ToggleButton(css_classes=["card"])

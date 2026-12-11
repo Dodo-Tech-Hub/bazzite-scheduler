@@ -1,0 +1,129 @@
+"""Shared controls for Quick Action and Application workflow types."""
+
+from dataclasses import asdict, replace
+
+import gi
+
+gi.require_version("Adw", "1")
+gi.require_version("Gtk", "4.0")
+from gi.repository import Adw, Gtk  # noqa: E402
+
+from bazzite_scheduler.engine.model import WorkflowType  # noqa: E402
+from bazzite_scheduler.storage.paths import data_home  # noqa: E402
+from bazzite_scheduler.storage.workflows import WorkflowStore  # noqa: E402
+from bazzite_scheduler.triggers.desktop_entries import (  # noqa: E402
+    EntryFolders,
+    desired_entries,
+    desktop_settings,
+    kind_label,
+)
+from bazzite_scheduler.ui.model.desktop_header import FILE_MANAGERS, header_for  # noqa: E402
+from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
+from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
+
+
+class DesktopHeader(Gtk.Box):  # type: ignore[misc]
+    def __init__(self, context: EditorContext) -> None:
+        super().__init__(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        self.context = context
+        self._updating = False
+        workflow = context.document.workflow
+        view = header_for(workflow)
+        if view is None:
+            raise ValueError("A desktop workflow is required.")
+        self._kinds = view.kinds
+        self._sentence = Gtk.Label(xalign=0, wrap=True)
+        self.append(self._sentence)
+        group = Adw.PreferencesGroup()
+        self.append(group)
+
+        self._kind = Adw.ComboRow(
+            title="Receives",
+            model=Gtk.StringList.new([kind_label(kind) for kind in self._kinds]),
+        )
+        self._kind.connect("notify::selected", self._kind_changed)
+        group.add(self._kind)
+        self._managers = Adw.ComboRow(
+            title="File managers",
+            model=Gtk.StringList.new(list(FILE_MANAGERS.values())),
+        )
+        self._managers.connect("notify::selected", self._managers_changed)
+        if workflow.type is WorkflowType.QUICK_ACTION:
+            group.add(self._managers)
+
+        self._progress = Adw.SwitchRow(title="Show progress window")
+        self._progress.connect("notify::active", self._progress_changed)
+        group.add(self._progress)
+        self._name = Gtk.Label(xalign=0, wrap=True)
+        self.append(self._name)
+        self._notes = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
+        self.append(self._notes)
+        self.refresh()
+
+    def refresh(self) -> None:
+        workflow = self.context.document.workflow
+        settings = desktop_settings(workflow)
+        if settings is None:
+            return
+        others = [
+            row.workflow
+            for row in WorkflowStore().list()
+            if row.workflow is not None and row.workflow.id != workflow.id
+        ]
+        entries, _ = desired_entries(
+            [*others, workflow], EntryFolders.defaults(), data_home() / "icons"
+        )
+        view = header_for(workflow, entries)
+        if view is None:
+            return
+        self._updating = True
+        try:
+            self.set_sensitive(not self.context.document.read_only)
+            self._sentence.set_text(view.sentence)
+            selected = (
+                self._kinds.index(settings.kind)
+                if settings.kind in self._kinds
+                else Gtk.INVALID_LIST_POSITION
+            )
+            self._kind.set_selected(selected)
+            self._managers.set_selected(
+                tuple(FILE_MANAGERS).index(settings.file_managers)
+            )
+            self._progress.set_active(settings.show_progress_window)
+            prefix = (
+                "Menu name"
+                if workflow.type is WorkflowType.QUICK_ACTION
+                else "Launcher name"
+            )
+            self._name.set_text(
+                f"{prefix}: {', '.join(view.names)}" if view.names else ""
+            )
+            self._name.set_visible(bool(view.names))
+            self._notes.set_text("\n".join(view.notes))
+            self._notes.set_visible(bool(view.notes))
+        finally:
+            self._updating = False
+
+    def _kind_changed(self, row: Adw.ComboRow, _property: object) -> None:
+        index = row.get_selected()
+        if index < len(self._kinds):
+            self._save(kind=self._kinds[index])
+
+    def _managers_changed(self, row: Adw.ComboRow, _property: object) -> None:
+        index = row.get_selected()
+        if index < len(FILE_MANAGERS):
+            self._save(file_managers=tuple(FILE_MANAGERS)[index])
+
+    def _progress_changed(self, row: Adw.SwitchRow, _property: object) -> None:
+        self._save(show_progress_window=row.get_active())
+
+    def _save(self, **changes: str | bool) -> None:
+        if self._updating or self.context.document.read_only:
+            return
+        workflow = self.context.document.workflow
+        settings = desktop_settings(workflow)
+        if settings is not None:
+            updated = {**asdict(settings), **changes}
+            self.context.edit(
+                SetTriggerSettings(replace(workflow.trigger, desktop=updated))
+            )
