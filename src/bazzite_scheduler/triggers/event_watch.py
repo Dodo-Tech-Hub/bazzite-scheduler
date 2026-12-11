@@ -397,6 +397,7 @@ def watch(
         sys.stderr.write("bazzite-scheduler: event watcher started.\n")
         # ponytail: polling watcher, move the costly probes to D-Bus signals in ui/ if SC-005 fails on the test machine.
         while not stop.is_set():
+            tick = clock.pair()
             initial = snapshot is None
             changed = _snapshot(store.root)
             if changed != snapshot:
@@ -410,7 +411,7 @@ def watch(
                 needed = needed_probes(watched)
                 idle = idle_events(watched)
             now = clock.now()
-            slept = wake.sample(clock.pair(), now, watch_wake="wake" in needed)
+            slept = wake.sample(tick, now, watch_wake="wake" in needed)
             if slept:
                 system.reset_after_sleep()
             current = system.read(needed, now, idle)
@@ -459,7 +460,8 @@ def watch(
             if updated != watcher:
                 state.write_watcher(updated)
                 watcher = updated
-            stop.wait(5)
+            # Keep five seconds between tick starts, including time spent working.
+            stop.wait(max(0.0, 5 - (clock.pair().monotonic - tick.monotonic)))
     except OSError:
         sys.stderr.write(
             "bazzite-scheduler: event watcher could not read or write its state.\n"

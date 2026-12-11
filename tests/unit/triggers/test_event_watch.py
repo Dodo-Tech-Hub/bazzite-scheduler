@@ -39,9 +39,11 @@ class Ticks(Event):
         self.limit = limit
         self.on_wait = on_wait
         self.count = 0
+        self.delays: list[float] = []
 
     def wait(self, timeout: float | None = None) -> bool:
-        assert timeout == 5
+        assert timeout is not None
+        self.delays.append(timeout)
         self.count += 1
         self.clock.now_value += timedelta(seconds=timeout)
         self.on_wait(self.count)
@@ -144,3 +146,38 @@ def test_cooldown_blocks_launch_and_restart_sets_a_fresh_baseline(
 
 def test_watcher_returns_one_when_store_is_missing(tmp_path: Path) -> None:
     assert event_watch.watch(WorkflowStore(tmp_path / "missing")) == 1
+
+
+def test_poll_interval_includes_probe_and_dispatch_time(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = WorkflowStore(tmp_path / "workflows")
+    _save_workflow(store)
+    state = EventStateStore(tmp_path / "state")
+    clock = Clock()
+    stop = Ticks(clock, 3)
+    samples = iter(((22, 2), (19, 2), (22, 6)))
+    sample_times: list[float] = []
+
+    def read_power() -> PowerState:
+        level, elapsed = next(samples)
+        sample_times.append(clock.pair().monotonic)
+        clock.now_value += timedelta(seconds=elapsed)
+        return PowerState(True, False, level)
+
+    def launch(_occurrence: Occurrence) -> None:
+        clock.now_value += timedelta(seconds=1)
+
+    monkeypatch.setattr(event_watch, "power_state", read_power)
+    monkeypatch.setattr(
+        probes,
+        "capabilities",
+        lambda: probes.Capabilities(True, False, False, False, "none", "desktop"),
+    )
+
+    assert (
+        event_watch.watch(store, clock=clock, launch=launch, stop=stop, state=state)
+        == 0
+    )
+    assert sample_times == [0, 5, 10]
+    assert stop.delays == [3, 2, 0]
