@@ -7,6 +7,7 @@ from collections.abc import Callable, Set
 from dataclasses import dataclass
 from pathlib import Path
 
+from bazzite_scheduler.engine.model import Workflow
 from bazzite_scheduler.storage import paths
 
 DRIVE_ROOTS = (Path("/run/media"), Path("/var/mnt"))
@@ -144,3 +145,12 @@ def _directory_signature(
         return count, size, newest
     finally:
         os.close(fd)
+
+
+def stored_folder(workflow: Workflow) -> FolderSettings:
+    data = workflow.trigger.folder
+    if data is None:
+        raise ValueError("Choose a folder.")
+    return FolderSettings(
+        Path(data["path"]), data["settle_seconds"], data["include_hidden"]
+    )
