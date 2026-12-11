@@ -119,7 +119,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 - [x] T037 [P] Test `status` problem codes `watcher_missing`, `watcher_out_of_date`, `watcher_not_active` on the line of every Event workflow that is on, the watcher restart count and last start from the `show` output, and `schedules status` lines for Event workflows (`<state>` words, last line `event watcher`, `--json` `watcher` object), in `tests/unit/triggers/test_unit_sync_watcher_status.py`.
 - [ ] T038 [P] Test the 004 changes: `Schedule` no longer has `only_on_ac_power` (parse, default, round trip), the Schedule hook calls a fake `pre_run` after the quiet and overlap checks and before the lock, a `Skip` from `pre_run` becomes the record, and 004's form view-model has no plugged-in switch, in `tests/unit/triggers/test_schedule_pre_run.py` and by editing `tests/unit/triggers/test_schedule_model.py`, `tests/unit/triggers/test_schedule_run_base.py`, and `tests/unit/ui_model/test_schedule_form_overlap.py`.
 - [x] T039 [P] Test the `pre_run` skeleton: with no conditions, no ask, and no notify it returns `None` and starts no host call, in `tests/unit/triggers/test_automatic_conditions.py`.
-- [ ] T040 [P] Test that `io.github.dodotechhub.bazzitescheduler.yml` `finish-args` equal the set listed by 001 plus 002 and 004 and contain no permission added by 007 (FR-031), in `tests/unit/test_manifest_permissions.py`.
+- [x] T040 [P] Test that `io.github.dodotechhub.bazzitescheduler.yml` `finish-args` equal the set listed by 001 plus 002 and 004 and contain no permission added by 007 (FR-031), in `tests/unit/test_manifest_permissions.py`.
 
 ### Implementation for Foundation
 
