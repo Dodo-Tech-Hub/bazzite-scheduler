@@ -229,16 +229,17 @@ description: "Task list for Folder Actions (005)"
 ### Tests for User Story 5 (write first, see them fail)
 
 - [ ] T095 [P] [US5] Write unit tests in `tests/unit/triggers/test_folder_run_outputs.py` showing `on_event` collects `ActionFinished.output` values of kind `file` located directly in the watched folder (not in a subfolder, not elsewhere, not `text`), `after_run` remembers them with the inputs, and items moved out of the folder start no new run (FR-015, US5 scenarios 1 and 3).
-- [ ] T096 [P] [US5] Write unit tests with a fake clock in `tests/unit/triggers/test_folder_run_loop_guard.py` showing 10 runs within 60 s then an 11th calls `update_fields(enabled=False)`, calls `sync(only=id)`, returns `Skip("loop_guard", ...)`, and sends one notification from `after_run` that returns `False`, runs 61 s apart never trip it, a check that finds nothing new does not count, and `recent_runs` keeps at most 10 times (FR-016, SC-005, data-model `FolderState.recent_runs`).
+- [x] T096 [P] [US5] Write unit tests with a fake clock in `tests/unit/triggers/test_folder_run_loop_guard.py` showing 10 runs within 60 s then an 11th calls `update_fields(enabled=False)`, calls `sync(only=id)`, returns `Skip("loop_guard", ...)`, and sends one notification from `after_run` that returns `False`, runs 61 s apart never trip it, a check that finds nothing new does not count, and `recent_runs` keeps at most 10 times (FR-016, SC-005, data-model `FolderState.recent_runs`).
 - [ ] T097 [P] [US5] Write a unit test in `tests/unit/triggers/test_failure_notice_loop_guard.py` showing a skipped record with reason `loop_guard` sends a notification with the body "Paused: it kept triggering itself." and other skipped records send nothing (004 contracts/schedules-api.md).
 
 ### Implementation for User Story 5
 
 - [ ] T098 [US5] Fill `FolderRunHooks.on_event` in `src/bazzite_scheduler/triggers/folder_run.py` to collect in-folder `file` outputs of every `ActionFinished` (FR-015).
 - [ ] T099 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` add the collected outputs to the remembered list with the inputs (FR-015).
-- [ ] T100 [US5] Add the loop guard to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py`: drop run times older than 60 s, and when 10 remain call `update_fields(enabled=False)`, `unit_sync.sync(all, only=id)`, and return `Skip("loop_guard", "Paused: it kept triggering itself.")`, otherwise append the start time to `recent_runs` (FR-016, data-model `FolderState.recent_runs`, run-record reason `loop_guard`).
-- [ ] T101 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` send the failure notification for the skipped `loop_guard` record and return `False` (FR-016, research F13).
-- [ ] T102 [US5] Confirm or add the `loop_guard` body and the rule that other skipped records send nothing in `src/bazzite_scheduler/triggers/failure_notice.py`.
+- [x] T100 [US5] Add the loop guard to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py`: drop run times older than 60 s, and when 10 remain call `update_fields(enabled=False)`, `unit_sync.sync(all, only=id)`, and return `Skip("loop_guard", "Paused: it kept triggering itself.")`, otherwise append the start time to `recent_runs` (FR-016, data-model `FolderState.recent_runs`, run-record reason `loop_guard`).
+  The runner appends the timestamp on RunStarted so an overlap refusal does not count.
+- [x] T101 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` send the failure notification for the skipped `loop_guard` record and return `False` (FR-016, research F13).
+- [x] T102 [US5] Confirm or add the `loop_guard` body and the rule that other skipped records send nothing in `src/bazzite_scheduler/triggers/failure_notice.py`.
 
 ### Bazzite checks for User Story 5
 

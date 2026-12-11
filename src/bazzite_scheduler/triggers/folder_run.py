@@ -8,23 +8,25 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from bazzite_scheduler.engine.events import ActionFinished, Event, RunStarted
-from bazzite_scheduler.engine.hooks import Quiet, RunWith, StartDecision
+from bazzite_scheduler.engine.hooks import Quiet, RunWith, Skip, StartDecision
 from bazzite_scheduler.engine.launch import RunOutcome
 from bazzite_scheduler.engine.model import (
     ItemList,
     Kind,
+    Reason,
     RunResult,
     Trust,
     Workflow,
     WorkflowType,
 )
 from bazzite_scheduler.engine.runner import desktop_available
-from bazzite_scheduler.storage.folder_state import FolderStateStore
+from bazzite_scheduler.storage.folder_state import FolderState, FolderStateStore
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers import unit_sync
 from bazzite_scheduler.triggers.automatic import notify_run_started, pre_run
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.folder import (
@@ -157,9 +159,10 @@ class FolderRunHooks:
                     given_up_count += 1
 
             if ready and current_time - last_arrival >= settings.settle_seconds:
+                started_at = now + timedelta(seconds=current_time - waiting_since)
                 decision = pre_run(
                     workflow,
-                    now + timedelta(seconds=current_time - waiting_since),
+                    started_at,
                     can_ask=self.can_ask and desktop_available(),
                     trigger_line=f"Folder changed: {folder}",
                 )
@@ -171,6 +174,16 @@ class FolderRunHooks:
                     return Quiet(
                         f'"{workflow.name}" cannot see its folder ({folder}); nothing to do.'
                     )
+                cutoff = started_at - timedelta(seconds=60)
+                if len(self._recent_runs(state, cutoff)) >= 10:
+                    self.store.update_fields(workflow.id, enabled=False)
+                    workflows = [
+                        entry.workflow
+                        for entry in self.store.list()
+                        if entry.workflow is not None
+                    ]
+                    unit_sync.sync(workflows, only=workflow.id)
+                    return Skip(Reason.LOOP_GUARD, "Paused: it kept triggering itself.")
                 self._settings, self._mount, self._workflow = settings, mount, workflow
                 self._batch = ready
                 return RunWith(
@@ -210,12 +223,36 @@ class FolderRunHooks:
             and current.trigger.extra == workflow.trigger.extra
         )
 
+    @staticmethod
+    def _recent_runs(state: FolderState, cutoff: datetime) -> tuple[datetime, ...]:
+        return tuple(moment for moment in state.recent_runs if moment >= cutoff)
+
+    def _current_state(
+        self, workflow: Workflow, settings: FolderSettings
+    ) -> FolderState | None:
+        if not self._still_active(workflow, settings):
+            return None
+        state = self.state.load(workflow.id)
+        if (
+            state is not None
+            and state.names is not None
+            and (state.folder, state.include_hidden, state.mount_point)
+            == (settings.path, settings.include_hidden, self._mount)
+        ):
+            return state
+        return None
+
     def on_event(self, event: Event) -> None:
         settings, workflow = self._settings, self._workflow
         if settings is None or workflow is None:
             return
         if isinstance(event, RunStarted):
             self._started = True
+            state = self._current_state(workflow, settings)
+            if state is not None:
+                recent = self._recent_runs(state, event.time - timedelta(seconds=60))
+                starts = tuple(sorted((*recent, event.time)))[-10:]
+                self.state.save(workflow.id, replace(state, recent_runs=starts))
             notify_run_started(workflow, f"Folder changed: {settings.path}")
         elif isinstance(event, ActionFinished) and event.output.kind is Kind.FILE:
             for value in event.output.values:
@@ -227,25 +264,20 @@ class FolderRunHooks:
 
     def after_run(self, workflow: Workflow, outcome: RunOutcome) -> bool:
         record, settings = outcome.record, self._settings
+        if record is not None and record.reason is Reason.LOOP_GUARD:
+            send_run_failed(workflow, record)
+            return False
         if (
             record is not None
             and record.result is RunResult.FAILED
             and workflow.trigger.notify_on_failure
         ):
             send_run_failed(workflow, record)
-        if (
-            not self._started
-            or settings is None
-            or not self._still_active(workflow, settings)
-        ):
+        if not self._started or settings is None:
             return False
-        state = self.state.load(workflow.id)
-        if (
-            state is not None
-            and state.names is not None
-            and (state.folder, state.include_hidden, state.mount_point)
-            == (settings.path, settings.include_hidden, self._mount)
-        ):
-            remembered = state.names | self._batch | self._outputs
-            self.state.save(workflow.id, replace(state, names=remembered))
+        state = self._current_state(workflow, settings)
+        if state is None or state.names is None:
+            return False
+        remembered = state.names | self._batch | self._outputs
+        self.state.save(workflow.id, replace(state, names=remembered))
         return True
