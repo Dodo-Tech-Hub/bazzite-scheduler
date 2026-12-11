@@ -58,7 +58,7 @@ description: "Task list for Folder Actions (005)"
 - [x] T014 [P] Write unit tests for the fixtures in `tests/unit/triggers/test_folder_fixtures.py` checking that the Folder Action workflow fixtures validate against 001's workflow schema version 1 and load, that the `trigger: {}` one loads with issue `missing_folder`, that a run record with reason `loop_guard` validates, and that a state file validates against `storage/schemas/folder-state-v1.schema.json`.
 - [x] T015 [P] Write unit tests for the type rules in `tests/unit/triggers/test_folder_type_rules.py` covering `missing_folder` when `folder`, `enabled`, or `notify_on_failure` is absent, `bad_folder` when `folder.path` breaks a rule, no issue when the folder does not exist on disk, and the `review_line` text "Runs when files are added to <path>" (data-model `Trigger settings.folder`, `Folder.path`).
 - [ ] T016 [P] Write unit tests for the user-visible state in `tests/unit/ui_model/test_folder_header.py` covering every row of the data-model state table in first-match order (Needs review, Needs folder, Folder not found, Needs repair, Running, Paused: it kept triggering itself, Paused, Folder not available, Watching) and its plain texts (FR-022, FR-027).
-- [ ] T017 [P] Write unit tests in `tests/unit/storage/test_unit_files_path.py` showing that `.path` files and symlinks in `paths.target.wants/` count as owned only with an owned name and the marker, and that a not-marked `bazzite-scheduler-<uuid>.path` is reported and never changed.
+- [x] T017 [P] Write unit tests in `tests/unit/storage/test_unit_files_path.py` showing that `.path` files and symlinks in `paths.target.wants/` count as owned only with an owned name and the marker, and that a not-marked `bazzite-scheduler-<uuid>.path` is reported and never changed.
 
 ### Implementation
 
@@ -76,7 +76,7 @@ description: "Task list for Folder Actions (005)"
 - [x] T029 Add `reset(workflow)` to `src/bazzite_scheduler/storage/folder_state.py` that lists the folder now and clears `recent_runs`, or stores `names: null` and `mount_point: null` when the folder is not available (research F7, F9).
 - [x] T030 Register `TYPE_RULES[WorkflowType.FOLDER_ACTION] = TypeRules(check=folder_issues, review_line=...)` in `src/bazzite_scheduler/triggers/__init__.py`.
 - [ ] T031 Add the pure state computation (first match wins, texts per FR-022 and FR-027) to `src/bazzite_scheduler/ui/model/folder_header.py` with no `gi` import.
-- [ ] T032 Extend `src/bazzite_scheduler/storage/unit_files.py` so the owned-name pattern accepts `.path` and owned symlinks are also found in `paths.target.wants/` (no change if 004 already did it, then the tests only confirm).
+- [x] T032 Extend `src/bazzite_scheduler/storage/unit_files.py` so the owned-name pattern accepts `.path` and owned symlinks are also found in `paths.target.wants/` (no change if 004 already did it, then the tests only confirm).
 - [ ] T033 [P] Register the pytest markers `bazzite` and `removable_drive` in `pyproject.toml` under `[tool.pytest.ini_options]`.
 - [ ] T034 Add `tests/bazzite/conftest.py` that skips every `bazzite` test unless `BS_BAZZITE=1`, skips `removable_drive` tests unless `BS_USB_FOLDER` names a folder on a removable drive, and offers helpers for `BS` (`flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`), a `~/bs-test` folder with cleanup (`BS schedules remove-all --yes`), a Folder Action workflow builder whose action appends its input paths to `~/bs-test/out.txt` (001 Run Test Command or 002 Run Shell Script), a `wait_for_runs(n)` poll over run records, and an interactive `pause("...")` prompt for physical steps.
 
@@ -96,16 +96,16 @@ description: "Task list for Folder Actions (005)"
 - [ ] T036 [P] [US1] Write unit tests for `FolderRunHooks.after_run` in `tests/unit/triggers/test_folder_run_after_run.py` covering inputs added to the remembered list for succeeded, failed, and stopped runs without retry, a skipped `already_running` outcome remembering nothing, one failure notification only for a failed run with `notify_on_failure` on, and a return value of `False` (FR-014, FR-021, spec Clarifications).
 - [ ] T037 [P] [US1] Write a unit test in `tests/unit/triggers/test_folder_run_manual.py` showing that a run without folder hooks (Editor or Command line trigger) neither reads nor changes the state file (FR-017).
 - [ ] T038 [P] [US1] Write a unit test in `tests/unit/triggers/test_folder_registry.py` showing that `TRIGGER_HOOKS[Trigger.FOLDER_CHANGE]()` returns a fresh object each call.
-- [ ] T039 [P] [US1] Write golden-file unit tests for the path unit and the Folder Action service (without `[Install]` yet) in `tests/unit/triggers/test_folder_units_render.py` with goldens `tests/fixtures/units/folder_action.path` and `tests/fixtures/units/folder_action.service`, plus `%` written as `%%`, a non-UUID id raising `ValueError`, and a refused path raising `ValueError` (contracts/units.md, research F10, F11).
+- [x] T039 [P] [US1] Write golden-file unit tests for the path unit and the Folder Action service (without `[Install]` yet) in `tests/unit/triggers/test_folder_units_render.py` with goldens `tests/fixtures/units/folder_action.path` and `tests/fixtures/units/folder_action.service`, plus `%` written as `%%`, a non-UUID id raising `ValueError`, and a refused path raising `ValueError` (contracts/units.md, research F10, F11).
 - [ ] T040 [P] [US1] Write unit tests for turning on a trusted Folder Action in `tests/unit/triggers/test_unit_sync_folder_enable.py` with a fake unit folder and a fake `systemd` module covering both files written 0600 with the marker, one `daemon-reload`, and `enable --now <path>` (contracts/units.md, sync order).
 - [ ] T041 [P] [US1] Write widget tests (marker `ui`) in `tests/ui/test_folder_header.py` for the sentence "Folder Action receives files and folders added to [Choose folder]", the folder button's tooltip and accessible name holding the full path, keyboard reach, and the switch being insensitive with the reason in place until a valid folder is chosen (FR-002, FR-003, US1 scenario 1).
 - [ ] T042 [P] [US1] Write a widget test in `tests/ui/test_type_picker_folder_action.py` showing that the type picker lists the Folder Action tile with its summary in a milestone 2 build and that choosing it creates a workflow of type `folder_action` (FR-001).
 
 ### Implementation for User Story 1
 
-- [ ] T043 [US1] Add the Folder Action unit names (path unit and service) and `render_path_unit(workflow)` to `src/bazzite_scheduler/triggers/units.py` with marker line, `PathChanged=` and `%` escaped, using the path checks of `check_folder` (data-model `Folder.path`, contracts/units.md).
-- [ ] T044 [US1] Add `render_folder_service(workflow)` to `src/bazzite_scheduler/triggers/units.py` with `StartLimitIntervalSec=60`, `StartLimitBurst=30`, `Type=exec`, `ExecStart=... run <ID> --trigger "Folder change"`, and `TimeoutStopSec=30`, and no `[Install]` section yet (research F10).
-- [ ] T045 [US1] Make `render` in `src/bazzite_scheduler/triggers/units.py` choose the folder renderers for type `folder_action` through a lookup table, with no new `if` branch for Scheduled code.
+- [x] T043 [US1] Add the Folder Action unit names (path unit and service) and `render_path_unit(workflow)` to `src/bazzite_scheduler/triggers/units.py` with marker line, `PathChanged=` and `%` escaped, using the path checks of `check_folder` (data-model `Folder.path`, contracts/units.md).
+- [x] T044 [US1] Add `render_folder_service(workflow)` to `src/bazzite_scheduler/triggers/units.py` with `StartLimitIntervalSec=60`, `StartLimitBurst=30`, `Type=exec`, `ExecStart=... run <ID> --trigger "Folder change"`, and `TimeoutStopSec=30`, and no `[Install]` section yet (research F10).
+- [x] T045 [US1] Make `render` in `src/bazzite_scheduler/triggers/units.py` choose the folder renderers for type `folder_action` through a lookup table, with no new `if` branch for Scheduled code.
 - [ ] T046 [US1] Add the Folder Action desired set (path unit and service for a valid `folder`, none otherwise) to `src/bazzite_scheduler/triggers/unit_sync.py` (data-model Folder units table).
 - [ ] T047 [US1] Add the turn-on step `enable --now <path>` with `daemon-reload` for Folder Actions to `src/bazzite_scheduler/triggers/unit_sync.py` through `host.bridge.run` (contracts/units.md host commands).
 - [ ] T048 [US1] Add `FolderRunHooks.before_start` to `src/bazzite_scheduler/triggers/folder_run.py` with injectable `clock`, `sleep`, and `ismount` keyword arguments (defaults real), loading the state, taking a quiet baseline when it is missing, waiting `settle_seconds` once, scanning, diffing with `new_names`, and returning `RunWith(sorted absolute paths)` or `Quiet` (research F3, F4 simplified; the poll loop replaces the fixed wait in US2).
@@ -167,12 +167,12 @@ description: "Task list for Folder Actions (005)"
 ### Tests for User Story 3 (write first, see them fail)
 
 - [ ] T071 [P] [US3] Write unit tests in `tests/unit/triggers/test_folder_run_restart.py` showing that state saved by one hooks object is used by a new hooks object (a new process), that items added while off give exactly one `RunWith` of those items, and that items processed earlier are not given again (US3 scenarios 2 and 3).
-- [ ] T072 [P] [US3] Update the golden `tests/fixtures/units/folder_action.service` and its assertions in `tests/unit/triggers/test_folder_units_render.py` to expect `[Install] WantedBy=default.target` (FR-019, research F2).
+- [x] T072 [P] [US3] Update the golden `tests/fixtures/units/folder_action.service` and its assertions in `tests/unit/triggers/test_folder_units_render.py` to expect `[Install] WantedBy=default.target` (FR-019, research F2).
 - [ ] T073 [P] [US3] Add a case to `tests/unit/triggers/test_unit_sync_folder_enable.py` expecting `enable <service>` without `--now` after `enable --now <path>`, so turning on starts no check (research F2).
 
 ### Implementation for User Story 3
 
-- [ ] T074 [US3] Add `[Install] WantedBy=default.target` to `render_folder_service` in `src/bazzite_scheduler/triggers/units.py` and update the golden file (FR-019).
+- [x] T074 [US3] Add `[Install] WantedBy=default.target` to `render_folder_service` in `src/bazzite_scheduler/triggers/units.py` and update the golden file (FR-019).
 - [ ] T075 [US3] Add `enable <service>` (no `--now`) after `enable --now <path>` in `src/bazzite_scheduler/triggers/unit_sync.py` (research F2).
 
 ### Bazzite checks for User Story 3

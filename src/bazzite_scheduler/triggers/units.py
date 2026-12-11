@@ -2,13 +2,15 @@
 
 import re
 import unicodedata
+from collections.abc import Callable
 
-from bazzite_scheduler.engine.model import UUID_PATTERN, Workflow
+from bazzite_scheduler.engine.model import UUID_PATTERN, Workflow, WorkflowType
 from bazzite_scheduler.storage.owned_files import (
     WATCHER_MARKER,
     WATCHER_UNIT,
     marker_line,
 )
+from bazzite_scheduler.triggers.folder import check_folder
 from bazzite_scheduler.triggers.schedule import (
     ScheduleKind,
     calendar_expression,
@@ -61,21 +63,63 @@ def unit_names(workflow_id: str, kind: ScheduleKind) -> tuple[str, ...]:
     return (service, f"{_PREFIX}{workflow_id}.timer")
 
 
-def render(workflow: Workflow, normalized_calendar: str | None) -> dict[str, str]:
-    """Render validated schedule fields with the calendar supplied by systemd-analyze."""
-    if workflow.trigger.schedule is None:
-        raise ValueError("This workflow has no schedule.")
-    schedule = parse_schedule(workflow.trigger.schedule)
-    names = unit_names(workflow.id, schedule.kind)
+def folder_unit_names(workflow_id: str) -> tuple[str, str]:
+    (service,) = unit_names(workflow_id, ScheduleKind.AT_LOGIN)
+    return service, f"{_PREFIX}{workflow_id}.path"
+
+
+def _unit_header(workflow: Workflow) -> str:
+    if not UUID_PATTERN.fullmatch(workflow.id):
+        raise ValueError("Invalid workflow ID.")
     description = "".join(
         char
         for char in workflow.name
         if char != "\\" and unicodedata.category(char) not in {"Cc", "Zl", "Zp"}
     ).replace("%", "%%")
-    header = (
+    return (
         f"{marker_line(workflow.id)}\n"
         f"[Unit]\nDescription=Bazzite Scheduler: {description}\n\n"
     )
+
+
+def render_path_unit(workflow: Workflow) -> str:
+    folder = workflow.trigger.folder
+    if folder is None or not isinstance(path := folder.get("path"), str):
+        raise ValueError("Choose a folder.")
+    if problem := check_folder(path):
+        raise ValueError(problem)
+    escaped = path.replace("%", "%%")
+    return (
+        _unit_header(workflow)
+        + f"[Path]\nPathChanged={escaped}\n\n[Install]\nWantedBy=paths.target\n"
+    )
+
+
+def render_folder_service(workflow: Workflow) -> str:
+    return (
+        _unit_header(workflow).rstrip("\n")
+        + "\nStartLimitIntervalSec=60\nStartLimitBurst=30\n\n"
+        "[Service]\nType=exec\n"
+        "ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler "
+        f'io.github.dodotechhub.bazzitescheduler run {workflow.id} --trigger "Folder change"\n'
+        "TimeoutStopSec=30\n\n[Install]\nWantedBy=default.target\n"
+    )
+
+
+def _render_folder(workflow: Workflow, _calendar: str | None) -> dict[str, str]:
+    service, path = folder_unit_names(workflow.id)
+    return {service: render_folder_service(workflow), path: render_path_unit(workflow)}
+
+
+def _render_schedule(
+    workflow: Workflow, normalized_calendar: str | None
+) -> dict[str, str]:
+    """Render validated schedule fields with the calendar supplied by systemd-analyze."""
+    if workflow.trigger.schedule is None:
+        raise ValueError("This workflow has no schedule.")
+    schedule = parse_schedule(workflow.trigger.schedule)
+    names = unit_names(workflow.id, schedule.kind)
+    header = _unit_header(workflow)
     service = (
         header + "[Service]\nType=exec\n"
         "ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler "
@@ -105,3 +149,15 @@ def render(workflow: Workflow, normalized_calendar: str | None) -> dict[str, str
         timer += f"RandomizedDelaySec={schedule.random_delay_minutes}min\n"
     timer += "\n[Install]\nWantedBy=timers.target\n"
     return {names[0]: service, names[1]: timer}
+
+
+_RENDERERS: dict[WorkflowType, Callable[[Workflow, str | None], dict[str, str]]] = {
+    WorkflowType.FOLDER_ACTION: _render_folder,
+}
+
+
+def render(workflow: Workflow, normalized_calendar: str | None) -> dict[str, str]:
+    """Render the user units for a folder or scheduled workflow."""
+    return _RENDERERS.get(workflow.type, _render_schedule)(
+        workflow, normalized_calendar
+    )
