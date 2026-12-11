@@ -61,6 +61,20 @@ def _save_workflow(store: WorkflowStore, *, cooldown: int = 0) -> Workflow:
     return workflow
 
 
+@pytest.mark.parametrize("minutes", [0, 1, 5, 10, 30, 60])
+def test_cooldown_uses_last_start_and_expires_at_boundary(
+    tmp_path: Path, minutes: int
+) -> None:
+    workflow = _save_workflow(WorkflowStore(tmp_path / "workflows"), cooldown=minutes)
+    state = EventStateStore(tmp_path / "state")
+    assert not event_watch.cooldown_blocks(workflow, NOW, state=state)
+    state.write_run(workflow.id, EventRunState(NOW))
+    assert event_watch.cooldown_blocks(workflow, NOW, state=state) is bool(minutes)
+    assert not event_watch.cooldown_blocks(
+        workflow, NOW + timedelta(minutes=minutes), state=state
+    )
+
+
 def test_watcher_reloads_edits_and_ignores_never_enabled_workflows(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
