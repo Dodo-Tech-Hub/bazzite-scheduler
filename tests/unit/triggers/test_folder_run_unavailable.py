@@ -66,6 +66,9 @@ def test_drive_baseline_survives_absence(
     assert clock == 2
     assert state.load(workflow.id) == baseline
 
+    # Model the same mount path resolving to a different directory after reconnect.
+    watched.rename(drives / "previous-mount")
+    watched.mkdir()
     (watched / "original").touch()
     (watched / "new").touch()
     assert not mounted
