@@ -231,3 +231,33 @@ def test_subfolders_settle_recursively_and_symlinks_settle_independently(
         ItemList.of(Kind.FILE, [str(arrival)])
     )
     assert elapsed == (2 if symlink else 5)
+
+
+@pytest.mark.parametrize("inactive", ["manual", "paused", "deleted"])
+def test_inactive_folder_check_never_establishes_a_baseline(
+    tmp_path: Path, inactive: str
+) -> None:
+    folder = tmp_path / "watched"
+    folder.mkdir()
+    (folder / "existing").touch()
+    trigger = TriggerSettings(
+        enabled=inactive != "paused",
+        notify_on_failure=True,
+        folder={"path": str(folder), "settle_seconds": 2, "include_hidden": False},
+    )
+    workflow = make_workflow(
+        type=WorkflowType.MANUAL
+        if inactive == "manual"
+        else WorkflowType.FOLDER_ACTION,
+        trigger=TriggerSettings() if inactive == "manual" else trigger,
+    )
+    store = WorkflowStore(tmp_path / "workflows")
+    if inactive != "deleted":
+        store.save(workflow)
+    state = FolderStateStore(tmp_path)
+    hooks = FolderRunHooks(store=store, state=state)
+
+    assert hooks.before_start(workflow, NO_ITEMS, START) == Quiet(
+        f'"{workflow.name}" has no active folder watch; nothing to do.'
+    )
+    assert state.load(workflow.id) is None
