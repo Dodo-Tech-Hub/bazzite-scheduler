@@ -258,6 +258,9 @@ class EventHeader(Gtk.Box):  # type: ignore[misc]
                     ),
                     any_label=any_label,
                     current=current,
+                    missing_note=lambda identifier, available: form.missing_choice_note(
+                        event.kind, identifier, available
+                    ),
                 )
             )
         remove = Gtk.Button(

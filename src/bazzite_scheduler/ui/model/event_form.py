@@ -1,5 +1,6 @@
 """Event editor defaults, groups, and edits without GTK."""
 
+from collections.abc import Sequence
 from dataclasses import replace
 
 from bazzite_scheduler.engine.model import TriggerSettings
@@ -134,3 +135,24 @@ def capability_note(event: EventSpec, caps: Capabilities) -> str | None:
             return "Steam is not installed"
         case _:
             return "This computer has no battery"
+
+
+def missing_choice_note(
+    kind: EventKind,
+    identifier: str,
+    available: Sequence[tuple[str, str]],
+) -> str | None:
+    if any(identifier == item_id for item_id, _ in available):
+        return None
+    match kind:
+        case EventKind.GAME_STARTED | EventKind.GAME_CLOSED:
+            return "Not installed"
+        case (
+            EventKind.STORAGE_CONNECTED
+            | EventKind.STORAGE_REMOVED
+            | EventKind.BLUETOOTH_CONNECTED
+            | EventKind.BLUETOOTH_DISCONNECTED
+        ):
+            return "Not found on this computer"
+        case _:
+            return None

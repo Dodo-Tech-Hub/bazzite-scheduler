@@ -78,6 +78,7 @@ def picker(
     *,
     any_label: str | None = None,
     current: Choice | None = None,
+    missing_note: Callable[[str, Sequence[Choice]], str | None] | None = None,
 ) -> Gtk.MenuButton:
     button = Gtk.MenuButton(label=label, tooltip_text=label)
     popover = Gtk.Popover()
@@ -94,6 +95,7 @@ def picker(
     button.set_popover(popover)
     choices: list[Choice | None] = []
     message = "Loading…"
+    note: str | None = None
 
     def render(*_: object) -> None:
         while (child := rows.get_first_child()) is not None:
@@ -103,7 +105,12 @@ def picker(
             title = choice[1] if choice is not None else any_label
             if title is None or query not in title.casefold():
                 continue
-            item = Gtk.Button(label=title, has_frame=False)
+            unavailable = current is not None and choice == current and note is not None
+            item = Gtk.Button(
+                label=f"{title} · {note}" if unavailable else title,
+                has_frame=False,
+                sensitive=not unavailable,
+            )
             item.connect("clicked", lambda _item, value=choice: picked(value))
             rows.append(item)
         if rows.get_first_child() is None:
@@ -114,7 +121,12 @@ def picker(
         select(choice)
 
     def loaded(result: Sequence[Choice], error: bool) -> bool:
-        nonlocal message
+        nonlocal message, note
+        note = (
+            missing_note(current[0], result)
+            if missing_note and current and not error
+            else None
+        )
         choices[:] = ([None] if any_label else []) + list(result)
         if current is not None and all(
             item is None or item[0] != current[0] for item in choices
@@ -125,7 +137,8 @@ def picker(
         return False
 
     def refresh(*_: object) -> None:
-        nonlocal message
+        nonlocal message, note
+        note = None
         message = "Loading…"
         choices.clear()
         render()

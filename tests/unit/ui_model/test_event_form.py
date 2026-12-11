@@ -98,3 +98,25 @@ def test_convert_preserves_shared_options_and_replaces_type_setting(
             "ask_before_running": True,
             "notify_when_run": True,
         }
+
+
+@pytest.mark.parametrize(
+    ("kind", "note"),
+    [
+        (EventKind.GAME_STARTED, "Not installed"),
+        (EventKind.GAME_CLOSED, "Not installed"),
+        (EventKind.STORAGE_CONNECTED, "Not found on this computer"),
+        (EventKind.STORAGE_REMOVED, "Not found on this computer"),
+        (EventKind.BLUETOOTH_CONNECTED, "Not found on this computer"),
+        (EventKind.BLUETOOTH_DISCONNECTED, "Not found on this computer"),
+    ],
+)
+def test_missing_picker_notes_compare_ids_instead_of_names(
+    kind: EventKind, note: str
+) -> None:
+    assert (
+        form.missing_choice_note(kind, "saved-id", [("other-id", "Saved name")]) == note
+    )
+    assert (
+        form.missing_choice_note(kind, "saved-id", [("saved-id", "New name")]) is None
+    )
