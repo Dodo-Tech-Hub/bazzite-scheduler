@@ -6,6 +6,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 
+import pytest
+
 from bazzite_scheduler.engine import events
 from bazzite_scheduler.engine.contract import RunContext, Settings
 from bazzite_scheduler.engine.hooks import (
@@ -70,6 +72,8 @@ def go(
     workflow_id: str,
     hooks: Hooks,
     observers: list[Callable[[events.Event], None]] | None = None,
+    *,
+    trigger: Trigger = Trigger.FOLDER_CHANGE,
 ) -> tuple[RunOutcome, list[ItemList]]:
     received: list[ItemList] = []
 
@@ -80,7 +84,7 @@ def go(
     outcome = start_run(
         workflow_id,
         registry=make_registry(make_definition("test.echo", run=run)),
-        trigger=Trigger.FOLDER_CHANGE,
+        trigger=trigger,
         items=ItemList.of(Kind.TEXT, ["caller"]),
         hooks=hooks,
         observers=observers or [],
@@ -219,7 +223,7 @@ def test_after_run_result_is_again() -> None:
 
 def test_a_raising_before_start_is_logged_and_treated_as_run() -> None:
     hooks = Hooks(decision=RuntimeError("boom"))
-    outcome, received = go(stored(), hooks)
+    outcome, received = go(stored(), hooks, trigger=Trigger.SCHEDULE)
     assert outcome.exit_code == 0 and len(received) == 1
     assert outcome.record is not None
     errors = [e for e in outcome.record.log if e.level.value == "error"]
@@ -232,6 +236,16 @@ def test_a_raising_after_run_never_changes_the_result() -> None:
     assert outcome.exit_code == 0 and outcome.again is False
 
 
-def test_an_unknown_skip_reason_is_a_hook_error() -> None:
-    outcome, received = go(stored(), Hooks(Skip("no_such_reason", "x")))
-    assert outcome.exit_code == 0 and len(received) == 1
+@pytest.mark.parametrize(
+    "decision", [RuntimeError("boom"), Skip("no_such_reason", "x")]
+)
+def test_folder_hook_errors_block_the_run(decision: StartDecision | Exception) -> None:
+    outcome, received = go(stored(), Hooks(decision))
+    assert received == []
+    assert outcome.exit_code == 3
+    assert outcome.record is not None
+    assert outcome.record.reason is Reason.CANNOT_LOAD
+    assert any(
+        entry.message.startswith("The trigger hook failed:")
+        for entry in outcome.record.log
+    )
