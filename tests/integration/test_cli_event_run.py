@@ -1,12 +1,18 @@
 """Event tokens carry one pending occurrence into a headless workflow run."""
 
 import json
+import sys
 from datetime import UTC, datetime
+from typing import Any
 
-from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind
+import pytest
+
+from bazzite_scheduler.cli import main as cli
+from bazzite_scheduler.engine.model import NO_ITEMS, ItemList, Kind, Trust
 from bazzite_scheduler.storage.active import RunLock
 from bazzite_scheduler.storage.event_state import EventStateStore, PendingEvent
 from bazzite_scheduler.storage.runs import RunRecordStore
+from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers.event_model import (
     EventKind,
     EventSpec,
@@ -18,12 +24,18 @@ TOKEN = "25" * 16
 LABEL = "Network connected"
 
 
-def _workflow(*, enabled: bool = True) -> str:
+def _event_document(*, enabled: bool = True) -> dict[str, Any]:
     folder = FIXTURES / "v1"
-    document = json.loads((folder / "event_battery.json").read_text(encoding="utf-8"))
+    document: dict[str, Any] = json.loads(
+        (folder / "event_battery.json").read_text(encoding="utf-8")
+    )
     document["trigger"]["enabled"] = enabled
     document["trigger"]["event"]["events"] = [{"kind": "network_connected"}]
-    return install_data(document)
+    return document
+
+
+def _workflow(*, enabled: bool = True) -> str:
+    return install_data(_event_document(enabled=enabled))
 
 
 def _pending(workflow_id: str, *, items: ItemList = NO_ITEMS) -> EventStateStore:
@@ -91,3 +103,33 @@ def test_event_skip_while_running_keeps_the_label_without_advancing_cooldown() -
     assert record["reason"] == "already_running"
     assert record["event"] == LABEL
     assert store.read_run(workflow_id).last_start is None
+
+
+def test_imported_event_requires_separate_review_and_activation(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    workflows = WorkflowStore()
+    imported = workflows.import_bytes(json.dumps(_event_document()).encode())
+    state = _pending(imported.id)
+
+    def unexpected_prompt(*_: object) -> bool:
+        pytest.fail("An Event invocation must not prompt for workflow approval")
+
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True)
+    monkeypatch.setattr(sys.stderr, "isatty", lambda: True)
+    monkeypatch.setattr(cli, "_confirm_review", unexpected_prompt)
+
+    args = ["run", imported.id, "--trigger", "Event", "--event", TOKEN, "--json"]
+    assert cli.main(args) == 6
+    assert json.loads(capsys.readouterr().out)["reason"] == "needs_review"
+    assert workflows.load(imported.id).trust is Trust.UNTRUSTED
+    assert state.read_pending(TOKEN) is not None
+
+    workflows.set_trust(imported.id)
+    assert not workflows.load(imported.id).trigger.enabled
+    assert cli.main(args) == 0
+    captured = capsys.readouterr()
+    assert "has no active event trigger" in captured.err
+    assert captured.out == ""
+    assert state.read_pending(TOKEN) is None
+    assert state.read_run(imported.id).last_start is None

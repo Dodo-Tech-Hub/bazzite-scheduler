@@ -249,7 +249,12 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         confirmed = _confirm_review(summary)
         return confirmed
 
-    interactive = not args.no_interaction and sys.stdin.isatty() and sys.stderr.isatty()
+    interactive_review = (
+        trigger is not Trigger.EVENT
+        and not args.no_interaction
+        and sys.stdin.isatty()
+        and sys.stderr.isatty()
+    )
     holder = [RunControl()]
     stopped = False
 
@@ -281,7 +286,7 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 outcome = start_run(
                     args.workflow,
                     registry=registry,
-                    confirm_review=confirm if interactive else None,
+                    confirm_review=confirm if interactive_review else None,
                     hooks=hooks,
                     types=triggers.TYPE_RULES,
                     **call,
