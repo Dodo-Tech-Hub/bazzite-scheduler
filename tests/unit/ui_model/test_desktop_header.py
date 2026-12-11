@@ -48,3 +48,20 @@ def test_blank_quick_action_name_has_an_in_place_message() -> None:
     header = header_for(make_workflow(type=WorkflowType.QUICK_ACTION, name=" "))
     assert header is not None
     assert "Give this workflow a name." in header.notes
+
+
+def test_entry_errors_are_filtered_by_workflow_and_place() -> None:
+    from bazzite_scheduler.triggers import SyncProblem
+    from bazzite_scheduler.ui.model.desktop_header import problem_lines
+
+    workflow_id = make_workflow().id
+    problems = [
+        SyncProblem(workflow_id, Place.DOLPHIN, "The disk is full."),
+        SyncProblem(None, Place.FILES, "The desktop folder is not writable."),
+        SyncProblem(workflow_id, "Timer", "An unrelated unit failed."),
+        SyncProblem(make_workflow().id, Place.LAUNCHER, "A name is already in use."),
+    ]
+    assert problem_lines(workflow_id, problems) == (
+        "Not added to Dolphin: The disk is full.",
+        "Not added to Files: The desktop folder is not writable.",
+    )

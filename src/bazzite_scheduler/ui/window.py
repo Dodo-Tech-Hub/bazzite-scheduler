@@ -2,7 +2,7 @@
 
 import contextlib
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from importlib import resources
 from typing import Any
@@ -25,6 +25,7 @@ from bazzite_scheduler.storage.workflows import (  # noqa: E402
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers import SyncProblem  # noqa: E402
 from bazzite_scheduler.triggers.unit_sync import WorkflowStatus  # noqa: E402
 from bazzite_scheduler.ui.autosave import Autosave  # noqa: E402
 from bazzite_scheduler.ui.editor_page import EditorPage  # noqa: E402
@@ -124,6 +125,7 @@ class MainWindow(Adw.ApplicationWindow):
         self._sync = sync
         self._refresh_schedule_status = refresh_schedule_status
         self._schedule_rows: dict[str, WorkflowStatus] = {}
+        self._desktop_problems: tuple[SyncProblem, ...] = ()
         self.bridge = bridge
         self.editor: EditorPage | None = None
         self.closing = False
@@ -242,6 +244,10 @@ class MainWindow(Adw.ApplicationWindow):
         self.start_page.set_schedule_status(rows, needs_repair)
         self._update_schedule_header()
 
+    def set_desktop_problems(self, problems: Sequence[SyncProblem]) -> None:
+        self._desktop_problems = tuple(problems)
+        self._update_schedule_header()
+
     def _update_schedule_header(self) -> None:
         editor = self.editor
         if editor is None:
@@ -253,6 +259,8 @@ class MainWindow(Adw.ApplicationWindow):
             event.set_status(status)
         if (folder := editor.canvas.folder_header()) is not None:
             folder.set_status(status)
+        if (desktop := editor.canvas.desktop_header()) is not None:
+            desktop.set_problems(self._desktop_problems)
 
     def edit_schedule(self, workflow_id: str) -> None:
         self.open_workflow(workflow_id)

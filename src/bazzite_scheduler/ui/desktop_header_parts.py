@@ -1,5 +1,6 @@
 """Shared controls for Quick Action and Application workflow types."""
 
+from collections.abc import Sequence
 from dataclasses import asdict, replace
 
 import gi
@@ -11,6 +12,7 @@ from gi.repository import Adw, Gtk  # noqa: E402
 from bazzite_scheduler.engine.model import WorkflowType  # noqa: E402
 from bazzite_scheduler.storage.paths import data_home  # noqa: E402
 from bazzite_scheduler.storage.workflows import WorkflowStore  # noqa: E402
+from bazzite_scheduler.triggers import SyncProblem  # noqa: E402
 from bazzite_scheduler.triggers.desktop_entries import (  # noqa: E402
     EntryFolders,
     desired_entries,
@@ -18,7 +20,11 @@ from bazzite_scheduler.triggers.desktop_entries import (  # noqa: E402
     kind_label,
 )
 from bazzite_scheduler.ui.desktop_icon_chooser import DesktopIconChooser  # noqa: E402
-from bazzite_scheduler.ui.model.desktop_header import FILE_MANAGERS, header_for  # noqa: E402
+from bazzite_scheduler.ui.model.desktop_header import (  # noqa: E402
+    FILE_MANAGERS,
+    header_for,
+    problem_lines,
+)
 from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
 
@@ -61,7 +67,22 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         self.append(self._name)
         self._notes = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
         self.append(self._notes)
+        self._problems = Gtk.Label(xalign=0, wrap=True, visible=False)
+        self.append(self._problems)
+        self._retry = Gtk.Button(
+            label="Try Again",
+            action_name="app.retry-desktop-entries",
+            halign=Gtk.Align.START,
+            visible=False,
+        )
+        self.append(self._retry)
         self.refresh()
+
+    def set_problems(self, problems: Sequence[SyncProblem]) -> None:
+        lines = problem_lines(self.context.document.workflow.id, problems)
+        self._problems.set_text("\n".join(lines))
+        self._problems.set_visible(bool(lines))
+        self._retry.set_visible(bool(lines))
 
     def refresh(self) -> None:
         workflow = self.context.document.workflow

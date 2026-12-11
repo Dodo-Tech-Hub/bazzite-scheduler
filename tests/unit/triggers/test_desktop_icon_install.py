@@ -43,3 +43,30 @@ def test_svg_document_types_are_refused() -> None:
     data = b'<!DOCTYPE svg [<!ENTITY name "example">]><svg>&name;</svg>'
     with pytest.raises(ValueError, match="document type"):
         install_custom_icon(make_workflow().id, data, ".svg")
+
+
+def test_remove_entries_keeps_icons_and_sync_prunes_deleted_workflows(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bazzite_scheduler.triggers.desktop_entries import EntryFolders
+
+    monkeypatch.setattr(desktop_sync, "data_home", lambda: tmp_path)
+    monkeypatch.setattr(
+        EntryFolders,
+        "defaults",
+        lambda: EntryFolders(
+            tmp_path / "dolphin", tmp_path / "files", tmp_path / "apps"
+        ),
+    )
+    retained, deleted = make_workflow(), make_workflow()
+    for workflow in (retained, deleted):
+        install_custom_icon(workflow.id, PNG, ".png")
+    paths = [
+        tmp_path / "icons" / f"{workflow.id}.png" for workflow in (retained, deleted)
+    ]
+    assert not desktop_sync.remove_all_entries().problems
+    assert all(path.exists() for path in paths)
+    assert not desktop_sync.sync([retained]).problems
+    assert paths[0].exists()
+    assert not paths[1].exists()

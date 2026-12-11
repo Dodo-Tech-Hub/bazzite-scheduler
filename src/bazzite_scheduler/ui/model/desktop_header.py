@@ -3,7 +3,8 @@
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from bazzite_scheduler.engine.model import Workflow, WorkflowType
+from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
+from bazzite_scheduler.triggers import SyncProblem
 from bazzite_scheduler.triggers.desktop_entries import (
     KINDS,
     Entry,
@@ -35,6 +36,8 @@ def header_for(
     notes = []
     if not workflow.name.strip():
         notes.append("Give this workflow a name.")
+    if workflow.trust is Trust.UNTRUSTED:
+        notes.append("Desktop entries are created after you review this workflow.")
     names = tuple(
         dict.fromkeys(
             entry.menu_name for entry in entries if entry.workflow_id == workflow.id
@@ -63,4 +66,16 @@ def header_for(
         tuple(kind for kind in KINDS if kind != "nothing"),
         names,
         tuple(notes),
+    )
+
+
+_DESTINATIONS = {"dolphin": "Dolphin", "files": "Files", "launcher": "the launcher"}
+
+
+def problem_lines(workflow_id: str, problems: Sequence[SyncProblem]) -> tuple[str, ...]:
+    return tuple(
+        f"Not added to {_DESTINATIONS[problem.target]}: {problem.message}"
+        for problem in problems
+        if problem.target in _DESTINATIONS
+        and problem.workflow_id in {None, workflow_id}
     )

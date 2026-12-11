@@ -33,6 +33,7 @@ from bazzite_scheduler.ui.setting_rows import RowContext  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext, support_for  # noqa: E402
 
 if TYPE_CHECKING:
+    from bazzite_scheduler.ui.desktop_header_parts import DesktopHeader
     from bazzite_scheduler.ui.event_header import EventHeader
     from bazzite_scheduler.ui.folder_header import FolderHeader
     from bazzite_scheduler.ui.schedule_header import ScheduleHeader
@@ -323,13 +324,8 @@ class Canvas(Gtk.ScrolledWindow):
                 and (event := self.event_header()) is not None
             ):
                 event.refresh()
-            elif workflow_type in {WorkflowType.QUICK_ACTION, WorkflowType.APPLICATION}:
-                from bazzite_scheduler.ui.desktop_header_parts import DesktopHeader
-
-                if isinstance(
-                    header := self.header_slot.get_first_child(), DesktopHeader
-                ):
-                    header.refresh()
+            elif (header := self.desktop_header()) is not None:
+                header.refresh()
             return
         self._header_type = workflow_type
         scheduled = self.schedule_header()
@@ -340,6 +336,17 @@ class Canvas(Gtk.ScrolledWindow):
         support = support_for(workflow_type)
         if support and support.header:
             self.header_slot.append(support.header(self._context))
+
+    def desktop_header(self) -> DesktopHeader | None:
+        if self._header_type not in {
+            WorkflowType.QUICK_ACTION,
+            WorkflowType.APPLICATION,
+        }:
+            return None
+        from bazzite_scheduler.ui.desktop_header_parts import DesktopHeader
+
+        child = self.header_slot.get_first_child()
+        return child if isinstance(child, DesktopHeader) else None
 
     def schedule_header(self) -> ScheduleHeader | None:
         child = self.header_slot.get_first_child()

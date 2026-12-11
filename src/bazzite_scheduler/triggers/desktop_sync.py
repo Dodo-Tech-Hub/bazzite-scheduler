@@ -14,6 +14,7 @@ from bazzite_scheduler.host import bridge
 from bazzite_scheduler.storage.atomic import write_atomic
 from bazzite_scheduler.storage.owned_files import MAX_READ, owner_of
 from bazzite_scheduler.storage.paths import data_home
+from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers import SyncProblem, SyncReport
 from bazzite_scheduler.triggers.desktop_entries import (
     Entry,
@@ -165,7 +166,8 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> SyncReport:
     usable = [_with_available_icon(workflow, icons) for workflow in workflows]
     entries, problems = desired_entries(usable, folders, icons)
     report = reconcile_entries(entries, folders, refresh_launcher=True)
-    return SyncReport(report.changes, (*problems, *report.problems))
+    cleanup = _prune_icons(icons, {workflow.id for workflow in workflows})
+    return SyncReport(report.changes, (*problems, *report.problems, *cleanup))
 
 
 MAX_ICON_BYTES = 1024 * 1024
@@ -213,3 +215,31 @@ def _with_available_icon(workflow: Workflow, icons: Path) -> Workflow:
         return workflow
     desktop = {**(workflow.trigger.desktop or {}), "icon": ""}
     return replace(workflow, trigger=replace(workflow.trigger, desktop=desktop))
+
+
+def remove_all_entries() -> SyncReport:
+    """Remove generated entries while keeping stored workflows and their icons."""
+    return reconcile_entries([], EntryFolders.defaults(), refresh_launcher=True)
+
+
+def _prune_icons(folder: Path, active_ids: set[str]) -> list[SyncProblem]:
+    stored = WorkflowStore()
+    problems: list[SyncProblem] = []
+    try:
+        if folder.is_symlink():
+            return problems
+        for path in folder.iterdir():
+            if (
+                path.suffix in _CUSTOM_ICONS
+                and is_uuid(path.stem)
+                and path.stem not in active_ids
+                and not stored.path(path.stem).exists()
+                and not path.is_symlink()
+                and path.is_file()
+            ):
+                path.unlink()
+    except FileNotFoundError:
+        pass
+    except OSError as error:
+        problems.append(SyncProblem(None, Place.LAUNCHER, _file_problem(error)))
+    return problems

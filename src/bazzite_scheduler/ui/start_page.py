@@ -207,6 +207,7 @@ class StartPage(Adw.NavigationPage):
         menu.append("Import", "app.import")
         menu.append("Repair Schedules", "app.repair-schedules")
         menu.append("Remove All Schedules", "app.remove-all-schedules")
+        menu.append("Preferences", "app.preferences")
         menu.append("Keyboard Shortcuts", "app.shortcuts")
         menu.append("About Bazzite Scheduler", "app.about")
         main_menu = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu)

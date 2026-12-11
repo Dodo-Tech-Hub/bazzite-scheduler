@@ -219,15 +219,15 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [ ] T102 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_lifecycle_edit.py` that after rename, kind change, and file manager change the folders equal the desired set and an entry of a switched-off file manager is removed (US4.1, US4.2, SC-004).
 - [ ] T103 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_lifecycle_type.py` that changing Quick Action to Application removes the menu entries and adds the launcher, and changing to Manual, Scheduled, or Folder Action removes all entries (FR-022, US4.3, US4.4).
-- [ ] T104 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_lifecycle_delete.py` that deleting a workflow removes all its entries, and that a copied icon is removed only when its workflow no longer exists (FR-023, US4.5; `data-model.md` `Custom icon.Lifetime`).
-- [ ] T105 [P] [US4] Unit test the problem lines in `tests/unit/ui_model/test_desktop_header_problems.py`: "Not added to <Dolphin / Files / the launcher>: <reason>" per `SyncProblem` and a Try Again flag (FR-027; `data-model.md` `Sync problem.message`).
+- [x] T104 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_icon_install.py` that deleting a workflow removes all its entries, and that a copied icon is removed only when its workflow no longer exists (FR-023, US4.5; `data-model.md` `Custom icon.Lifetime`).
+- [x] T105 [P] [US4] Unit test the problem lines in `tests/unit/ui_model/test_desktop_header.py`: "Not added to <Dolphin / Files / the launcher>: <reason>" per `SyncProblem` and a Try Again flag (FR-027; `data-model.md` `Sync problem.message`).
 - [ ] T106 [P] [US4] [Bazzite] Widget test in `tests/ui/test_desktop_editor_sync.py` (marker `ui`) that a save, a type change, and a delete in the editor call `triggers.sync_all` with temporary entry folders (FR-020, FR-021).
 
 ### Implementation
 
-- [ ] T107 Delete copied icon files whose workflow no longer exists in `sync` in `src/bazzite_scheduler/triggers/desktop_sync.py`, and fall back to the app icon when an imported `custom.*` icon has no file (`data-model.md` `Custom icon.Lifetime`).
-- [ ] T108 Add the problem texts and Try Again flag to the header view-model in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-027).
-- [ ] T109 Add the problem banner with a "Try Again" button that runs `triggers.sync_all` in a worker thread to `src/bazzite_scheduler/ui/desktop_header_parts.py` (FR-027).
+- [x] T107 Delete copied icon files whose workflow no longer exists in `sync` in `src/bazzite_scheduler/triggers/desktop_sync.py`, and fall back to the app icon when an imported `custom.*` icon has no file (`data-model.md` `Custom icon.Lifetime`).
+- [x] T108 Add the problem texts and Try Again flag to the header view-model in `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-027).
+- [x] T109 Add the problem banner with a "Try Again" button that runs `triggers.sync_all` in a worker thread to `src/bazzite_scheduler/ui/desktop_header_parts.py` (FR-027).
 
 ### Checks on the Bazzite test machine and on KDE
 
@@ -256,7 +256,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [ ] T119 Add the Quick Action and Application review line functions to `src/bazzite_scheduler/triggers/desktop_entries.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`).
 - [ ] T120 Register `TypeRules(check, review_line)` for `quick_action` and `application` in `TYPE_RULES` in `src/bazzite_scheduler/triggers/__init__.py`, with a `check` that adds no issue because a Quick Action with kind `nothing` is a sync problem (001 research R20; `data-model.md` `Desktop settings.kind`).
-- [ ] T121 Add the untrusted note to the header view-model in `src/bazzite_scheduler/ui/model/desktop_header.py` and show it in `src/bazzite_scheduler/ui/desktop_header_parts.py` (US5.3).
+- [x] T121 Add the untrusted note to the header view-model in `src/bazzite_scheduler/ui/model/desktop_header.py` and show it in `src/bazzite_scheduler/ui/desktop_header_parts.py` (US5.3).
 
 ### Checks on the Bazzite test machine and on KDE
 
@@ -278,9 +278,9 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Implementation
 
-- [ ] T126 Add a Preferences dialog with the row "Remove all desktop entries", a destructive confirmation, a worker thread running `desktop_sync.sync([])`, and the message that entries return on the next save or app start unless the workflow type changes or the workflow is deleted, to `src/bazzite_scheduler/ui/desktop_preferences.py` (FR-026, US6.4).
-- [ ] T127 Add the `app.preferences` action to `src/bazzite_scheduler/ui/app.py`, because 003 plans no Preferences window (see Notes).
-- [ ] T128 Add a Preferences item to the main menu in `src/bazzite_scheduler/ui/window.py`.
+- [x] T126 Add a Preferences dialog with the row "Remove all desktop entries", a destructive confirmation, a worker thread running `desktop_sync.sync([])`, and the message that entries return on the next save or app start unless the workflow type changes or the workflow is deleted, to `src/bazzite_scheduler/ui/desktop_preferences.py` (FR-026, US6.4).
+- [x] T127 Add the `app.preferences` action to `src/bazzite_scheduler/ui/app.py`, because 003 plans no Preferences window (see Notes).
+- [x] T128 Add a Preferences item to the main menu in `src/bazzite_scheduler/ui/start_page.py`.
 
 ### Checks on the Bazzite test machine and on KDE
 
