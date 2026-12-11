@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from bazzite_scheduler.engine.model import Workflow, WorkflowType, is_uuid
+from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType, is_uuid
 from bazzite_scheduler.storage.paths import host_data_home
+from bazzite_scheduler.triggers import SyncProblem
 
 APP_ID = "io.github.dodotechhub.bazzitescheduler"
 
@@ -113,5 +115,49 @@ def icon_value(workflow_id: str, icon: str, icons_dir: Path) -> str:
     if not is_uuid(workflow_id):
         raise ValueError("Invalid workflow ID.")
     if icon in {"custom.png", "custom.svg"}:
-        return str(icons_dir / workflow_id / icon)
+        return str(icons_dir / (workflow_id + Path(icon).suffix))
     return icon or APP_ID
+
+
+Renderer = Callable[[Workflow, DesktopSettings, EntryFolders, Path], Entry]
+RENDERERS: dict[Place, Renderer] = {}
+_QUICK_ACTION_PLACES = {
+    "dolphin_and_files": (Place.DOLPHIN, Place.FILES),
+    "dolphin": (Place.DOLPHIN,),
+    "files": (Place.FILES,),
+}
+
+
+def desired_entries(
+    workflows: Sequence[Workflow], folders: EntryFolders, icons_dir: Path
+) -> tuple[list[Entry], list[SyncProblem]]:
+    entries: list[Entry] = []
+    problems: list[SyncProblem] = []
+    for workflow in sorted(
+        workflows, key=lambda workflow: (workflow.created, workflow.id)
+    ):
+        if workflow.trust is not Trust.TRUSTED:
+            continue
+        settings = desktop_settings(workflow)
+        if settings is None:
+            continue
+        places = (
+            (Place.LAUNCHER,)
+            if workflow.type is WorkflowType.APPLICATION
+            else _QUICK_ACTION_PLACES[settings.file_managers]
+        )
+        for place in places:
+            if (
+                workflow.type is WorkflowType.QUICK_ACTION
+                and settings.kind == "nothing"
+            ):
+                problems.append(
+                    SyncProblem(
+                        workflow.id, place, "Choose what the Quick Action receives."
+                    )
+                )
+                continue
+            renderer = RENDERERS.get(place)
+            if renderer is not None:
+                entries.append(renderer(workflow, settings, folders, icons_dir))
+    return entries, problems

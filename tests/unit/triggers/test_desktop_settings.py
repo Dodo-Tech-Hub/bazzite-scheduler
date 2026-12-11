@@ -84,7 +84,7 @@ def test_icon_value_uses_app_theme_or_a_workflow_path(tmp_path: Path) -> None:
     assert icon_value(workflow.id, "", tmp_path) == APP_ID
     assert icon_value(workflow.id, "document-save", tmp_path) == "document-save"
     assert icon_value(workflow.id, "custom.png", tmp_path) == str(
-        tmp_path / workflow.id / "custom.png"
+        tmp_path / f"{workflow.id}.png"
     )
     with pytest.raises(ValueError, match="Invalid workflow ID"):
         icon_value("../other", "custom.png", tmp_path)
