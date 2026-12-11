@@ -35,6 +35,7 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
     WorkflowDocument,
     trigger_defaults,
 )
+from bazzite_scheduler.ui.model.run_history import run_trigger_label  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import RunOrigin, UiRunState  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import Poller, RunBridge  # noqa: E402
 from bazzite_scheduler.ui.start_page import RowCallbacks, StartPage  # noqa: E402
@@ -303,7 +304,7 @@ class MainWindow(Adw.ApplicationWindow):
         if record is None or record.run_id != run_id:
             return  # the record is written a moment after the lock is taken; the next poll sees it
         session.set_elsewhere(record.trigger)
-        self.toast(f"A run started from {record.trigger.value}")
+        self.toast(f"A run started from {run_trigger_label(record)}")
 
     def _search(self) -> None:
         """Ctrl+F: the library search in the editor, the workflow search on the start view."""

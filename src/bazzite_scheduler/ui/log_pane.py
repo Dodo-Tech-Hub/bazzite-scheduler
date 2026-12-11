@@ -9,7 +9,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, Gio, GObject, Gtk  # noqa: E402
 
-from bazzite_scheduler.engine.model import LogLevel, RunRecord  # noqa: E402
+from bazzite_scheduler.engine.model import LogLevel, RunRecord, Trigger  # noqa: E402
+from bazzite_scheduler.ui.model.run_history import run_trigger_label  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     LEVEL_LABELS,
     LogRow,
@@ -43,7 +44,9 @@ class LogItem(GObject.Object):
 
 def run_label(record: RunRecord) -> str:
     result = record.result.value.capitalize() if record.result else "Running"
-    trigger = record.trigger.value.replace("_", " ").capitalize()
+    trigger = run_trigger_label(record)
+    if record.trigger is not Trigger.EVENT:
+        trigger = trigger.replace("_", " ").capitalize()
     return f"{record.started:%Y-%m-%d %H:%M:%S}, {trigger}, {result}"
 
 
