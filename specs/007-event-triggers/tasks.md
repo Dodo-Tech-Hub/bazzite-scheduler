@@ -222,8 +222,8 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 - [x] T092 [US2] Implement `idle_ms` and `idle_inhibited` in `src/bazzite_scheduler/triggers/probes.py` with the `gdbus` argv of research E4 per `idle_source`.
 - [x] T093 [US2] Add the `idle` and `back_from_idle` rules and the last idle period to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.idle` and `Event.back_from_idle`.
-- [ ] T094 [US2] Add the adaptive idle polling and the "idle probe needed" rule to `needed_probes` and `watch()` in `src/bazzite_scheduler/triggers/event_detect.py` and `src/bazzite_scheduler/triggers/event_watch.py`.
-- [ ] T095 [US2] Add the idle controls (minutes dropdown, ignore-inhibitors switch, capability note) to the lookup tables of `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
+- [x] T094 [US2] Add the adaptive idle polling and the "idle probe needed" rule to `needed_probes` and `watch()` in `src/bazzite_scheduler/triggers/event_detect.py` and `src/bazzite_scheduler/triggers/event_watch.py`.
+- [x] T095 [US2] Add the idle controls (minutes dropdown, ignore-inhibitors switch, capability note) to the lookup tables of `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
 - [ ] T096 [US2] [Bazzite] Run quickstart B2 row US2 (idle 2 minutes, back from idle with 1 minute minimum, then a full-screen video) on the test machine and record the result in a note at the end of this phase (SC-001).
 - [ ] T097 [US2] [GamingMode] Check on a deck image that the idle rows show "Does not work in Gaming Mode" and never fire, and record it in a note at the end of this phase.
 - [ ] T098 [US2] [KDE] Run the idle checks of quickstart B2 row US2 on a KDE machine and record the result, or the KDE fallback decision recorded by T019, in a note at the end of this phase.
@@ -288,7 +288,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 - [x] T126 [US4] Implement `installed_games` and `game_name` in `src/bazzite_scheduler/triggers/steam.py` and wire the registry-mtime cache (and the `pgrep` fallback only if T014 chose it) into the readings of `src/bazzite_scheduler/triggers/event_watch.py`.
 - [x] T127 [US4] Add the four app and game rules, their variables, and the text item to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.app_opened`, `Event.app_closed`, `Event.game_started`, and `Event.game_closed`.
-- [ ] T128 [US4] Build the app and game pickers (popover with search entry and "Any" for games, worker thread loading from 002's installed-app list and `installed_games`) in `src/bazzite_scheduler/ui/event_pickers.py` and add their rows to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py` (FR-026).
+- [x] T128 [US4] Build the app and game pickers (popover with search entry and "Any" for games, worker thread loading from 002's installed-app list and `installed_games`) in `src/bazzite_scheduler/ui/event_pickers.py` and add their rows to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py` (FR-026).
 - [ ] T129 [US4] [Bazzite] Run quickstart B2 row US4 (App opened Text Editor, Game started and Game closed with an installed game, terminal start) on the test machine and record the result in a note at the end of this phase (SC-001).
 
 **Checkpoint**: User Stories 1 to 4 work independently.
@@ -340,7 +340,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 - [x] T145 [US6] Add the `battery_above`, charger, wake, network, Wi-Fi, and `session_started` rules to `step()` in `src/bazzite_scheduler/triggers/event_detect.py`, citing data-model.md `Event.battery_above`, `Event.charger_connected`, `Event.wake`, `Event.wifi_joined`, and `Event.session_started`.
 - [x] T146 [US6] Implement `sleep_gap`, the `CLOCK_BOOTTIME` versus `monotonic` check, and the network wait in `src/bazzite_scheduler/triggers/probes.py` and `src/bazzite_scheduler/triggers/event_watch.py` (research E5).
 - [x] T147 [US6] Fire "Session started: <kind>" once at watcher start (or use the session fallback if T016 or T017 chose it) in `src/bazzite_scheduler/triggers/event_watch.py`.
-- [ ] T148 [US6] Add the Wi-Fi picker (known networks, "Any") to `src/bazzite_scheduler/ui/event_pickers.py` and the rows of all events of this phase to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
+- [x] T148 [US6] Add the Wi-Fi picker (known networks, "Any") to `src/bazzite_scheduler/ui/event_pickers.py` and the rows of all events of this phase to `src/bazzite_scheduler/ui/model/event_form.py` and `src/bazzite_scheduler/ui/event_header.py`.
 - [ ] T149 [US6] [Bazzite] Run quickstart B2 row US6 (network cable, suspend and wake, log out and in for Session started: Desktop Mode) on the test machine and record the result in a note at the end of this phase (SC-001).
 - [ ] T150 [US6] [Bazzite] [Hardware] Run quickstart B2 row US6 for charger events and Wi-Fi joined and left on a machine that has them, and record the result; leave open and report "not run" otherwise.
 - [ ] T151 [US6] [GamingMode] Check "Session started: Gaming Mode" on a deck image and record the result in a note at the end of this phase.
@@ -383,7 +383,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 
 - [x] T164 [P] Update `README.md` "Known limits" (create the section if it does not exist yet, analysis A15) with: idle events and conditions do not work in Gaming Mode; controller activity is not read directly (a game or Steam that keeps the screen awake counts as active); apps started from a terminal are not seen; KDE idle is untested until a KDE machine checks it (plan "Spec notes for the owner", spec US4.4, research E4).
 - [x] T165 [P] Add the watcher to the "Removing schedules" section of `README.md` (`systemctl --user disable --now bazzite-scheduler-events.service` before `flatpak uninstall`, or `bazzite-scheduler schedules remove-all --yes`) as in `specs/007-event-triggers/contracts/units.md` "Manual removal".
-- [ ] T166 Confirm `tests/unit/test_architecture.py` passes: no `gi` import in `triggers` or `storage`, no process started outside `host/bridge.py`, `engine` imports nothing from `triggers`, and `cli.main`'s `watch-events` handler imports nothing from `ui`.
+- [x] T166 Confirm `tests/unit/test_architecture.py` passes: no `gi` import in `triggers` or `storage`, no process started outside `host/bridge.py`, `engine` imports nothing from `triggers`, and `cli.main`'s `watch-events` handler imports nothing from `ui`.
 - [ ] T167 Review the code of this feature (`src/bazzite_scheduler/triggers/event_watch.py`, `event_run.py`, `automatic.py`, `probes.py`, `steam.py`, the pending and answer files in `src/bazzite_scheduler/storage/event_state.py`, and the `app.answer-run` action) with the vendored security audit skill in guidance mode (`.agents/skills/security-audit/`, AGENTS.md "Security review") before the PR, fix confirmed findings, and summarize them in the PR without committing the raw run.
 - [ ] T168 [Bazzite] Run quickstart B3: ten Event workflows covering every kind the machine supports, all on, for one hour; record average CPU (`CPUUsageNSec` over elapsed time under 1%) and `MemoryCurrent` (under 50 MB) from `systemctl --user show bazzite-scheduler-events.service` in the PR (FR-013, SC-005). If the budget fails, raise the interval of the costly probe to 10 s as research E13 says and tell the owner.
 - [ ] T169 [Bazzite] Run quickstart B2 row Reboot (editor closed, reboot, log in, trigger an event) and record that the run fires (SC-002, FR-009).
@@ -393,6 +393,7 @@ Changes needed in 005 are not tasks here: 005 is implemented after 007 and makes
 - [ ] T173 [Bazzite] Run `BS schedules remove-all --yes` and confirm `ls ~/.config/systemd/user/` shows no `bazzite-scheduler-*` file and no `bazzite-scheduler-run-*` unit remains after all Bazzite tests.
 - [ ] T174 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every failure in the files this feature touches.
 - [ ] T175 Run quickstart part A (`uv run pytest tests/unit/triggers tests/unit/ui_model`) and write the report of the highest level reached (builds, tested, run), naming every row that could not be checked: each `[Hardware]` row (battery, Wi-Fi, Bluetooth), each `[KDE]`, `[GamingMode]`, and `[RemovableDrive]` row.
+  Tested in Cloud: 768 checks passed across triggers, editor models, and architecture. The full suite on the Spec 005 merge commit passed with 1,844 tests and 53 skips. Live battery, Wi-Fi, Bluetooth, removable drive, KDE, and Gaming Mode checks remain open.
 
 ## Dependencies and Execution Order
 
