@@ -11,6 +11,7 @@ from bazzite_scheduler.engine.model import Trust, Workflow, WorkflowType
 from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.active import active_run
 from bazzite_scheduler.storage.event_state import EventStateStore
+from bazzite_scheduler.storage.folder_state import FolderStateStore
 from bazzite_scheduler.storage.owned_files import WATCHER_UNIT
 from bazzite_scheduler.storage.schedule_state import ScheduleStateStore
 from bazzite_scheduler.storage.unit_files import UnitFileStore
@@ -22,6 +23,7 @@ from bazzite_scheduler.storage.workflows import (
 from bazzite_scheduler.triggers import SyncProblem, SyncReport, probes, systemd, units
 from bazzite_scheduler.triggers.event_model import check as check_event
 from bazzite_scheduler.triggers.event_model import watchable_workflows
+from bazzite_scheduler.triggers.folder import folder_issues, stored_folder
 from bazzite_scheduler.triggers.schedule import (
     Schedule,
     ScheduleKind,
@@ -159,10 +161,51 @@ def _report(
     )
 
 
+def _sync_folder_path(
+    workflow: Workflow,
+    name: str,
+    state: FolderStateStore,
+    *,
+    enabled: bool,
+    previous: str | None,
+    desired: str,
+    active_state: str | None,
+) -> tuple[str, ...]:
+    settings = stored_folder(workflow)
+    saved = state.load(workflow.id)
+    if (workflow.trigger.enabled and (not enabled or saved is None)) or (
+        saved is not None
+        and (saved.folder, saved.include_hidden)
+        != (settings.path, settings.include_hidden)
+    ):
+        state.reset(workflow)
+    if not workflow.trigger.enabled:
+        if enabled:
+            systemd.disable(name, now=True)
+            return ("disabled",)
+        return ()
+    if active_state == "failed":
+        systemd.reset_failed(list(units.folder_unit_names(workflow.id)))
+    if not enabled or active_state not in {None, "active", "activating"}:
+        systemd.enable(name, now=True)
+        return ("enabled",)
+    if previous is not None and _path_setting(previous) != _path_setting(desired):
+        systemd.try_restart(name)
+        return ("restarted",)
+    return ()
+
+
+def _path_setting(text: str) -> str | None:
+    return next(
+        (line for line in text.splitlines() if line.startswith("PathChanged=")), None
+    )
+
+
 def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSyncReport:
     """Apply one batch, leaving conflicting files alone and preserving paused units."""
     files = UnitFileStore()
     state = ScheduleStateStore()
+    folder_state = FolderStateStore()
     changes: list[UnitChange] = []
     problems: list[SyncProblem] = []
     try:
@@ -175,9 +218,16 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
         for w in workflows
         if w.type == WorkflowType.SCHEDULED and (only is None or w.id == only)
     }
-    ids = set(scheduled) | {
-        _id(name) for name in set(installed) | unowned if name != WATCHER_UNIT
+    folders = {
+        w.id: w
+        for w in workflows
+        if w.type is WorkflowType.FOLDER_ACTION and (only is None or w.id == only)
     }
+    ids = (
+        set(scheduled)
+        | folders.keys()
+        | {_id(name) for name in set(installed) | unowned if name != WATCHER_UNIT}
+    )
     ids.update(_id(link.name) for link in links if link.name != WATCHER_UNIT)
     if only is not None:
         ids.add(only)
@@ -222,6 +272,26 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
             ScheduleKind.AT_LOGIN,
         }:
             repeating.add(activator)
+
+    folder_paths: dict[str, Workflow] = {}
+    now = datetime.now(UTC)
+    for workflow_id, workflow in folders.items():
+        if workflow_id in blocked or workflow.trust is not Trust.TRUSTED:
+            continue
+        if not workflow.trigger.enabled and workflow_id not in installed_ids:
+            continue
+        if folder_issues(workflow, now):
+            continue
+        try:
+            desired.update(units.render(workflow, None))
+        except ValueError as error:
+            blocked.add(workflow_id)
+            problems.append(SyncProblem(workflow_id, "Folder", str(error)))
+            continue
+        service, path = units.folder_unit_names(workflow_id)
+        folder_paths[path] = workflow
+        switches[path] = switches[service] = bool(workflow.trigger.enabled)
+        repeating.add(path)
 
     if WATCHER_UNIT not in unowned and watchable_workflows(workflows):
         desired[WATCHER_UNIT] = units.render_watcher()
@@ -318,6 +388,20 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
                     systemd.try_restart(name)
                     changes.append(UnitChange(workflow_id, name, "restarted"))
                 continue
+            if name in folder_paths:
+                actions = _sync_folder_path(
+                    folder_paths[name],
+                    name,
+                    folder_state,
+                    enabled=enabled,
+                    previous=previous,
+                    desired=desired[name],
+                    active_state=shown.get(name, {}).get("ActiveState"),
+                )
+                changes.extend(
+                    UnitChange(workflow_id, name, action) for action in actions
+                )
+                continue
             if _starts_now(name) and previous is not None:
                 persistent = "Persistent=true" in desired[name].splitlines()
                 if persistent and (timing_changed or (on and not enabled)):
@@ -333,7 +417,9 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
             elif not on and enabled:
                 systemd.disable(name, now=_starts_now(name))
                 changes.append(UnitChange(workflow_id, name, "disabled"))
-        except (HostError, OSError) as error:
+        except (HostError, OSError, ValueError) as error:
+            if name in folder_paths and not isinstance(error, HostError):
+                blocked.add(workflow_id)
             problems.append(SyncProblem(workflow_id, name, str(error)))
 
     try:
@@ -347,6 +433,12 @@ def sync(workflows: Sequence[Workflow], only: str | None = None) -> ScheduleSync
             state.delete(workflow_id)
         except OSError as error:
             problems.append(SyncProblem(workflow_id, "Schedule state", str(error)))
+    try:
+        folder_ids = {only} if only is not None else folder_state.list_ids()
+        for workflow_id in folder_ids - folders.keys() - blocked:
+            folder_state.delete(workflow_id)
+    except (OSError, ValueError) as error:
+        problems.append(SyncProblem(only, "Folder state", str(error)))
     return _report(changes, problems)
 
 

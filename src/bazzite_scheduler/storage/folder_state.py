@@ -81,6 +81,16 @@ class FolderStateStore:
             self._path(workflow_id), json.dumps(raw, ensure_ascii=True).encode("ascii")
         )
 
+    def list_ids(self) -> set[str]:
+        try:
+            return {
+                path.stem
+                for path in self.root.iterdir()
+                if path.suffix == ".json" and is_uuid(path.stem)
+            }
+        except FileNotFoundError:
+            return set()
+
     def delete(self, workflow_id: str) -> None:
         self._path(workflow_id).unlink(missing_ok=True)
 
