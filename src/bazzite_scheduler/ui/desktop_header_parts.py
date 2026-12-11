@@ -17,6 +17,7 @@ from bazzite_scheduler.triggers.desktop_entries import (  # noqa: E402
     desktop_settings,
     kind_label,
 )
+from bazzite_scheduler.ui.desktop_icon_chooser import DesktopIconChooser  # noqa: E402
 from bazzite_scheduler.ui.model.desktop_header import FILE_MANAGERS, header_for  # noqa: E402
 from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
@@ -54,6 +55,8 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         self._progress = Adw.SwitchRow(title="Show progress window")
         self._progress.connect("notify::active", self._progress_changed)
         group.add(self._progress)
+        self._icon = DesktopIconChooser(workflow.id, lambda icon: self._save(icon=icon))
+        self.append(self._icon)
         self._name = Gtk.Label(xalign=0, wrap=True)
         self.append(self._name)
         self._notes = Gtk.Label(xalign=0, wrap=True, css_classes=["dim-label"])
@@ -90,6 +93,7 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
                 tuple(FILE_MANAGERS).index(settings.file_managers)
             )
             self._progress.set_active(settings.show_progress_window)
+            self._icon.refresh(settings.icon)
             prefix = (
                 "Menu name"
                 if workflow.type is WorkflowType.QUICK_ACTION

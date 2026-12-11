@@ -5,7 +5,9 @@ import logging
 import os
 import stat
 from collections.abc import Sequence
+from dataclasses import replace
 from pathlib import Path
+from xml.etree import ElementTree
 
 from bazzite_scheduler.engine.model import Workflow, is_uuid
 from bazzite_scheduler.host import bridge
@@ -18,6 +20,8 @@ from bazzite_scheduler.triggers.desktop_entries import (
     EntryFolders,
     Place,
     desired_entries,
+    desktop_settings,
+    icon_value,
 )
 
 
@@ -157,6 +161,55 @@ def _refresh_launcher(folder: Path) -> None:
 def sync(workflows: Sequence[Workflow], only: str | None = None) -> SyncReport:
     """Reconcile all desktop entries together so duplicate names stay consistent."""
     folders = EntryFolders.defaults()
-    entries, problems = desired_entries(workflows, folders, data_home() / "icons")
+    icons = data_home() / "icons"
+    usable = [_with_available_icon(workflow, icons) for workflow in workflows]
+    entries, problems = desired_entries(usable, folders, icons)
     report = reconcile_entries(entries, folders, refresh_launcher=True)
     return SyncReport(report.changes, (*problems, *report.problems))
+
+
+MAX_ICON_BYTES = 1024 * 1024
+_CUSTOM_ICONS = {".png", ".svg"}
+
+
+class _IconTree(ElementTree.TreeBuilder):
+    def doctype(self, name: str, public_id: str | None, system_id: str | None) -> None:
+        raise ValueError("SVG icons cannot contain a document type declaration.")
+
+
+def _is_svg(data: bytes) -> bool:
+    try:
+        parser = ElementTree.XMLParser(target=_IconTree())  # noqa: S314
+        root = ElementTree.fromstring(data, parser=parser)  # noqa: S314
+    except ElementTree.ParseError:
+        return False
+    return root.tag in {"svg", "{http://www.w3.org/2000/svg}svg"}
+
+
+def install_custom_icon(workflow_id: str, data: bytes, suffix: str) -> str:
+    if not is_uuid(workflow_id):
+        raise ValueError("Invalid workflow ID.")
+    suffix = suffix.lower()
+    if not (0 < len(data) <= MAX_ICON_BYTES):
+        raise ValueError("Choose an icon no larger than 1 MiB.")
+    valid = (suffix == ".png" and data.startswith(b"\x89PNG\r\n\x1a\n")) or (
+        suffix == ".svg" and _is_svg(data)
+    )
+    if not valid:
+        raise ValueError("Choose a PNG or SVG image.")
+    icons = data_home() / "icons"
+    write_atomic(icons / f"{workflow_id}{suffix}", data, mode=0o600)
+    for other in _CUSTOM_ICONS - {suffix}:
+        (icons / f"{workflow_id}{other}").unlink(missing_ok=True)
+    return f"custom{suffix}"
+
+
+def _with_available_icon(workflow: Workflow, icons: Path) -> Workflow:
+    settings = desktop_settings(workflow)
+    if settings is None or settings.icon not in {"custom.png", "custom.svg"}:
+        return workflow
+    path = Path(icon_value(workflow.id, settings.icon, icons))
+    if path.is_file() and not path.is_symlink():
+        return workflow
+    desktop = {**(workflow.trigger.desktop or {}), "icon": ""}
+    return replace(workflow, trigger=replace(workflow.trigger, desktop=desktop))
