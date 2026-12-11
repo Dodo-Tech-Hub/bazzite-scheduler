@@ -35,16 +35,16 @@ def _sync_schedules(workflows: Sequence[Workflow], only: str | None) -> SyncRepo
     return sync(workflows, only)
 
 
-def _schedule_hooks() -> TriggerHooks:
+def _schedule_hooks(*, can_ask: bool = True) -> TriggerHooks:
     from bazzite_scheduler.triggers.schedule_run import ScheduleRunHooks
 
-    return ScheduleRunHooks()
+    return ScheduleRunHooks(can_ask=can_ask)
 
 
-def _event_hooks(token: str) -> TriggerHooks:
+def _event_hooks(token: str, *, can_ask: bool = True) -> TriggerHooks:
     from bazzite_scheduler.triggers.event_run import EventRunHooks
 
-    return EventRunHooks(token)
+    return EventRunHooks(token, can_ask=can_ask)
 
 
 def _check_schedule(workflow: Workflow, now: datetime) -> list[Issue]:

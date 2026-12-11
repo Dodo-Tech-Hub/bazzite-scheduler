@@ -4,8 +4,10 @@ import json
 import os
 import re
 import stat
+import time
 import unicodedata
 from collections.abc import Mapping
+from contextlib import suppress
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -270,3 +272,54 @@ class EventStateStore:
 
     def delete_answer(self, token: str) -> None:
         self._token_path(token, answer=True).unlink(missing_ok=True)
+
+    def _waiting_path(self, workflow_id: str) -> Path:
+        if not UUID_PATTERN.fullmatch(workflow_id):
+            raise ValueError("Invalid workflow ID.")
+        return self.root / "asks" / f"{workflow_id}.waiting"
+
+    def write_waiting(self, workflow_id: str, token: str) -> None:
+        if not EVENT_TOKEN.fullmatch(token):
+            raise ValueError("Invalid event token.")
+        write_atomic(self._waiting_path(workflow_id), token.encode("ascii"))
+
+    def delete_waiting(self, workflow_id: str) -> None:
+        self._waiting_path(workflow_id).unlink(missing_ok=True)
+
+    def submit_answer(self, target: str) -> bool:
+        token, _, answer = target.partition("/")
+        if not EVENT_TOKEN.fullmatch(token) or answer not in ("run", "skip"):
+            return False
+        waiting = None
+        for marker in (self.root / "asks").glob("*.waiting"):
+            if not UUID_PATTERN.fullmatch(marker.stem):
+                continue
+            try:
+                if time.time() - marker.lstat().st_mtime < 180 and _read(
+                    marker, 32
+                ) == token.encode("ascii"):
+                    waiting = marker
+                    break
+            except OSError, ValueError:
+                continue
+        if waiting is None:
+            return False
+
+        path = self._token_path(token, answer=True)
+        try:
+            descriptor = os.open(
+                path, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600
+            )
+        except OSError:
+            return False
+        try:
+            with os.fdopen(descriptor, "wb") as stream:
+                os.fchmod(stream.fileno(), 0o600)
+                stream.write(answer.encode("ascii"))
+            if _read(waiting, 32) == token.encode("ascii"):
+                return True
+        except OSError, ValueError:
+            pass
+        with suppress(OSError):
+            path.unlink(missing_ok=True)
+        return False

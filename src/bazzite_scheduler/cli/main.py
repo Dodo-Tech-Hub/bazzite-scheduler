@@ -235,7 +235,13 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
 
         hooks = ConditionCheckHooks()
     elif factory is not None:
-        hooks = factory(args.event) if trigger is Trigger.EVENT else factory()
+        hook_args = (args.event,) if trigger is Trigger.EVENT else ()
+        hook_options = (
+            {"can_ask": False}
+            if args.no_interaction and trigger in {Trigger.EVENT, Trigger.SCHEDULE}
+            else {}
+        )
+        hooks = factory(*hook_args, **hook_options)
     confirmed = False
 
     def confirm(summary: ReviewSummary) -> bool:
