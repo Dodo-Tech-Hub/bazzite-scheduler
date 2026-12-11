@@ -133,7 +133,7 @@ description: "Task list for Folder Actions (005)"
 
 ### Tests for User Story 2 (write first, see them fail)
 
-- [ ] T057 [P] [US2] Write unit tests with a fake clock in `tests/unit/triggers/test_folder_run_readiness.py` for a file whose size grows every second for 20 s being ready only 5 s after its last change, and an item still changing 10 minutes after first seen being given up, not remembered, not waited on again in the same process, and reported with "left out <n> items that kept changing for 10 minutes" (FR-008, FR-009).
+- [x] T057 [P] [US2] Write unit tests with a fake clock in `tests/unit/triggers/test_folder_run_readiness.py` for a file whose size grows every second for 20 s being ready only 5 s after its last change, and an item still changing 10 minutes after first seen being given up, not remembered, not waited on again in the same process, and reported with "left out <n> items that kept changing for 10 minutes" (FR-008, FR-009).
 - [ ] T058 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_batch.py` showing 200 names appearing over 3 s give one `RunWith` of 200 sorted absolute paths, a 10 s pause in the middle gives two with no name twice, and an item added and removed before the settle time gives no run (FR-011, SC-004).
 - [ ] T059 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_folder_item.py` showing a new subfolder is one item that is ready only after its inner file settles, changes inside existing subfolders are ignored, and a symlink is checked with its own `lstat` only (FR-013).
 - [ ] T060 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_ignored.py` through the hooks showing `.hidden`, `notes.txt~`, and `movie.mkv.part` are never given, the final name after the `.part` rename is given, and with `include_hidden` on they are given like any item (FR-010).
@@ -257,9 +257,9 @@ description: "Task list for Folder Actions (005)"
 
 ### Tests for User Story 6 (write first, see them fail)
 
-- [ ] T104 [P] [US6] Write unit tests with a fake `ismount` and fake clock in `tests/unit/triggers/test_folder_run_unavailable.py` showing a missing folder or an empty mount-point folder ends `Quiet` with "cannot see its folder (<path>)" after polling for the settle time, the state is unchanged and no name is forgotten, a folder that becomes mounted during the wait is used, and an available folder after an absence processes names not in the list once (FR-007, FR-022, FR-023).
+- [x] T104 [P] [US6] Write unit tests with a fake `ismount` and fake clock in `tests/unit/triggers/test_folder_run_unavailable.py` showing a missing folder or an empty mount-point folder ends `Quiet` with "cannot see its folder (<path>)" after polling for the settle time, the state is unchanged and no name is forgotten, a folder that becomes mounted during the wait is used, and an available folder after an absence processes names not in the list once (FR-007, FR-022, FR-023).
 - [ ] T105 [P] [US6] Write unit tests in `tests/unit/triggers/test_folder_run_baseline_pending.py` showing a state with `names: null` takes a baseline with no run on the first available check and stores the mount point, and that a drive re-inserted with another device number but the same mount point stays available (research F7, data-model `FolderState.names`, `FolderState.mount_point`).
-- [ ] T106 [P] [US6] Add a case to `tests/unit/triggers/test_unit_status_folder.py` showing an unavailable folder is never reported as a problem and shows the state `not-available` (research F7).
+- [x] T106 [P] [US6] Add a case to `tests/unit/triggers/test_unit_status_folder.py` showing an unavailable folder is never reported as a problem and shows the state `not-available` (research F7).
 - [ ] T107 [P] [US6] Write widget tests in `tests/ui/test_folder_header_unavailable.py` showing the state line "Folder not available" with the path and no notification, and a `/run/user/<uid>/doc/` path refused with "Choose a folder in your home folder or on a drive." (FR-022, research F11).
 
 ### Implementation for User Story 6
