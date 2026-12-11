@@ -153,3 +153,56 @@ def test_a_saved_event_edit_invalidates_the_pending_occurrence(
     assert f"event {TOKEN} changed" in decision.message
     assert state.read_pending(TOKEN) is None
     assert state.read_run(workflow.id).last_start is None
+
+
+def test_imported_event_cannot_watch_or_claim_a_valid_pending_token(
+    tmp_path: Path,
+    unit_dir: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import json
+
+    from bazzite_scheduler.engine.launch import start_run
+    from bazzite_scheduler.engine.model import Trust
+    from bazzite_scheduler.engine.review import review_summary
+    from bazzite_scheduler.triggers import TYPE_RULES, probes, unit_sync
+    from bazzite_scheduler.triggers.event_model import watchable_workflows
+    from tests.unit.fake_actions import make_registry
+    from tests.unit.triggers.test_unit_sync import Host
+
+    raw = json.loads(FIXTURE.read_text())
+    raw["trigger"]["conditions"] = [{"kind": "plugged_in"}]
+    store = WorkflowStore(tmp_path / "workflows")
+    workflow = store.import_bytes(json.dumps(raw).encode())
+    assert workflow.trust is Trust.UNTRUSTED
+    assert workflow.trigger.enabled is False
+    assert watchable_workflows([workflow]) == []
+    host = Host(monkeypatch)
+    monkeypatch.setattr(
+        probes,
+        "capabilities",
+        lambda: probes.Capabilities(True, False, False, False, "none", "desktop"),
+    )
+    assert not unit_sync.sync([workflow]).problems
+    assert not host.writes()
+    assert list(unit_dir.iterdir()) == []
+
+    registry = make_registry()
+    review = review_summary(workflow, registry, TYPE_RULES).trigger_line
+    assert "Battery falls below 20%" in review
+    assert "Plugged in" in review
+
+    state = EventStateStore(tmp_path)
+    pending = PendingEvent(workflow.id, 0, LABEL, {}, NO_ITEMS, NOW, FINGERPRINT)
+    state.write_pending(TOKEN, pending)
+    outcome = start_run(
+        workflow.id,
+        registry=registry,
+        store=store,
+        trigger=Trigger.EVENT,
+        hooks=event_run.EventRunHooks(TOKEN, state),
+        types=TYPE_RULES,
+    )
+    assert outcome.record is not None
+    assert outcome.record.reason is Reason.NEEDS_REVIEW
+    assert state.read_pending(TOKEN) == pending
