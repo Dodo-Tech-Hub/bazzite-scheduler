@@ -15,6 +15,7 @@ def test_types_picker_order() -> None:
         WorkflowType.MANUAL,
         WorkflowType.SCHEDULED,
         WorkflowType.EVENT,
+        WorkflowType.FOLDER_ACTION,
     ]
     assert types.TYPES[0] is types.MANUAL
 
