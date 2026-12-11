@@ -34,6 +34,7 @@ from bazzite_scheduler.ui.types import EditorContext, support_for  # noqa: E402
 
 if TYPE_CHECKING:
     from bazzite_scheduler.ui.event_header import EventHeader
+    from bazzite_scheduler.ui.folder_header import FolderHeader
     from bazzite_scheduler.ui.schedule_header import ScheduleHeader
 
 HINT = "Drag actions here, or double-click an action in the library."
@@ -348,6 +349,14 @@ class Canvas(Gtk.ScrolledWindow):
         from bazzite_scheduler.ui.event_header import EventHeader
 
         return child if isinstance(child, EventHeader) else None
+
+    def folder_header(self) -> FolderHeader | None:
+        child = self.header_slot.get_first_child()
+        if child is None or self._header_type is not WorkflowType.FOLDER_ACTION:
+            return None
+        from bazzite_scheduler.ui.folder_header import FolderHeader
+
+        return child if isinstance(child, FolderHeader) else None
 
     def refresh(self) -> None:
         """Bring the list store and every card to the model; the store is spliced only where the cards differ (R4)."""

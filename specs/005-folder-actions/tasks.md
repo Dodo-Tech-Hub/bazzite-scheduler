@@ -57,7 +57,7 @@ description: "Task list for Folder Actions (005)"
 - [x] T013 [P] Write unit tests for the remembered-list store in `tests/unit/storage/test_folder_state.py` covering save and load round trip, file mode 0600, `None` for a missing or unreadable file, `delete`, `reset` listing the folder now, `reset` of an unavailable folder storing `names: null` and `mount_point: null`, and sorted unique names (data-model `FolderState.names`, `FolderState.mount_point`, `FolderState.recent_runs`).
 - [x] T014 [P] Write unit tests for the fixtures in `tests/unit/triggers/test_folder_fixtures.py` checking that the Folder Action workflow fixtures validate against 001's workflow schema version 1 and load, that the `trigger: {}` one loads with issue `missing_folder`, that a run record with reason `loop_guard` validates, and that a state file validates against `storage/schemas/folder-state-v1.schema.json`.
 - [x] T015 [P] Write unit tests for the type rules in `tests/unit/triggers/test_folder_type_rules.py` covering `missing_folder` when `folder`, `enabled`, or `notify_on_failure` is absent, `bad_folder` when `folder.path` breaks a rule, no issue when the folder does not exist on disk, and the `review_line` text "Runs when files are added to <path>" (data-model `Trigger settings.folder`, `Folder.path`).
-- [ ] T016 [P] Write unit tests for the user-visible state in `tests/unit/ui_model/test_folder_header.py` covering every row of the data-model state table in first-match order (Needs review, Needs folder, Folder not found, Needs repair, Running, Paused: it kept triggering itself, Paused, Folder not available, Watching) and its plain texts (FR-022, FR-027).
+- [x] T016 [P] Write unit tests for the user-visible state in `tests/unit/ui_model/test_folder_header.py` covering every row of the data-model state table in first-match order (Needs review, Needs folder, Folder not found, Needs repair, Running, Paused: it kept triggering itself, Paused, Folder not available, Watching) and its plain texts (FR-022, FR-027).
 - [x] T017 [P] Write unit tests in `tests/unit/storage/test_unit_files_path.py` showing that `.path` files and symlinks in `paths.target.wants/` count as owned only with an owned name and the marker, and that a not-marked `bazzite-scheduler-<uuid>.path` is reported and never changed.
 
 ### Implementation
@@ -75,7 +75,7 @@ description: "Task list for Folder Actions (005)"
 - [x] T028 Add the `FolderState` dataclass, `load`, `save`, and `delete` to `src/bazzite_scheduler/storage/folder_state.py` writing `$XDG_STATE_HOME/bazzite-scheduler/folders/<workflow-id>.json` with 001's atomic write and validating against the schema (data-model `FolderState.folder`, `FolderState.include_hidden`, `FolderState.mount_point`, `FolderState.names`, `FolderState.recent_runs`).
 - [x] T029 Add `reset(workflow)` to `src/bazzite_scheduler/storage/folder_state.py` that lists the folder now and clears `recent_runs`, or stores `names: null` and `mount_point: null` when the folder is not available (research F7, F9).
 - [x] T030 Register `TYPE_RULES[WorkflowType.FOLDER_ACTION] = TypeRules(check=folder_issues, review_line=...)` in `src/bazzite_scheduler/triggers/__init__.py`.
-- [ ] T031 Add the pure state computation (first match wins, texts per FR-022 and FR-027) to `src/bazzite_scheduler/ui/model/folder_header.py` with no `gi` import.
+- [x] T031 Add the pure state computation (first match wins, texts per FR-022 and FR-027) to `src/bazzite_scheduler/ui/model/folder_header.py` with no `gi` import.
 - [x] T032 Extend `src/bazzite_scheduler/storage/unit_files.py` so the owned-name pattern accepts `.path` and owned symlinks are also found in `paths.target.wants/` (no change if 004 already did it, then the tests only confirm).
 - [ ] T033 [P] Register the pytest markers `bazzite` and `removable_drive` in `pyproject.toml` under `[tool.pytest.ini_options]`.
 - [ ] T034 Add `tests/bazzite/conftest.py` that skips every `bazzite` test unless `BS_BAZZITE=1`, skips `removable_drive` tests unless `BS_USB_FOLDER` names a folder on a removable drive, and offers helpers for `BS` (`flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler`), a `~/bs-test` folder with cleanup (`BS schedules remove-all --yes`), a Folder Action workflow builder whose action appends its input paths to `~/bs-test/out.txt` (001 Run Test Command or 002 Run Shell Script), a `wait_for_runs(n)` poll over run records, and an interactive `pause("...")` prompt for physical steps.
@@ -93,7 +93,7 @@ description: "Task list for Folder Actions (005)"
 ### Tests for User Story 1 (write first, see them fail)
 
 - [ ] T035 [P] [US1] Write unit tests for `FolderRunHooks.before_start` in `tests/unit/triggers/test_folder_run_before_start.py` covering the baseline taken without a run, nothing new giving `Quiet`, a new item giving `RunWith` with absolute paths sorted by name as one `file` list, and a workflow that is not a Folder Action, has its switch off, or was deleted giving `Quiet`, with the stderr messages of the contracts table (FR-005, FR-006, FR-011, FR-018).
-- [ ] T036 [P] [US1] Write unit tests for `FolderRunHooks.after_run` in `tests/unit/triggers/test_folder_run_after_run.py` covering inputs added to the remembered list for succeeded, failed, and stopped runs without retry, a skipped `already_running` outcome remembering nothing, one failure notification only for a failed run with `notify_on_failure` on, and a return value of `False` (FR-014, FR-021, spec Clarifications).
+- [x] T036 [P] [US1] Write unit tests for `FolderRunHooks.after_run` in `tests/unit/triggers/test_folder_run_after_run.py` covering inputs added to the remembered list for succeeded, failed, and stopped runs without retry, a skipped `already_running` outcome remembering nothing, one failure notification only for a failed run with `notify_on_failure` on, and a return value of `False` (FR-014, FR-021, spec Clarifications).
 - [x] T037 [P] [US1] Write a unit test in `tests/unit/triggers/test_folder_run_manual.py` showing that a run without folder hooks (Editor or Command line trigger) neither reads nor changes the state file (FR-017).
 - [x] T038 [P] [US1] Write a unit test in `tests/unit/triggers/test_folder_registry.py` showing that `TRIGGER_HOOKS[Trigger.FOLDER_CHANGE]()` returns a fresh object each call.
 - [x] T039 [P] [US1] Write golden-file unit tests for the path unit and the Folder Action service (without `[Install]` yet) in `tests/unit/triggers/test_folder_units_render.py` with goldens `tests/fixtures/units/folder_action.path` and `tests/fixtures/units/folder_action.service`, plus `%` written as `%%`, a non-UUID id raising `ValueError`, and a refused path raising `ValueError` (contracts/units.md, research F10, F11).
@@ -109,11 +109,11 @@ description: "Task list for Folder Actions (005)"
 - [x] T046 [US1] Add the Folder Action desired set (path unit and service for a valid `folder`, none otherwise) to `src/bazzite_scheduler/triggers/unit_sync.py` (data-model Folder units table).
 - [x] T047 [US1] Add the turn-on step `enable --now <path>` with `daemon-reload` for Folder Actions to `src/bazzite_scheduler/triggers/unit_sync.py` through `host.bridge.run` (contracts/units.md host commands).
 - [x] T048 [US1] Add `FolderRunHooks.before_start` to `src/bazzite_scheduler/triggers/folder_run.py` with injectable `clock`, `sleep`, and `ismount` keyword arguments (defaults real), loading the state, taking a quiet baseline when it is missing, waiting `settle_seconds` once, scanning, diffing with `new_names`, and returning `RunWith(sorted absolute paths)` or `Quiet` (research F3, F4 simplified; the poll loop replaces the fixed wait in US2).
-- [ ] T049 [US1] Add `FolderRunHooks.after_run` and a no-op `on_event` to `src/bazzite_scheduler/triggers/folder_run.py` that add the inputs to the remembered list for every outcome except skipped `already_running`, send the failure notification through `triggers.failure_notice.send_run_failed` for a failed run, and return `False` (FR-014, FR-021).
+- [x] T049 [US1] Add `FolderRunHooks.after_run` and a no-op `on_event` to `src/bazzite_scheduler/triggers/folder_run.py` that add the inputs to the remembered list for every outcome except skipped `already_running`, send the failure notification through `triggers.failure_notice.send_run_failed` for a failed run, and return `False` (FR-014, FR-021).
 - [x] T050 [US1] Register `TRIGGER_HOOKS[Trigger.FOLDER_CHANGE] = FolderRunHooks` in `src/bazzite_scheduler/triggers/__init__.py`.
-- [ ] T051 [US1] Add the Folder Action header to `src/bazzite_scheduler/ui/folder_header.py` with the sentence and the folder button that opens `Gtk.FileDialog.select_folder`, applies `real_folder` and `check_folder`, shows refusals in place, and writes `trigger.folder` with its defaults through 003's document edit (data-model `Folder.path`, `Folder.settle_seconds`, `Folder.include_hidden`).
-- [ ] T052 [US1] Add the "Watch this folder" `Adw.SwitchRow` and the state line from `ui/model/folder_header.py` to `src/bazzite_scheduler/ui/folder_header.py`, insensitive with the reason in place until `folder` is valid and available (FR-003, data-model `Trigger settings.enabled`).
-- [ ] T053 [US1] Append the `FOLDER_ACTION` `TypeSupport` (tile summary, longer description, icon, header factory, `row_status`) to `TYPES` in `src/bazzite_scheduler/ui/types.py`, and supply the Folder Action default trigger `{"enabled": false, "notify_on_failure": true}` the same way 004 supplies Scheduled's (FR-001, data-model `Trigger settings.notify_on_failure`).
+- [x] T051 [US1] Add the Folder Action header to `src/bazzite_scheduler/ui/folder_header.py` with the sentence and the folder button that opens `Gtk.FileDialog.select_folder`, applies `real_folder` and `check_folder`, shows refusals in place, and writes `trigger.folder` with its defaults through 003's document edit (data-model `Folder.path`, `Folder.settle_seconds`, `Folder.include_hidden`).
+- [x] T052 [US1] Add the "Watch this folder" `Adw.SwitchRow` and the state line from `ui/model/folder_header.py` to `src/bazzite_scheduler/ui/folder_header.py`, insensitive with the reason in place until `folder` is valid and available (FR-003, data-model `Trigger settings.enabled`).
+- [x] T053 [US1] Append the `FOLDER_ACTION` `TypeSupport` (tile summary, longer description, icon, header factory, `row_status`) to `TYPES` in `src/bazzite_scheduler/ui/types.py`, and supply the Folder Action default trigger `{"enabled": false, "notify_on_failure": true}` the same way 004 supplies Scheduled's (FR-001, data-model `Trigger settings.notify_on_failure`).
 
 ### Bazzite checks for User Story 1
 
@@ -137,15 +137,15 @@ description: "Task list for Folder Actions (005)"
 - [ ] T058 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_batch.py` showing 200 names appearing over 3 s give one `RunWith` of 200 sorted absolute paths, a 10 s pause in the middle gives two with no name twice, and an item added and removed before the settle time gives no run (FR-011, SC-004).
 - [ ] T059 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_folder_item.py` showing a new subfolder is one item that is ready only after its inner file settles, changes inside existing subfolders are ignored, and a symlink is checked with its own `lstat` only (FR-013).
 - [ ] T060 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_ignored.py` through the hooks showing `.hidden`, `notes.txt~`, and `movie.mkv.part` are never given, the final name after the `.part` rename is given, and with `include_hidden` on they are given like any item (FR-010).
-- [ ] T061 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_followup.py` showing `after_run` returns `True` after a started run, items that arrived during the run are given in the next round, the next round with nothing new ends `Quiet`, and a skipped outcome returns `False` (FR-012, research F6).
+- [x] T061 [P] [US2] Write unit tests in `tests/unit/triggers/test_folder_run_followup.py` showing `after_run` returns `True` after a started run, items that arrived during the run are given in the next round, the next round with nothing new ends `Quiet`, and a skipped outcome returns `False` (FR-012, research F6).
 - [ ] T062 [P] [US2] Write widget tests in `tests/ui/test_folder_header_options.py` for the "More options" expander with the "Wait until files stop changing" `Adw.SpinRow`, the "Include hidden and temporary files" `Adw.SwitchRow`, and the notify switch writing `trigger.folder` and `trigger.notify_on_failure` (data-model `Folder.settle_seconds`, `Folder.include_hidden`, `Trigger settings.notify_on_failure`).
 
 ### Implementation for User Story 2
 
 - [x] T063 [US2] Replace the fixed wait in `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py` with the 1 s poll loop of research F4 (signatures of new names only, ready after the settle time, batch closes when something is ready and no new name appeared for the settle time, names that disappear are dropped).
-- [ ] T064 [US2] Add the 10 minute give-up with in-memory given-up names and the "left out <n> items" quiet message to `src/bazzite_scheduler/triggers/folder_run.py` (FR-009).
-- [ ] T065 [US2] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` return `True` after a started run and `False` after any skipped outcome (FR-012).
-- [ ] T066 [US2] Add the "More options" `Adw.ExpanderRow` with the settle `Adw.SpinRow`, the include-hidden `Adw.SwitchRow`, and the notify switch to `src/bazzite_scheduler/ui/folder_header.py` (data-model `Folder.settle_seconds`, `Folder.include_hidden`).
+- [x] T064 [US2] Add the 10 minute give-up with in-memory given-up names and the "left out <n> items" quiet message to `src/bazzite_scheduler/triggers/folder_run.py` (FR-009).
+- [x] T065 [US2] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` return `True` after a started run and `False` after any skipped outcome (FR-012).
+- [x] T066 [US2] Add the "More options" `Adw.ExpanderRow` with the settle `Adw.SpinRow`, the include-hidden `Adw.SwitchRow`, and the notify switch to `src/bazzite_scheduler/ui/folder_header.py` (data-model `Folder.settle_seconds`, `Folder.include_hidden`).
 
 ### Bazzite checks for User Story 2
 
@@ -168,12 +168,12 @@ description: "Task list for Folder Actions (005)"
 
 - [ ] T071 [P] [US3] Write unit tests in `tests/unit/triggers/test_folder_run_restart.py` showing that state saved by one hooks object is used by a new hooks object (a new process), that items added while off give exactly one `RunWith` of those items, and that items processed earlier are not given again (US3 scenarios 2 and 3).
 - [x] T072 [P] [US3] Update the golden `tests/fixtures/units/folder_action.service` and its assertions in `tests/unit/triggers/test_folder_units_render.py` to expect `[Install] WantedBy=default.target` (FR-019, research F2).
-- [ ] T073 [P] [US3] Add a case to `tests/unit/triggers/test_unit_sync_folder_enable.py` expecting `enable <service>` without `--now` after `enable --now <path>`, so turning on starts no check (research F2).
+- [x] T073 [P] [US3] Add a case to `tests/unit/triggers/test_unit_sync_folder_enable.py` expecting `enable <service>` without `--now` after `enable --now <path>`, so turning on starts no check (research F2).
 
 ### Implementation for User Story 3
 
 - [x] T074 [US3] Add `[Install] WantedBy=default.target` to `render_folder_service` in `src/bazzite_scheduler/triggers/units.py` and update the golden file (FR-019).
-- [ ] T075 [US3] Add `enable <service>` (no `--now`) after `enable --now <path>` in `src/bazzite_scheduler/triggers/unit_sync.py` (research F2).
+- [x] T075 [US3] Add `enable <service>` (no `--now`) after `enable --now <path>` in `src/bazzite_scheduler/triggers/unit_sync.py` (research F2).
 
 ### Bazzite checks for User Story 3
 
@@ -204,12 +204,12 @@ description: "Task list for Folder Actions (005)"
 - [x] T084 [US4] Add the pause step (`disable --now <path>` and `disable <service>`, state file kept) to `src/bazzite_scheduler/triggers/unit_sync.py` (contracts/units.md host commands).
 - [x] T085 [US4] Make `sync` in `src/bazzite_scheduler/triggers/unit_sync.py` call `folder_state.reset(workflow)` before enabling a path unit that is not enabled yet, and whenever the state's `folder` or `include_hidden` differ from the workflow (FR-006, FR-020, FR-024, research F9).
 - [x] T086 [US4] Make `sync(only=id)` in `src/bazzite_scheduler/triggers/unit_sync.py` delete `folders/<id>.json` after the units are removed when the workflow is gone or no longer a Folder Action (FR-025).
-- [ ] T087 [US4] Confirm or extend `remove_all` in `src/bazzite_scheduler/triggers/unit_sync.py` so every Folder Action's `trigger.enabled` is set false with `update_fields` (004 FR-040, research S12).
-- [ ] T088 [US4] Make the poll loop in `src/bazzite_scheduler/triggers/folder_run.py` re-read the workflow each tick and end `Quiet` when it is deleted, paused, changed type, or changed folder or option (research F4 step 2).
+- [x] T087 [US4] Confirm or extend `remove_all` in `src/bazzite_scheduler/triggers/unit_sync.py` so every Folder Action's `trigger.enabled` is set false with `update_fields` (004 FR-040, research S12).
+- [x] T088 [US4] Make the poll loop in `src/bazzite_scheduler/triggers/folder_run.py` re-read the workflow each tick and end `Quiet` when it is deleted, paused, changed type, or changed folder or option (research F4 step 2).
 - [x] T089 [US4] Make `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py` take a quiet baseline when the state is missing or belongs to another folder or option (research F9 safety net).
 - [x] T090 [US4] Add the folder states (`watching`, `needs-folder`, `not-available`) and the problem codes `path_missing` and `path_not_active` to `status` in `src/bazzite_scheduler/triggers/unit_sync.py`, and print the folder state words in `src/bazzite_scheduler/cli/main.py` for `schedules status` plain and `--json` output (004 contracts/cli.md).
 - [x] T091 [US4] Add `reset-failed <path> <service>` before `enable --now <path>` for a failed path unit in the Repair path of `src/bazzite_scheduler/triggers/unit_sync.py` (research F10).
-- [ ] T092 [US4] Make the folder button in `src/bazzite_scheduler/ui/folder_header.py` keep `settle_seconds` and `include_hidden` when the folder changes (data-model `Folder.settle_seconds`, `Folder.include_hidden`).
+- [x] T092 [US4] Make the folder button in `src/bazzite_scheduler/ui/folder_header.py` keep `settle_seconds` and `include_hidden` when the folder changes (data-model `Folder.settle_seconds`, `Folder.include_hidden`).
 
 ### Bazzite checks for User Story 4
 
@@ -228,14 +228,14 @@ description: "Task list for Folder Actions (005)"
 
 ### Tests for User Story 5 (write first, see them fail)
 
-- [ ] T095 [P] [US5] Write unit tests in `tests/unit/triggers/test_folder_run_outputs.py` showing `on_event` collects `ActionFinished.output` values of kind `file` located directly in the watched folder (not in a subfolder, not elsewhere, not `text`), `after_run` remembers them with the inputs, and items moved out of the folder start no new run (FR-015, US5 scenarios 1 and 3).
+- [x] T095 [P] [US5] Write unit tests in `tests/unit/triggers/test_folder_run_outputs.py` showing `on_event` collects `ActionFinished.output` values of kind `file` located directly in the watched folder (not in a subfolder, not elsewhere, not `text`), `after_run` remembers them with the inputs, and items moved out of the folder start no new run (FR-015, US5 scenarios 1 and 3).
 - [x] T096 [P] [US5] Write unit tests with a fake clock in `tests/unit/triggers/test_folder_run_loop_guard.py` showing 10 runs within 60 s then an 11th calls `update_fields(enabled=False)`, calls `sync(only=id)`, returns `Skip("loop_guard", ...)`, and sends one notification from `after_run` that returns `False`, runs 61 s apart never trip it, a check that finds nothing new does not count, and `recent_runs` keeps at most 10 times (FR-016, SC-005, data-model `FolderState.recent_runs`).
 - [ ] T097 [P] [US5] Write a unit test in `tests/unit/triggers/test_failure_notice_loop_guard.py` showing a skipped record with reason `loop_guard` sends a notification with the body "Paused: it kept triggering itself." and other skipped records send nothing (004 contracts/schedules-api.md).
 
 ### Implementation for User Story 5
 
-- [ ] T098 [US5] Fill `FolderRunHooks.on_event` in `src/bazzite_scheduler/triggers/folder_run.py` to collect in-folder `file` outputs of every `ActionFinished` (FR-015).
-- [ ] T099 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` add the collected outputs to the remembered list with the inputs (FR-015).
+- [x] T098 [US5] Fill `FolderRunHooks.on_event` in `src/bazzite_scheduler/triggers/folder_run.py` to collect in-folder `file` outputs of every `ActionFinished` (FR-015).
+- [x] T099 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` add the collected outputs to the remembered list with the inputs (FR-015).
 - [x] T100 [US5] Add the loop guard to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py`: drop run times older than 60 s, and when 10 remain call `update_fields(enabled=False)`, `unit_sync.sync(all, only=id)`, and return `Skip("loop_guard", "Paused: it kept triggering itself.")`, otherwise append the start time to `recent_runs` (FR-016, data-model `FolderState.recent_runs`, run-record reason `loop_guard`).
   The runner appends the timestamp on RunStarted so an overlap refusal does not count.
 - [x] T101 [US5] Make `FolderRunHooks.after_run` in `src/bazzite_scheduler/triggers/folder_run.py` send the failure notification for the skipped `loop_guard` record and return `False` (FR-016, research F13).
@@ -264,10 +264,10 @@ description: "Task list for Folder Actions (005)"
 
 ### Implementation for User Story 6
 
-- [ ] T108 [US6] Add the availability check and the poll-until-settle behavior for a folder that exists but is not mounted yet to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py`, changing no state while the folder is not available (research F4 step 1, F7).
-- [ ] T109 [US6] Add the pending-baseline step (store `mount_point`, take current names, no run) to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py` (data-model `FolderState.names`, `FolderState.mount_point`).
-- [ ] T110 [US6] Make `status` in `src/bazzite_scheduler/triggers/unit_sync.py` skip path problems while the folder is not available (research F7).
-- [ ] T111 [US6] Show the "Folder not available" state line with the path in `src/bazzite_scheduler/ui/folder_header.py` and refuse a document-portal path with the plain message (FR-022, data-model `Folder.path`).
+- [x] T108 [US6] Add the availability check and the poll-until-settle behavior for a folder that exists but is not mounted yet to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py`, changing no state while the folder is not available (research F4 step 1, F7).
+- [x] T109 [US6] Add the pending-baseline step (store `mount_point`, take current names, no run) to `FolderRunHooks.before_start` in `src/bazzite_scheduler/triggers/folder_run.py` (data-model `FolderState.names`, `FolderState.mount_point`).
+- [x] T110 [US6] Make `status` in `src/bazzite_scheduler/triggers/unit_sync.py` skip path problems while the folder is not available (research F7).
+- [x] T111 [US6] Show the "Folder not available" state line with the path in `src/bazzite_scheduler/ui/folder_header.py` and refuse a document-portal path with the plain message (FR-022, data-model `Folder.path`).
 
 ### Bazzite checks for User Story 6
 
@@ -294,8 +294,8 @@ description: "Task list for Folder Actions (005)"
 
 ### Implementation for User Story 7
 
-- [ ] T119 [US7] Add the trusted-only condition to the Folder Action desired set in `src/bazzite_scheduler/triggers/unit_sync.py` (research S12, F14).
-- [ ] T120 [US7] Show "Folder not found" with the path and keep the switch blocked in `src/bazzite_scheduler/ui/folder_header.py` for a folder that does not exist while the switch is off (data-model Folder Action state, row "Needs folder").
+- [x] T119 [US7] Add the trusted-only condition to the Folder Action desired set in `src/bazzite_scheduler/triggers/unit_sync.py` (research S12, F14).
+- [x] T120 [US7] Show "Folder not found" with the path and keep the switch blocked in `src/bazzite_scheduler/ui/folder_header.py` for a folder that does not exist while the switch is off (data-model Folder Action state, row "Needs folder").
 
 ### Bazzite checks for User Story 7
 
@@ -313,9 +313,9 @@ description: "Task list for Folder Actions (005)"
 - [ ] T123 [Bazzite] Write and run `tests/bazzite/test_folder_scale.py` timing one check of a folder with 50,000 items on the test machine and recording the number, noting that the Steam Deck target of 5 s is not checked there (SC-006).
 - [ ] T124 [Bazzite] [RemovableDrive] Write and run `tests/bazzite/test_folder_soak.py` adding 1,000 items in mixed ways (copy, move, rename, 200-file batches) across 3 reboots and 2 drive unmounts with `pause` prompts, and expecting every item processed exactly once and none while incomplete (SC-003).
 - [ ] T125 [Bazzite] Run quickstart B2 row Gaming Mode on a Bazzite deck image (a file added gives a run with trigger "Folder change"), and write "not checked: no Gaming Mode session on dodolab" in the final report when no deck image is available.
-- [ ] T126 [P] Run `uv run pytest tests/unit/test_architecture.py` and confirm no new module imports `gi` outside `ui/` (and none under `ui/model/`) or starts a process outside `host/bridge.py`.
-- [ ] T127 [P] Confirm `io.github.dodotechhub.bazzitescheduler.yml` `finish-args` already holds `--filesystem=xdg-config/systemd/user:create`, `--filesystem=home`, `--filesystem=/run/media`, `--filesystem=/var/mnt`, and `--talk-name=org.freedesktop.Flatpak` and that this feature added none (FR-028, FR-029).
-- [ ] T128 [P] Add the three documented limits (a hidden item added alone starts no check, a fixed mount remounted in a session is seen at the next login, an item replaced by one of the same name is not detected) in plain words to the "Folder Actions" part of the user help in `README.md` (research F1, F7; edge cases of the spec).
+- [x] T126 [P] Run `uv run pytest tests/unit/test_architecture.py` and confirm no new module imports `gi` outside `ui/` (and none under `ui/model/`) or starts a process outside `host/bridge.py`.
+- [x] T127 [P] Confirm `io.github.dodotechhub.bazzitescheduler.yml` `finish-args` already holds `--filesystem=xdg-config/systemd/user:create`, `--filesystem=home`, `--filesystem=/run/media`, `--filesystem=/var/mnt`, and `--talk-name=org.freedesktop.Flatpak` and that this feature added none (FR-028, FR-029).
+- [x] T128 [P] Add the three documented limits (a hidden item added alone starts no check, a fixed mount remounted in a session is seen at the next login, an item replaced by one of the same name is not detected) in plain words to the "Folder Actions" part of the user help in `README.md` (research F1, F7; edge cases of the spec).
 - [ ] T129 Review `src/bazzite_scheduler/triggers/folder.py`, `src/bazzite_scheduler/triggers/units.py`, and `src/bazzite_scheduler/triggers/folder_run.py` with the vendored security-audit skill in guidance mode, focusing on the folder path in unit files and the state file, and summarize confirmed findings in the pull request (AGENTS.md, Security review).
 - [ ] T130 Run quickstart part A (`uv run pytest tests/unit/triggers tests/unit/storage && uv run ruff check . && uv run ruff format --check . && uv run mypy`) plus `uv run pytest tests/unit/ui_model` and confirm every row of its table is covered by a passing test.
 - [ ] T131 Write the completion report stating the highest level reached (builds, tested, run, released) and every quickstart part B row that could not be checked (USB stick, fixed disk, Gaming Mode, Steam Deck timing) (constitution, Development Workflow & Quality Gates).

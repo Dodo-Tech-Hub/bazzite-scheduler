@@ -292,6 +292,8 @@ def trigger_defaults(workflow_type: WorkflowType, trust: Trust) -> TriggerSettin
                 "event": serialize_event_settings(settings),
             },
         )
+    if workflow_type is WorkflowType.FOLDER_ACTION:
+        return TriggerSettings(enabled=False, notify_on_failure=True)
     return TriggerSettings()
 
 

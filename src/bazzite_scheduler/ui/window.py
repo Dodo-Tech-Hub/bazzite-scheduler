@@ -251,6 +251,8 @@ class MainWindow(Adw.ApplicationWindow):
             scheduled.set_status(status)
         if (event := editor.canvas.event_header()) is not None:
             event.set_status(status)
+        if (folder := editor.canvas.folder_header()) is not None:
+            folder.set_status(status)
 
     def edit_schedule(self, workflow_id: str) -> None:
         self.open_workflow(workflow_id)
