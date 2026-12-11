@@ -144,3 +144,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 | Notification portal `version` | 1; backends `gnome` (preferred) and `gtk` |
 | Flatpak exported apps | `DBusActivatable=true` entries with matching `share/dbus-1/services/*.service` files |
 | `flatpak run --help` | has `--cwd`, `--file-forwarding` (not used) |
+
+### Cloud cross-check (2026-12-11)
+
+Debian 13's `desktop-file-validate` 0.28 accepted the Application template with and without the ownership marker. The Dolphin template produced identical diagnostics both ways. The generic validator reported the missing top-level `Name` and rejected `MimeType` and `Actions` on the KDE `Service` type. This checks the effect of the marker in Cloud. T010 and the Dolphin behavior check on KDE remain open.
