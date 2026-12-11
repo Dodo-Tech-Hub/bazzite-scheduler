@@ -512,3 +512,12 @@ Rows that need a battery, Wi-Fi or Bluetooth adapter, a USB drive, a Gaming Mode
 - 004's plugged-in tasks (T140, T141 battery part, T142 battery part, T144 plugged-in part, T147 to T152 plugged-in parts of `specs/004-scheduled-workflows/tasks.md`) are skipped there and done here (analysis A16); check them off with a note when 004 is merged without them.
 - Plan additions that the plan did not list: `ui/model/convert.py` is the assumed home of 003's Convert To rule, and `tests/fixtures/host_output/` holds the real host outputs captured in Phase 2.
 - A task is done when its tests pass and the file is formatted, linted, and type checked.
+
+## Phase 12: Convergence
+
+- [ ] T176 [Convergence] HIGH — Reject pending occurrences when the saved event at the captured index has changed, including reorder and replacement. Pass an event identity through the watcher and pending store, and cover a save between detection and consumption. (source: FR-012, FR-015; gap: partial)
+- [ ] T177 [Convergence] HIGH — Keep workflow reloads on the five-second cadence when event probes or dispatch take time. Add a fake-clock regression for processing time and keep the resource and latency measurements on the Bazzite verification list. (source: FR-012, SC-005, T077, T168; gap: partial)
+- [ ] T178 [Convergence] MEDIUM — Show the stored event label in run history, logs, and the external run notification. Preserve a readable generic Event label for older records and test both cases. (source: FR-007; gap: partial)
+- [ ] T179 [Convergence] MEDIUM — Carry the watcher's last restart time into the app's Repair diagnostics and cover the display when systemd has no restart timestamp. (source: FR-014, T084; gap: partial)
+- [ ] T180 [Convergence] MEDIUM — Exercise import trust through the CLI with a valid Event workflow and pending token. Verify that automatic invocations cannot prompt to approve the workflow, and that a reviewed but paused import stays inactive. (source: FR-028, SC-006, T070; gap: partial)
+- [ ] T181 [Convergence] LOW — Show when a saved game or device is missing from the current picker inventory and preserve the saved identifier when reopening the editor. (source: T124, T132; gap: partial)
