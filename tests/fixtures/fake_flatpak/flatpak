@@ -1,0 +1,3 @@
+#!/bin/sh
+printf '%s\000' "$@" >> "$FAKE_FLATPAK_LOG"
+cat >> "$FAKE_FLATPAK_LOG"
