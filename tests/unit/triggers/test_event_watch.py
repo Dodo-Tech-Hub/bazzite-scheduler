@@ -4,7 +4,7 @@ from collections.abc import Callable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Event
+from threading import Event, Thread
 
 import pytest
 
@@ -181,3 +181,66 @@ def test_poll_interval_includes_probe_and_dispatch_time(
     )
     assert sample_times == [0, 5, 10]
     assert stop.delays == [3, 2, 0]
+
+
+def test_reload_continues_while_a_host_probe_is_blocked(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = WorkflowStore(tmp_path / "workflows")
+    workflow = _save_workflow(store)
+    state = EventStateStore(tmp_path / "state")
+    entered_probe = Event()
+    release_probe = Event()
+    reloaded_pause = Event()
+    stop = Event()
+    levels = iter((22, 19))
+    launched: list[Occurrence] = []
+    results: list[int] = []
+    original = event_watch._watched_workflows
+
+    def read_power() -> PowerState:
+        level = next(levels)
+        if level == 19:
+            entered_probe.set()
+            assert release_probe.wait(2)
+        return PowerState(True, False, level)
+
+    def reload_workflows(workflows: WorkflowStore) -> dict[str, Workflow]:
+        watched = original(workflows)
+        if not watched:
+            reloaded_pause.set()
+        return watched
+
+    monkeypatch.setattr(event_watch, "POLL_SECONDS", 0.01)
+    monkeypatch.setattr(event_watch, "power_state", read_power)
+    monkeypatch.setattr(event_watch, "_watched_workflows", reload_workflows)
+    monkeypatch.setattr(
+        probes,
+        "capabilities",
+        lambda: probes.Capabilities(True, False, False, False, "none", "desktop"),
+    )
+
+    def run() -> None:
+        results.append(
+            event_watch.watch(store, state=state, stop=stop, launch=launched.append)
+        )
+
+    watcher = Thread(target=run)
+    watcher.start()
+    try:
+        assert entered_probe.wait(2)
+        store.update_fields(workflow.id, enabled=False)
+        assert reloaded_pause.wait(2)
+        release_probe.set()
+        # Wait for the blocked tick to finish and publish its battery arm state.
+        for _ in range(200):
+            if not state.read_watcher().armed:
+                break
+            Event().wait(0.01)
+        assert not state.read_watcher().armed
+    finally:
+        stop.set()
+        release_probe.set()
+        watcher.join(2)
+    assert results == [0]
+    assert launched == []

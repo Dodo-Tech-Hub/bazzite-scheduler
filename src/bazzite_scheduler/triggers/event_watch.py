@@ -9,7 +9,7 @@ from contextlib import suppress
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from threading import Event
+from threading import Event, Lock, Thread
 from typing import Protocol
 
 from bazzite_scheduler.engine.model import (
@@ -171,6 +171,49 @@ def _snapshot(root: Path) -> tuple[int, tuple[tuple[str, int], ...]]:
 def _watched_workflows(store: WorkflowStore) -> dict[str, Workflow]:
     workflows = (entry.workflow for entry in store.list() if entry.workflow is not None)
     return {workflow.id: workflow for workflow in watchable_workflows(workflows)}
+
+
+POLL_SECONDS = 5
+
+
+class _WorkflowReload:
+    """Publish saved workflows on a separate clock from host event probes."""
+
+    def __init__(self, store: WorkflowStore, clock: Clock) -> None:
+        self.store = store
+        self.clock = clock
+        self.lock = Lock()
+        self.workflows: dict[str, Workflow] = {}
+        self.snapshot: tuple[int, tuple[tuple[str, int], ...]] | None = None
+        self.next_read = float("-inf")
+        self.failed = False
+
+    def refresh(self) -> dict[str, Workflow]:
+        with self.lock:
+            tick = self.clock.pair().monotonic
+            if tick >= self.next_read:
+                self.next_read = tick + POLL_SECONDS
+                snapshot = _snapshot(self.store.root)
+                if snapshot != self.snapshot:
+                    workflows = _watched_workflows(self.store)
+                    if self.snapshot is None or workflows != self.workflows:
+                        sys.stderr.write(
+                            f"bazzite-scheduler: watching {len(workflows)} workflows.\n"
+                        )
+                    self.workflows, self.snapshot = workflows, snapshot
+            return self.workflows
+
+    def run(self, finished: Event, stop: Event) -> None:
+        while not finished.is_set() and not stop.is_set():
+            try:
+                self.refresh()
+            except OSError:
+                self.failed = True
+                stop.set()
+                return
+            with self.lock:
+                delay = max(0.0, self.next_read - self.clock.pair().monotonic)
+            finished.wait(delay)
 
 
 def cooldown_blocks(
@@ -383,8 +426,10 @@ def watch(
     previous: Readings | None = None
     system = _ReadSystem()
     wake = WakeMonitor()
-    workflows: dict[str, Workflow] = {}
-    snapshot = None
+    reload = _WorkflowReload(store, clock)
+    finished = Event()
+    loader = Thread(target=reload.run, args=(finished, stop))
+    workflows: dict[str, Workflow] | None = None
     needed: frozenset[str] = frozenset()
     idle: tuple[EventSpec, ...] = ()
     try:
@@ -395,18 +440,14 @@ def watch(
         watcher = WatcherState(saved.armed, saved.cooldown_hits, started)
         state.write_watcher(watcher)
         sys.stderr.write("bazzite-scheduler: event watcher started.\n")
-        # ponytail: polling watcher, move the costly probes to D-Bus signals in ui/ if SC-005 fails on the test machine.
+        reload.refresh()
+        loader.start()
         while not stop.is_set():
             tick = clock.pair()
-            initial = snapshot is None
-            changed = _snapshot(store.root)
-            if changed != snapshot:
-                reloaded = _watched_workflows(store)
-                if snapshot is None or reloaded != workflows:
-                    sys.stderr.write(
-                        f"bazzite-scheduler: watching {len(reloaded)} workflows.\n"
-                    )
-                workflows, snapshot = reloaded, changed
+            initial = workflows is None
+            reloaded = reload.refresh()
+            if workflows is not reloaded:
+                workflows = reloaded
                 watched = tuple(workflows.values())
                 needed = needed_probes(watched)
                 idle = idle_events(watched)
@@ -435,8 +476,11 @@ def watch(
             previous = current
             hits = dict(watcher.cooldown_hits)
             for occurrence in occurrences:
+                workflow = workflows[occurrence.workflow_id]
+                if stop.is_set() or reload.refresh().get(workflow.id) != workflow:
+                    continue
                 now = clock.now()
-                if cooldown_blocks(workflows[occurrence.workflow_id], now, state=state):
+                if cooldown_blocks(workflow, now, state=state):
                     hits[occurrence.workflow_id] = (
                         hits.get(occurrence.workflow_id, 0) + 1
                     )
@@ -461,8 +505,16 @@ def watch(
                 state.write_watcher(updated)
                 watcher = updated
             # Keep five seconds between tick starts, including time spent working.
-            stop.wait(max(0.0, 5 - (clock.pair().monotonic - tick.monotonic)))
+            stop.wait(
+                max(0.0, POLL_SECONDS - (clock.pair().monotonic - tick.monotonic))
+            )
     except OSError:
+        reload.failed = True
+    finally:
+        finished.set()
+        if loader.ident is not None:
+            loader.join()
+    if reload.failed:
         sys.stderr.write(
             "bazzite-scheduler: event watcher could not read or write its state.\n"
         )
