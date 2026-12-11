@@ -317,8 +317,9 @@ description: "Task list for Folder Actions (005)"
 - [x] T127 [P] Confirm `io.github.dodotechhub.bazzitescheduler.yml` `finish-args` already holds `--filesystem=xdg-config/systemd/user:create`, `--filesystem=home`, `--filesystem=/run/media`, `--filesystem=/var/mnt`, and `--talk-name=org.freedesktop.Flatpak` and that this feature added none (FR-028, FR-029).
 - [x] T128 [P] Add the three documented limits (a hidden item added alone starts no check, a fixed mount remounted in a session is seen at the next login, an item replaced by one of the same name is not detected) in plain words to the "Folder Actions" part of the user help in `README.md` (research F1, F7; edge cases of the spec).
 - [x] T129 Review `src/bazzite_scheduler/triggers/folder.py`, `src/bazzite_scheduler/triggers/units.py`, and `src/bazzite_scheduler/triggers/folder_run.py` with the vendored security-audit skill in guidance mode, focusing on the folder path in unit files and the state file, and summarize confirmed findings in the pull request (AGENTS.md, Security review).
-- [ ] T130 Run quickstart part A (`uv run pytest tests/unit/triggers tests/unit/storage && uv run ruff check . && uv run ruff format --check . && uv run mypy`) plus `uv run pytest tests/unit/ui_model` and confirm every row of its table is covered by a passing test.
-- [ ] T131 Write the completion report stating the highest level reached (builds, tested, run, released) and every quickstart part B row that could not be checked (USB stick, fixed disk, Gaming Mode, Steam Deck timing) (constitution, Development Workflow & Quality Gates).
+- [x] T130 Run quickstart part A (`uv run pytest tests/unit/triggers tests/unit/storage && uv run ruff check . && uv run ruff format --check . && uv run mypy`) plus `uv run pytest tests/unit/ui_model` and confirm every row of its table is covered by a passing test.
+- [x] T131 Write the completion report stating the highest level reached (builds, tested, run, released) and every quickstart part B row that could not be checked (USB stick, fixed disk, Gaming Mode, Steam Deck timing) (constitution, Development Workflow & Quality Gates).
+  Cloud level: tested. The full suite passed with 1,844 tests and 53 skips. Quickstart Part B and GTK widget checks remain open and are listed in [draft PR #22](https://github.com/Dodo-Tech-Hub/bazzite-scheduler/pull/22).
 
 ---
 
