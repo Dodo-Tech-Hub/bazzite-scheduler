@@ -144,3 +144,60 @@ def test_owned_script_name_can_be_reassigned_when_a_duplicate_is_deleted(
     assert not reconcile_entries([survivor], folders).problems
     assert entry.path.read_text() == survivor.content
     assert not second.path.exists()
+
+
+def test_sync_repairs_missing_entries_and_tracks_workflow_edits(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from bazzite_scheduler.engine.model import TriggerSettings, WorkflowType
+    from bazzite_scheduler.host import bridge
+
+    folders = EntryFolders(tmp_path / "dolphin", tmp_path / "files", tmp_path / "apps")
+    monkeypatch.setattr(EntryFolders, "defaults", lambda: folders)
+    monkeypatch.setattr(desktop_sync, "data_home", lambda: tmp_path / "data")
+    monkeypatch.setattr(bridge, "run", lambda _command: bridge.HostResult(0, "", ""))
+    workflow = make_workflow(type=WorkflowType.QUICK_ACTION, name="Resize")
+    assert not desktop_sync.sync([workflow]).problems
+    dolphin = folders.dolphin / f"bazzite-scheduler-{workflow.id}.desktop"
+    script = folders.files / workflow.name
+    assert dolphin.exists() and script.exists()
+
+    script.unlink()
+    stray_name = make_workflow().id
+    (folders.files / "Stray").write_text(f"#!/bin/sh\n{marker_line(stray_name)}\n")
+    foreign = folders.files / "Keep"
+    foreign.write_text("foreign")
+    assert not desktop_sync.sync([workflow]).problems
+    assert script.exists()
+    assert not (folders.files / "Stray").exists()
+    assert foreign.read_text() == "foreign"
+
+    renamed = replace(
+        workflow,
+        name="Crop Photos",
+        trigger=TriggerSettings(
+            desktop={
+                "kind": "images",
+                "file_managers": "dolphin",
+                "icon": "",
+                "show_progress_window": False,
+            }
+        ),
+    )
+    assert not desktop_sync.sync([renamed]).problems
+    assert not script.exists()
+    assert "MimeType=image/*;" in dolphin.read_text()
+    assert "Name=Crop Photos" in dolphin.read_text()
+
+    application = replace(
+        renamed, type=WorkflowType.APPLICATION, trigger=TriggerSettings()
+    )
+    assert not desktop_sync.sync([application]).problems
+    launcher = folders.launcher / dolphin.name
+    assert launcher.exists() and not dolphin.exists()
+    assert not desktop_sync.sync(
+        [replace(application, type=WorkflowType.MANUAL)]
+    ).problems
+    assert not launcher.exists()
+    assert foreign.read_text() == "foreign"

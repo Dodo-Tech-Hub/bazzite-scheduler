@@ -178,9 +178,9 @@ def desired_entries(
 
 
 def clean_script_name(value: str) -> str:
-    cleaned = _strip_controls(value).replace("/", "-").strip().lstrip(".").rstrip("~")
+    cleaned = _strip_controls(value).replace("/", "-").lstrip(" .").rstrip(" ~")
     clipped = cleaned[:100].encode("utf-8")[:200].decode("utf-8", errors="ignore")
-    return clipped.strip().lstrip(".").rstrip("~").strip() or "Workflow"
+    return clipped.rstrip(" ~") or "Workflow"
 
 
 def _display_name(workflow: Workflow) -> str:

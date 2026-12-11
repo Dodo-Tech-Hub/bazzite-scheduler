@@ -92,7 +92,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [x] T030 [P] [US1] Unit test the Dolphin template in `tests/unit/triggers/test_desktop_render.py`: output equals `contracts/dolphin-service-menu.md` for every kind except `nothing`, marker on line 1, mode 0o700, path `bazzite-scheduler-<id>.desktop`, `Name` and `Icon` escaped (`data-model.md` `Desktop entry.content`, `Desktop entry.menu_name`).
 - [x] T031 [P] [US1] Unit test the Files script template in `tests/unit/triggers/test_desktop_render.py`: output equals `contracts/files-script.md` with the marker on line 2, mode 0o700, the menu name only in the file name and never in the content (`data-model.md` `Desktop entry.content`, `Desktop entry.path`).
-- [ ] T032 [P] [US1] Unit test `clean_script_name` and duplicate numbering in `tests/unit/triggers/test_desktop_names.py`: control characters removed, `/` replaced, leading `.` and trailing `~` removed, cut to 100 characters and 200 bytes, empty becomes `Workflow`, right-to-left text and emoji kept, ` (2)` suffix in creation order then id and stable across calls (`data-model.md` `Desktop entry.menu_name`).
+- [x] T032 [P] [US1] Unit test `clean_script_name` and duplicate numbering in `tests/unit/triggers/test_desktop_render.py`: control characters removed, `/` replaced, leading `.` and trailing `~` removed, cut to 100 characters and 200 bytes, empty becomes `Workflow`, right-to-left text and emoji kept, ` (2)` suffix in creation order then id and stable across calls (`data-model.md` `Desktop entry.menu_name`).
 - [x] T033 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_arguments.py` that the Dolphin `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over every name of `hostile_names.py` gives the exact argument list of the contract, one argument per name after `--`, and that a workflow id that is not a UUID is refused (FR-050, FR-051, SC-003).
 - [x] T034 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_arguments.py` that the rendered Files script run with `sh`, the fake `flatpak` first in `PATH`, a working folder with a hostile name, every name of `hostile_names.py` and a 1,000-name selection gives every name once, unchanged, absolute, in order, after `--` (FR-050, SC-003, SC-007).
 - [x] T035 [P] [US1] Unit test in `tests/unit/triggers/test_desktop_arguments.py` that the script with no arguments and `NAUTILUS_SCRIPT_SELECTED_URIS=sftp://h/x` starts no run and calls the fake `flatpak` with `notify` and the constant JSON on stdin, and that no arguments and no URIs start a run with no items (FR-033).
@@ -113,7 +113,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T047 Add `DesktopInputHooks` implementing 001's `TriggerHooks` (`before_start` returns `Fail`, `on_event` no-op, `after_run` False) to `src/bazzite_scheduler/triggers/desktop_input.py`.
 - [x] T048 Add `run_from_desktop(args)` to `src/bazzite_scheduler/ui/desktop_run.py`: a `Gio.Application` with the app id and `NON_UNIQUE`, `engine.launch.start_run` in a worker thread with `DesktopInputHooks` for Quick Action triggers only, a `Gio.File.query_info` content-type function, and the 001 exit code, taking the `RunArgs` that `cli.main` passes, which no 001 contract defines (FR-034, FR-039; research D8; see Notes).
 - [x] T049 Add the header view-model (sentence, kind and file manager options, menu name from `desired_entries`, notes, blank-name message) to `src/bazzite_scheduler/ui/model/desktop_header.py` (FR-002, FR-006, FR-007, FR-008).
-- [ ] T050 Add the shared header controls (kind dropdown, file manager chips, Show progress window switch) that write `trigger.desktop` through 003's document edits to `src/bazzite_scheduler/ui/desktop_header_parts.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`, `Desktop settings.show_progress_window`; FR-038).
+- [x] T050 Add the shared header controls (kind dropdown, file manager chips, Show progress window switch) that write `trigger.desktop` through 003's document edits to `src/bazzite_scheduler/ui/desktop_header_parts.py` (`data-model.md` `Desktop settings.kind`, `Desktop settings.file_managers`, `Desktop settings.show_progress_window`; FR-038).
 - [x] T051 Add the icon chooser (app default, the themed list of `data-model.md` `Desktop settings.icon`, and an image picked with the file chooser portal whose bytes go to `install_custom_icon`) to `src/bazzite_scheduler/ui/desktop_icon_chooser.py` (FR-007).
 - [x] T052 Add the `QUICK_ACTION` `TypeSupport` (tile text, header factory using the header controls and icon chooser) to `src/bazzite_scheduler/ui/types.py` (FR-001, FR-002; 003 research R12).
 - [x] T053 Append `QUICK_ACTION` to `TYPES` in `src/bazzite_scheduler/ui/types.py`.
@@ -146,7 +146,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [x] T065 [P] [US2] Unit test the notification builders in `tests/unit/ui_model/test_desktop_run_feedback.py`: `running-<id>` with Stop (`app.stop-run`, target id), `failed-<id>` with action name and reason or refusal message and Show Details (`app.show-run`, target `<id>/<run-id>`, also default action), `skipped-<id>` "<name> is already running." with no button, and none for success (`data-model.md` `Notifications of a desktop-started run`; FR-035 to FR-037).
 - [x] T066 [P] [US2] Unit test the progress counter in `tests/unit/ui_model/test_desktop_run_feedback.py`: from event sequences it gives current action name, finished and total counts, closes on success, keeps the error on failure (FR-038).
-- [ ] T067 [P] [US2] Integration test in `tests/integration/test_desktop_run_record.py` that `engine.launch.start_run` with `DesktopInputHooks` and each desktop trigger writes the trigger name and input items to the run record, writes `failed` with `nothing_selected` or `input_not_accepted` for a refused Quick Action input, writes `skipped` with `already_running` for a second start, and runs the saved file version (FR-030, FR-031, FR-033, FR-040).
+- [x] T067 [P] [US2] Integration test in `tests/integration/test_desktop_run_record.py` that `engine.launch.start_run` with `DesktopInputHooks` and each desktop trigger writes the trigger name and input items to the run record, writes `failed` with `nothing_selected` or `input_not_accepted` for a refused Quick Action input, writes `skipped` with `already_running` for a second start, and runs the saved file version (FR-030, FR-031, FR-033, FR-040).
 
 ### Implementation
 
@@ -181,7 +181,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T083 [P] [US3] Unit test both launcher templates in `tests/unit/triggers/test_desktop_render_launcher.py`: output equals `contracts/launcher-entry.md` for all 9 kinds, kind `nothing` has no `MimeType`, no `--`, and no `%F`, mode 0o600, marker on line 1, and `desktop-file-validate` passes when the tool is present (`data-model.md` `Desktop entry.content`, `Desktop entry.mode`).
+- [x] T083 [P] [US3] Unit test both launcher templates in `tests/unit/triggers/test_desktop_render.py`: output equals `contracts/launcher-entry.md` for all 9 kinds, kind `nothing` has no `MimeType`, no `--`, and no `%F`, mode 0o600, marker on line 1, and `desktop-file-validate` passes when the tool is present (`data-model.md` `Desktop entry.content`, `Desktop entry.mode`).
 - [x] T084 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_render.py` that the launcher file name and `Exec` stay identical after a rename and contain no workflow name (FR-016, US3.5; `data-model.md` `Desktop entry.path`).
 - [x] T085 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_arguments.py` that the launcher `Exec` parsed with `desktop_exec_parser.py` and `%F` expanded over `hostile_names.py` gives the exact argument list with `Application` as trigger (FR-050, SC-003).
 - [x] T086 [P] [US3] Unit test in `tests/unit/triggers/test_desktop_sync.py`, with a fake host bridge, that `sync` runs `update-desktop-database -q <applications folder>` only when that folder changed, ignores a failure with a logged warning, and starts nothing for service menu and script changes (FR-018, research D6).
@@ -217,8 +217,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T102 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_lifecycle_edit.py` that after rename, kind change, and file manager change the folders equal the desired set and an entry of a switched-off file manager is removed (US4.1, US4.2, SC-004).
-- [ ] T103 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_lifecycle_type.py` that changing Quick Action to Application removes the menu entries and adds the launcher, and changing to Manual, Scheduled, or Folder Action removes all entries (FR-022, US4.3, US4.4).
+- [x] T102 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_sync.py` that after rename, kind change, and file manager change the folders equal the desired set and an entry of a switched-off file manager is removed (US4.1, US4.2, SC-004).
+- [x] T103 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_sync.py` that changing Quick Action to Application removes the menu entries and adds the launcher, and changing to Manual, Scheduled, or Folder Action removes all entries (FR-022, US4.3, US4.4).
 - [x] T104 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_icon_install.py` that deleting a workflow removes all its entries, and that a copied icon is removed only when its workflow no longer exists (FR-023, US4.5; `data-model.md` `Custom icon.Lifetime`).
 - [x] T105 [P] [US4] Unit test the problem lines in `tests/unit/ui_model/test_desktop_header.py`: "Not added to <Dolphin / Files / the launcher>: <reason>" per `SyncProblem` and a Try Again flag (FR-027; `data-model.md` `Sync problem.message`).
 - [ ] T106 [P] [US4] [Bazzite] Widget test in `tests/ui/test_desktop_editor_sync.py` (marker `ui`) that a save, a type change, and a delete in the editor call `triggers.sync_all` with temporary entry folders (FR-020, FR-021).
@@ -250,7 +250,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [x] T116 [P] [US5] Integration test in `tests/unit/triggers/test_desktop_review_line.py`: `import_bytes` then `sync_all` writes no entry (SC-005), `set_trust` then `sync_all` writes the entries, and a trusted workflow made untrusted loses its owned entries (FR-024, FR-025).
 - [x] T117 [P] [US5] Unit test the review lines in `tests/unit/triggers/test_desktop_review_line.py`: for example "Adds “Resize Photos” to the Dolphin and Files menus for image files." for each file manager choice and kind, and an Application line (001 FR-055).
-- [ ] T118 [P] [US5] Unit test in `tests/unit/ui_model/test_desktop_header_untrusted.py` that the header model says the entries will be created after the review for an untrusted workflow (US5.3).
+- [x] T118 [P] [US5] Unit test in `tests/unit/ui_model/test_desktop_header.py` that the header model says the entries will be created after the review for an untrusted workflow (US5.3).
 
 ### Implementation
 
@@ -273,7 +273,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Tests (write first, they MUST fail before implementation)
 
-- [ ] T124 [P] [US6] Unit test in `tests/unit/triggers/test_desktop_repair.py` that `sync` over stored workflows recreates a hand-deleted entry, removes a marked stray entry of a missing workflow, restores a changed mode, and leaves foreign entries untouched (US6.1 to US6.3, FR-025).
+- [x] T124 [P] [US6] Unit test in `tests/unit/triggers/test_desktop_sync.py` that `sync` over stored workflows recreates a hand-deleted entry, removes a marked stray entry of a missing workflow, restores a changed mode, and leaves foreign entries untouched (US6.1 to US6.3, FR-025).
 - [ ] T125 [P] [US6] [Bazzite] Widget test in `tests/ui/test_desktop_app_start_sync.py` (marker `ui`) that the app runs `triggers.sync_all` once at start (001 research R26).
 
 ### Implementation
@@ -296,9 +296,9 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 **Purpose**: Gates, documentation, security review, and the reported level.
 
 - [ ] T133 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report.
-- [ ] T134 Run `tests/unit/test_architecture.py` and confirm no `gi` import in `triggers/` or `ui/model/`, and that only `host/bridge.py` starts `update-desktop-database` (001 research R23).
+- [x] T134 Run `tests/unit/test_architecture.py` and confirm no `gi` import in `triggers/` or `ui/model/`, and that only `host/bridge.py` starts `update-desktop-database` (001 research R23).
 - [ ] T135 Review `src/bazzite_scheduler/triggers/desktop_entries.py`, `src/bazzite_scheduler/triggers/desktop_sync.py`, `src/bazzite_scheduler/triggers/desktop_input.py`, and `src/bazzite_scheduler/ui/desktop_run.py` with the vendored security audit skill in guidance mode (`AGENTS.md`), focused on injection through names and links, and summarize confirmed findings in the PR.
-- [ ] T136 Add a section to `README.md` telling people to use "Remove all desktop entries" before uninstalling, because Flatpak has no uninstall hook (spec edge case).
+- [x] T136 Add a section to `README.md` telling people to use "Remove all desktop entries" before uninstalling, because Flatpak has no uninstall hook (spec edge case).
 - [ ] T137 Record every **[verify]** result of research D1, D4, D5, D6, D8, R24 in `specs/006-desktop-integration/research.md`.
 - [ ] T138 Run quickstart part A on macOS and report the level "tested".
 - [ ] T139 [Bazzite] Time a person who knows the editor turning an existing workflow into a Quick Action and running it from Files, and check it is under 1 minute (SC-008).

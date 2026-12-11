@@ -65,3 +65,12 @@ def test_entry_errors_are_filtered_by_workflow_and_place() -> None:
         "Not added to Dolphin: The disk is full.",
         "Not added to Files: The desktop folder is not writable.",
     )
+
+
+def test_untrusted_desktop_workflow_explains_when_entries_appear() -> None:
+    from bazzite_scheduler.engine.model import Trust
+
+    workflow = make_workflow(type=WorkflowType.QUICK_ACTION, trust=Trust.UNTRUSTED)
+    header = header_for(workflow)
+    assert header is not None
+    assert "Desktop entries are created after you review this workflow." in header.notes

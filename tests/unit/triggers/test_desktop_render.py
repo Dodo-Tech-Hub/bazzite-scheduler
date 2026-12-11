@@ -1,3 +1,5 @@
+import shutil
+import subprocess
 from dataclasses import replace
 from pathlib import Path
 
@@ -9,6 +11,7 @@ from bazzite_scheduler.triggers.desktop_entries import (
     KINDS,
     DesktopSettings,
     EntryFolders,
+    clean_script_name,
     desired_entries,
     render_dolphin,
     render_files,
@@ -99,3 +102,25 @@ def test_files_script_and_duplicate_names(tmp_path: Path) -> None:
     assert [
         entry.menu_name for entry in entries if entry.path.parent == folders.files
     ] == ["Photos-Folder", "Photos-Folder (2)"]
+
+
+def test_script_names_remain_visible_and_fit_in_a_directory_entry() -> None:
+    assert clean_script_name(" . .Photos/Folder ~ ~ \n") == "Photos-Folder"
+    assert clean_script_name("... ~") == "Workflow"
+    assert clean_script_name("😀" * 100) == "😀" * 50
+    assert clean_script_name("a" * 120) == "a" * 100
+
+
+def test_cloud_validator_accepts_each_launcher_kind(tmp_path: Path) -> None:
+    validator = shutil.which("desktop-file-validate")
+    if validator is None:
+        pytest.skip("desktop-file-validate is unavailable")
+    folders = EntryFolders(tmp_path, tmp_path, tmp_path)
+    workflow = make_workflow(type=WorkflowType.APPLICATION)
+    for kind in KINDS:
+        entry = render_launcher(workflow, DesktopSettings(kind), folders, tmp_path)
+        entry.path.write_text(entry.content)
+        result = subprocess.run(
+            [validator, str(entry.path)], capture_output=True, text=True, timeout=5
+        )
+        assert result.returncode == 0, result.stdout + result.stderr

@@ -50,13 +50,22 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         )
         self._kind.connect("notify::selected", self._kind_changed)
         group.add(self._kind)
-        self._managers = Adw.ComboRow(
-            title="File managers",
-            model=Gtk.StringList.new(list(FILE_MANAGERS.values())),
-        )
-        self._managers.connect("notify::selected", self._managers_changed)
+        self._managers: dict[str, Gtk.ToggleButton] = {}
         if workflow.type is WorkflowType.QUICK_ACTION:
-            group.add(self._managers)
+            row = Adw.ActionRow(title="File managers")
+            choices = Gtk.Box(spacing=4, valign=Gtk.Align.CENTER)
+            first = None
+            for option, label in FILE_MANAGERS.items():
+                chip = Gtk.ToggleButton(label=label, css_classes=["pill"])
+                if first is None:
+                    first = chip
+                else:
+                    chip.set_group(first)
+                chip.connect("toggled", self._managers_changed, option)
+                choices.append(chip)
+                self._managers[option] = chip
+            row.add_suffix(choices)
+            group.add(row)
 
         self._progress = Adw.SwitchRow(title="Show progress window")
         self._progress.connect("notify::active", self._progress_changed)
@@ -110,9 +119,8 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
                 else Gtk.INVALID_LIST_POSITION
             )
             self._kind.set_selected(selected)
-            self._managers.set_selected(
-                tuple(FILE_MANAGERS).index(settings.file_managers)
-            )
+            if manager := self._managers.get(settings.file_managers):
+                manager.set_active(True)
             self._progress.set_active(settings.show_progress_window)
             self._icon.refresh(settings.icon)
             prefix = (
@@ -134,10 +142,9 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         if index < len(self._kinds):
             self._save(kind=self._kinds[index])
 
-    def _managers_changed(self, row: Adw.ComboRow, _property: object) -> None:
-        index = row.get_selected()
-        if index < len(FILE_MANAGERS):
-            self._save(file_managers=tuple(FILE_MANAGERS)[index])
+    def _managers_changed(self, chip: Gtk.ToggleButton, option: str) -> None:
+        if chip.get_active():
+            self._save(file_managers=option)
 
     def _progress_changed(self, row: Adw.SwitchRow, _property: object) -> None:
         self._save(show_progress_window=row.get_active())
