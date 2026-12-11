@@ -295,12 +295,13 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 **Purpose**: Gates, documentation, security review, and the reported level.
 
-- [ ] T133 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report.
+- [x] T133 Run `uv run pytest && uv run ruff check . && uv run ruff format --check . && uv run mypy` and fix every report.
 - [x] T134 Run `tests/unit/test_architecture.py` and confirm no `gi` import in `triggers/` or `ui/model/`, and that only `host/bridge.py` starts `update-desktop-database` (001 research R23).
 - [x] T135 Review `src/bazzite_scheduler/triggers/desktop_entries.py`, `src/bazzite_scheduler/triggers/desktop_sync.py`, `src/bazzite_scheduler/triggers/desktop_input.py`, and `src/bazzite_scheduler/ui/desktop_run.py` with the vendored security audit skill in guidance mode (`AGENTS.md`), focused on injection through names and links, and summarize confirmed findings in the PR.
 - [x] T136 Add a section to `README.md` telling people to use "Remove all desktop entries" before uninstalling, because Flatpak has no uninstall hook (spec edge case).
 - [ ] T137 Record every **[verify]** result of research D1, D4, D5, D6, D8, R24 in `specs/006-desktop-integration/research.md`.
 - [ ] T138 Run quickstart part A on macOS and report the level "tested".
+  Quickstart Part A passed in Cloud with 549 trigger tests. The full Cloud suite passed with 1,945 tests and 53 skips. macOS and live Bazzite checks remain open.
 - [ ] T139 [Bazzite] Time a person who knows the editor turning an existing workflow into a Quick Action and running it from Files, and check it is under 1 minute (SC-008).
 - [ ] T140 [Bazzite] Run all of quickstart part B on the GNOME image and, with the KDE rows, on a KDE image, and report "run" only if both pass (SC-010, constitution quality gates).
 - [ ] T141 Set the `**Status**:` line of `specs/006-desktop-integration/spec.md` to `Implemented` when the work is merged (`AGENTS.md`).
