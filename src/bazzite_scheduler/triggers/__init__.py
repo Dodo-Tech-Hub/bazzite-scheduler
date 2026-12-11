@@ -72,14 +72,34 @@ def _event_review(workflow: Workflow) -> str:
     return "\n".join(review_lines(workflow))
 
 
+def _folder_hooks(*, can_ask: bool = True) -> TriggerHooks:
+    from bazzite_scheduler.triggers.folder_run import FolderRunHooks
+
+    return FolderRunHooks(can_ask=can_ask)
+
+
+def _check_folder(workflow: Workflow, now: datetime) -> list[Issue]:
+    from bazzite_scheduler.triggers.folder import folder_issues
+
+    return folder_issues(workflow, now)
+
+
+def _folder_review(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.folder import review_line
+
+    return review_line(workflow)
+
+
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
 TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
     Trigger.SCHEDULE: _schedule_hooks,
     Trigger.EVENT: _event_hooks,
+    Trigger.FOLDER_CHANGE: _folder_hooks,
 }
 TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),
     WorkflowType.EVENT: TypeRules(_check_event, _event_review),
+    WorkflowType.FOLDER_ACTION: TypeRules(_check_folder, _folder_review),
 }
 SYNCS: list[SyncFunction] = [_sync_schedules]
 

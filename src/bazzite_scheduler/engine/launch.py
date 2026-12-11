@@ -446,6 +446,8 @@ def _decide(
         log.append(LogEntry(now(), None, 0, LogLevel.ERROR, text))
         if trigger is Trigger.EVENT:
             return Fail(Reason.CANNOT_LOAD, "The pending event could not be processed.")
+        if trigger is Trigger.FOLDER_CHANGE:
+            return Fail(Reason.CANNOT_LOAD, "The folder change could not be processed.")
         return RUN
 
 

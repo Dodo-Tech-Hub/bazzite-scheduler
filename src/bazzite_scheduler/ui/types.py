@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from bazzite_scheduler.engine.model import Workflow, WorkflowType
 from bazzite_scheduler.engine.registry import Registry
 from bazzite_scheduler.triggers.event_model import list_summary, parse_event_settings
+from bazzite_scheduler.triggers.folder import review_line as folder_review_line
 from bazzite_scheduler.triggers.schedule import review_line
 from bazzite_scheduler.ui.model.document import Edit, WorkflowDocument
 
@@ -92,7 +93,24 @@ EVENT = TypeSupport(
     row_status=_event_status,
 )
 
-TYPES: list[TypeSupport] = [MANUAL, SCHEDULED, EVENT]
+
+def _folder_header(context: EditorContext) -> Gtk.Widget:
+    from bazzite_scheduler.ui.folder_header import FolderHeader
+
+    return FolderHeader(context)
+
+
+FOLDER_ACTION = TypeSupport(
+    type=WorkflowType.FOLDER_ACTION,
+    title="Folder Action",
+    icon_name="folder-symbolic",
+    tile_summary="Runs when files or folders are added to a folder.",
+    tile_description="Watch a folder and pass new files and folders to the workflow.",
+    header=_folder_header,
+    row_status=folder_review_line,
+)
+
+TYPES: list[TypeSupport] = [MANUAL, SCHEDULED, EVENT, FOLDER_ACTION]
 
 
 def support_for(workflow_type: WorkflowType) -> TypeSupport | None:

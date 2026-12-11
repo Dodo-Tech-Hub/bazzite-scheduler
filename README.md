@@ -2,6 +2,14 @@
 
 Build workflows in Bazzite Desktop Mode and run them manually or on a schedule. Scheduled workflows use systemd user timers, so they can run after you close the app.
 
+## Folder Actions
+
+Create a **Folder Action**, choose a folder, and turn on **Watch this folder**. The workflow receives new files and folders after they stop changing. Items already in the folder when you turn on the watch are skipped. Use **More options** to change the wait time or include hidden and temporary files.
+
+- Adding only a hidden file may leave the watch idle until another change wakes it.
+- If a fixed drive under `/var/mnt` is remounted during a session, the watch may pick it up at the next login.
+- Replacing an item with another item of the same name can go undetected.
+
 ## Removing schedules
 
 Before uninstalling, choose **Remove All Schedules** from the app menu or run:

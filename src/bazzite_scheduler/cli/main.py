@@ -207,6 +207,8 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
     factory = triggers.TRIGGER_HOOKS.get(trigger)
     if trigger is Trigger.EVENT and factory is None:
         return _fail(f"event {args.event} was not found; nothing to do.", 0)
+    if trigger is Trigger.FOLDER_CHANGE and factory is None:
+        return _fail("The folder change could not be processed.", 2)
     items = _input_items(args, paths)
     if isinstance(items, str):
         return _fail(items, 2)
@@ -238,7 +240,8 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         hook_args = (args.event,) if trigger is Trigger.EVENT else ()
         hook_options = (
             {"can_ask": False}
-            if args.no_interaction and trigger in {Trigger.EVENT, Trigger.SCHEDULE}
+            if args.no_interaction
+            and trigger in {Trigger.EVENT, Trigger.SCHEDULE, Trigger.FOLDER_CHANGE}
             else {}
         )
         hooks = factory(*hook_args, **hook_options)
@@ -250,11 +253,12 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         return confirmed
 
     interactive_review = (
-        trigger is not Trigger.EVENT
+        trigger not in {Trigger.EVENT, Trigger.FOLDER_CHANGE}
         and not args.no_interaction
         and sys.stdin.isatty()
         and sys.stderr.isatty()
     )
+    last_folder_run: RunOutcome | None = None
     holder = [RunControl()]
     stopped = False
 
@@ -291,6 +295,8 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                     types=triggers.TYPE_RULES,
                     **call,
                 )
+            if trigger is Trigger.FOLDER_CHANGE and outcome.record is not None:
+                last_folder_run = outcome
             if not outcome.again or stopped:
                 break
     except (WorkflowNotFound, WorkflowLoadError, PermissionError) as error:
@@ -308,6 +314,8 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         _notify_schedule_review(record.workflow_id, outcome)
     if outcome.quiet_message is not None:
         sys.stderr.write(f"{PROGRAM}: {outcome.quiet_message}\n")
+    if outcome.record is None and last_folder_run is not None:
+        outcome = last_folder_run
     if args.json and outcome.record is not None:
         if (
             outcome.record.reason is Reason.CONDITIONS_NOT_MET

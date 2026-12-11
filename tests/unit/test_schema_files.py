@@ -9,22 +9,25 @@ from bazzite_scheduler.storage import schema
 from tests.integration.support import FIXTURES
 
 ROOT = Path(__file__).resolve().parents[2]
-CONTRACTS = ROOT / "specs" / "001-workflow-core" / "contracts"
 PACKAGED = ROOT / "src" / "bazzite_scheduler" / "storage" / "schemas"
+CONTRACTS = {
+    "folder-state": ROOT / "specs" / "005-folder-actions" / "contracts",
+    "run-record": ROOT / "specs" / "001-workflow-core" / "contracts",
+    "workflow": ROOT / "specs" / "001-workflow-core" / "contracts",
+}
 
 
-@pytest.mark.parametrize("name", ["workflow", "run-record"])
+@pytest.mark.parametrize("name", CONTRACTS)
 def test_packaged_schema_equals_the_contract(name: str) -> None:
     assert (PACKAGED / f"{name}-v1.schema.json").read_bytes() == (
-        CONTRACTS / f"{name}.schema.json"
+        CONTRACTS[name] / f"{name}.schema.json"
     ).read_bytes()
 
 
 def test_every_packaged_schema_has_a_contract() -> None:
-    assert sorted(p.name for p in PACKAGED.glob("*.schema.json")) == [
-        "run-record-v1.schema.json",
-        "workflow-v1.schema.json",
-    ]
+    assert {p.name for p in PACKAGED.glob("*.schema.json")} == {
+        f"{name}-v1.schema.json" for name in CONTRACTS
+    }
 
 
 @pytest.mark.parametrize(
@@ -36,5 +39,5 @@ def test_every_v1_fixture_validates(path: Path) -> None:
 
 
 def test_the_validator_supports_every_keyword_the_schemas_use() -> None:
-    for name in ("workflow-v1", "run-record-v1"):
-        assert schema.unsupported_keywords(schema.load_packaged(name)) == []
+    for name in CONTRACTS:
+        assert schema.unsupported_keywords(schema.load_packaged(f"{name}-v1")) == []

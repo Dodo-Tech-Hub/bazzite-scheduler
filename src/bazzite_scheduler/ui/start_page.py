@@ -15,6 +15,7 @@ from gi.repository import Adw, Gio, GObject, Gtk  # noqa: E402
 from bazzite_scheduler.engine.model import RunRecord, Workflow, WorkflowType  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow  # noqa: E402
 from bazzite_scheduler.triggers.unit_sync import WorkflowStatus  # noqa: E402
+from bazzite_scheduler.ui.model.folder_header import state_text as folder_state_text  # noqa: E402
 from bazzite_scheduler.ui.model.schedule_status import schedule_status_text  # noqa: E402
 from bazzite_scheduler.ui.model.start_list import (  # noqa: E402
     StartListModel,
@@ -276,6 +277,8 @@ class StartPage(Adw.NavigationPage):
 
     def _type_status(self, workflow: Workflow) -> str | None:
         description = type_status(workflow)
+        if workflow.type is WorkflowType.FOLDER_ACTION:
+            return folder_state_text(workflow, self._schedule_statuses.get(workflow.id))
         if workflow.type not in {WorkflowType.SCHEDULED, WorkflowType.EVENT}:
             return description
         state = schedule_status_text(

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "The Folder Action workflow type, like Automator's: the workflow receives the files and folders added to a chosen folder. Cover choosing the folder, which events count, reliable detection with systemd path units that do not report which file changed, files still being written, batching, temporary and partial download files, subfolders, loops when the workflow writes into the watched folder, folders that are deleted or unmounted, runs while the app is closed and after reboot, files added while the machine was off, enable and pause, delete cleanup, untrusted imports, and Flatpak permissions for folders outside home. Reuse the Scheduled type mechanics from 004 where they fit."
 

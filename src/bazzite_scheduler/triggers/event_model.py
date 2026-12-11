@@ -286,11 +286,10 @@ def can_watch(kind: EventKind, caps: Capabilities) -> bool:
 def check(workflow: Workflow, caps: Capabilities) -> list[Issue]:
     trigger = workflow.trigger
     extra = trigger.extra
-    option_names = ("conditions", "ask_before_running", "notify_when_run")
     if (
         trigger.enabled is None
         or trigger.notify_on_failure is None
-        or any(name not in extra for name in (*option_names, "event"))
+        or any(name not in extra for name in (*_AUTOMATIC_OPTION_NAMES, "event"))
     ):
         return [Issue(IssueCode.MISSING_EVENT, "Set up this workflow's event trigger.")]
 
@@ -306,16 +305,37 @@ def check(workflow: Workflow, caps: Capabilities) -> list[Issue]:
         ):
             return [Issue(IssueCode.BAD_EVENT, message)]
 
+    if issues := check_automatic_options(extra):
+        return issues
+
+    if not any(can_watch(EventKind(raw["kind"]), caps) for raw in raw_event["events"]):
+        return [
+            Issue(
+                IssueCode.NO_WORKING_EVENT,
+                "None of this workflow's events can work on this computer.",
+            )
+        ]
+    return []
+
+
+_AUTOMATIC_OPTION_NAMES = ("conditions", "ask_before_running", "notify_when_run")
+
+
+def check_automatic_options(extra: Mapping[str, Any]) -> list[Issue]:
+    definitions = load_packaged("workflow-v1")["$defs"]
     trigger_properties = definitions["trigger"]["properties"]
     options_schema = {
-        "properties": {name: trigger_properties[name] for name in option_names},
+        "properties": {
+            name: trigger_properties[name] for name in _AUTOMATIC_OPTION_NAMES
+        },
         "$defs": definitions,
     }
     if problem := validate(
-        {name: extra[name] for name in option_names}, options_schema
+        {name: extra[name] for name in _AUTOMATIC_OPTION_NAMES if name in extra},
+        options_schema,
     ):
         return [Issue(IssueCode.BAD_CONDITIONS, str(problem))]
-    for raw in extra["conditions"]:
+    for raw in extra.get("conditions", ()):
         condition = ConditionKind(raw["kind"])
         if message := _fields_problem(
             raw,
@@ -328,13 +348,6 @@ def check(workflow: Workflow, caps: Capabilities) -> list[Issue]:
                 Issue(IssueCode.BAD_CONDITIONS, "Pick different start and end times.")
             ]
 
-    if not any(can_watch(EventKind(raw["kind"]), caps) for raw in raw_event["events"]):
-        return [
-            Issue(
-                IssueCode.NO_WORKING_EVENT,
-                "None of this workflow's events can work on this computer.",
-            )
-        ]
     return []
 
 

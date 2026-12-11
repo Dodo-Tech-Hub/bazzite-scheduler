@@ -31,6 +31,8 @@ if TYPE_CHECKING:
 class IssueCode(StrEnum):
     MISSING_SCHEDULE = "missing_schedule"
     BAD_SCHEDULE = "bad_schedule"
+    MISSING_FOLDER = "missing_folder"
+    BAD_FOLDER = "bad_folder"
     MISSING_EVENT = "missing_event"
     BAD_EVENT = "bad_event"
     BAD_CONDITIONS = "bad_conditions"
