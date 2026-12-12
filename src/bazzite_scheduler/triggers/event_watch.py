@@ -23,7 +23,6 @@ from bazzite_scheduler.storage.event_state import (
     EVENT_TOKEN,
     EventStateStore,
     PendingEvent,
-    WatcherState,
 )
 from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers import probes, steam
@@ -437,14 +436,14 @@ def watch(
             raise FileNotFoundError("The workflows folder could not be read.")
         state.prune_pending(started)
         saved = state.read_watcher()
-        watcher = WatcherState(saved.armed, saved.cooldown_hits, started)
+        watcher = replace(saved, started=started)
         state.write_watcher(watcher)
         sys.stderr.write("bazzite-scheduler: event watcher started.\n")
         reload.refresh()
         loader.start()
+        session_pending = True
         while not stop.is_set():
             tick = clock.pair()
-            initial = workflows is None
             reloaded = reload.refresh()
             if workflows is not reloaded:
                 workflows = reloaded
@@ -468,8 +467,16 @@ def watch(
 
             if wake.ready(now, connected):
                 current = replace(current, slept=True)
-            if initial:
-                current = replace(current, session_start=probes.session_kind())
+            if session_pending and "session" in needed:
+                session_id = probes.graphical_session_id()
+                session_pending = session_id is None
+                if session_id and session_id != watcher.session_id:
+                    # Record the session before dispatch so a crash cannot replay it.
+                    watcher = replace(watcher, session_id=session_id)
+                    state.write_watcher(watcher)
+                    current = replace(current, session_start=probes.session_kind())
+            else:
+                session_pending = False
             occurrences, armed = step(
                 previous, current, tuple(workflows.values()), watcher.armed
             )

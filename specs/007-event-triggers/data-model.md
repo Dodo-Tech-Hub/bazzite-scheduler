@@ -149,6 +149,7 @@ File `events/watcher.json`, mode 0600, written only by the watcher. Not user dat
 | `armed` | object `<workflow-id>/<event-index>/<settings hash>` to bool | Threshold and idle re-arm (FR-004). The key includes a hash of the event's settings so an edited event starts fresh. |
 | `cooldown_hits` | object workflow ID to int | Diagnostics (US7.4). |
 | `started` | time | Diagnostics: last watcher start (FR-014, alongside systemd's restart count). |
+| `session_id` | string or null | Last graphical session target invocation handled by the watcher. Older files omit this field. |
 
 ## Answer file (Ask before running)
 

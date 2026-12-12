@@ -60,7 +60,7 @@ def test_changes_restart_the_running_watcher(
         systemd, "try_restart", host._record("try_restart"), raising=False
     )
     path = unit_dir / WATCHER_UNIT
-    path.write_text(units.render_watcher().replace("RestartSec=5", "RestartSec=30"))
+    path.write_text(units.render_watcher().replace("RestartSec=4", "RestartSec=30"))
 
     assert not unit_sync.sync([event_workflow]).problems
     assert host.writes() == [("daemon_reload",), ("try_restart", WATCHER_UNIT)]

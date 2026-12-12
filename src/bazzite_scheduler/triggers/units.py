@@ -44,9 +44,9 @@ After=graphical-session.target
 
 [Service]
 Type=exec
-ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
+ExecStart=/usr/bin/flatpak run --die-with-parent --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
 Restart=on-failure
-RestartSec=5
+RestartSec=4
 TimeoutStopSec=10
 
 [Install]

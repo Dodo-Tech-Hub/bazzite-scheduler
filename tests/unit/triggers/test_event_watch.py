@@ -15,6 +15,7 @@ from bazzite_scheduler.storage.workflows import WorkflowStore
 from bazzite_scheduler.triggers import event_watch, probes
 from bazzite_scheduler.triggers.event_detect import Occurrence
 from bazzite_scheduler.triggers.power import PowerState
+from tests.unit.triggers.test_event_detect_changes import _workflow
 
 NOW = datetime(2026, 12, 10, tzinfo=UTC)
 FIXTURE = Path("tests/fixtures/workflows/v1/event_battery.json")
@@ -158,6 +159,31 @@ def test_cooldown_blocks_launch_and_restart_sets_a_fresh_baseline(
     assert state.read_watcher().cooldown_hits == {workflow.id: 1}
     assert RunRecordStore().list(workflow.id) == []
     assert list(state.read_watcher().armed.values()) == [False]
+
+
+def test_session_runs_once_across_restarts_and_again_on_login(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    store = WorkflowStore(tmp_path / "workflows")
+    store.save(_workflow({"kind": "session_started", "session": "desktop"}))
+    state = EventStateStore(tmp_path / "state")
+    sessions = iter([None, "a" * 32, "a" * 32, "b" * 32])
+    monkeypatch.setattr(probes, "graphical_session_id", lambda: next(sessions))
+    monkeypatch.setenv("XDG_CURRENT_DESKTOP", "GNOME")
+    launched: list[Occurrence] = []
+    clock = Clock()
+    for expected in (1, 1, 2):
+        assert (
+            event_watch.watch(
+                store,
+                clock=clock,
+                launch=launched.append,
+                stop=Ticks(clock, 2),
+                state=state,
+            )
+            == 0
+        )
+        assert len(launched) == expected
 
 
 def test_watcher_returns_one_when_store_is_missing(tmp_path: Path) -> None:

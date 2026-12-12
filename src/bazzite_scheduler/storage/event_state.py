@@ -38,6 +38,7 @@ class WatcherState:
     armed: Mapping[str, bool] = field(default_factory=dict)
     cooldown_hits: Mapping[str, int] = field(default_factory=dict)
     started: datetime | None = None
+    session_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -198,8 +199,12 @@ class EventStateStore:
             ):
                 return WatcherState()
             started = data["started"]
+            session_id = data.get("session_id")
             return WatcherState(
-                armed, cooldown_hits, _time(started) if started is not None else None
+                armed,
+                cooldown_hits,
+                _time(started) if started is not None else None,
+                session_id if isinstance(session_id, str) else None,
             )
         except OSError, ValueError, KeyError, RecursionError:
             return WatcherState()
@@ -211,6 +216,7 @@ class EventStateStore:
                 "armed": dict(state.armed),
                 "cooldown_hits": dict(state.cooldown_hits),
                 "started": _time_or_none(state.started),
+                "session_id": state.session_id,
             },
         )
 

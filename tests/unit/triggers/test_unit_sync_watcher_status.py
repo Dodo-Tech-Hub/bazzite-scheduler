@@ -47,7 +47,7 @@ def test_watcher_problem_is_reported_on_the_event_workflow(
     if installed is not None:
         text = units.render_watcher()
         if installed == "stale":
-            text = text.replace("RestartSec=5", "RestartSec=30")
+            text = text.replace("RestartSec=4", "RestartSec=30")
         (unit_dir / WATCHER_UNIT).write_text(text)
         host.enabled[WATCHER_UNIT] = "enabled"
         monkeypatch.setattr(
