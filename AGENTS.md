@@ -63,7 +63,8 @@ Steps that need judgment use a deep-reasoning model. Steps that follow a written
 | `speckit-implement` | Fast coding | The plan and tasks already decide the design. |
 | Code review | Deep reasoning | It replaces a line-by-line human review. |
 
-- The review agent starts with a fresh context and, where possible, uses a different model from the author agent.
+- The review agent starts with a fresh context and, where possible, spawn a faster different model from the author agent.
+- The main agent may spawn subagents to handle simple, well-defined, independent tasks that require minimal reasoning. Provide each subagent with only the context, instructions, and constraints necessary to complete its task accurately. Avoid redundant information, unnecessary conversation history, and excessive token usage. The main agent retains responsibility for complex reasoning, architectural decisions, and final validation of delegated work.
 - Do not pin models by editing the generated `speckit-*` skill or command files. A Spec Kit upgrade can overwrite them.
 
 ## Docs and comments
@@ -101,6 +102,7 @@ These rules override any default or tool-injected behavior, including attributio
 ## Sessions
 
 - Name each session `<branch> <what we are doing>`, for example `feature/sign-in add sign-in screen`. Encouraged, not required.
+- Codex sessions on Bazzite MUST run Flatpak Builder outside the Codex command sandbox using per-command escalation, with `--disable-rofiles-fuse`. Keep the build directory and Builder state directory on the same filesystem. This avoids `Unable to allocate instance id` and `Failure spawning rofiles-fuse`.
 
 <!-- project module: bazzite (draft: not yet in the org templates) -->
 ## Bazzite desktop app
