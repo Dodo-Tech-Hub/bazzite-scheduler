@@ -43,7 +43,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T007 [P] Add the hostile file name list of SC-003 (at least 20 names: spaces, quotes, newline, `$( )`, backticks, `;`, `%`, `\`, leading `-` and `--`, non-Latin text, emoji) in `tests/unit/triggers/test_desktop_arguments.py`.
 - [x] T008 [P] Add a fake `flatpak` shell script that appends its arguments NUL-separated, and its stdin, to the file named by `FAKE_FLATPAK_LOG` in `tests/fixtures/fake_flatpak/flatpak`.
 - [x] T009 [P] Add a test helper that parses an `Exec` value by the Desktop Entry Specification (quoting, `\\` unescape, `%F` expands to one argument per file, `%%`) in `tests/unit/triggers/test_desktop_arguments.py`.
-- [ ] T010 [Bazzite] Verify on the Bazzite test machine (`ssh dodolab@dodolab`) that `desktop-file-validate` accepts the shared marker comment line before `[Desktop Entry]`, using temporary copies of the launcher and Dolphin templates from `specs/006-desktop-integration/contracts/` with a made-up workflow id, and record the result in `specs/006-desktop-integration/research.md` (D12 probe log); if it rejects the line, stop and ask the owner before any template task, because the fallback (marker after the group header) changes 001's `src/bazzite_scheduler/storage/owned_files.py` and every template (001 research R24).
+- [x] T010 [Bazzite] Verify on the Bazzite test machine (`ssh dodolab@dodolab`) that `desktop-file-validate` accepts the shared marker comment line before `[Desktop Entry]`, using temporary copies of the launcher and Dolphin templates from `specs/006-desktop-integration/contracts/` with a made-up workflow id, and record the result in `specs/006-desktop-integration/research.md` (D12 probe log); if it rejects the line, stop and ask the owner before any template task, because the fallback (marker after the group header) changes 001's `src/bazzite_scheduler/storage/owned_files.py` and every template (001 research R24).
 
 ---
 
@@ -120,12 +120,12 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Checks on the Bazzite test machine and on KDE
 
-- [ ] T054 [US1] [Bazzite] Build and install the Flatpak on the test machine and check that `flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler` lists the three `xdg-data/...:create` entries (quickstart part B).
-- [ ] T055 [US1] [Bazzite] Make the Quick Action "List Input" (files and folders, Dolphin and Files) in the app, save, and check `ls -l ~/.local/share/nautilus/scripts` and `~/.local/share/kio/servicemenus` show `-rwx------` entries, within 5 seconds and without restarting Files (FR-013, FR-014, SC-001).
+- [x] T054 [US1] [Bazzite] Build and install the Flatpak on the test machine and check that `flatpak info --show-permissions io.github.dodotechhub.bazzitescheduler` lists the three `xdg-data/...:create` entries (quickstart part B).
+- [x] T055 [US1] [Bazzite] Make the Quick Action "List Input" (files and folders, Dolphin and Files) in the app, save, and check `ls -l ~/.local/share/nautilus/scripts` and `~/.local/share/kio/servicemenus` show `-rwx------` entries, within 5 seconds and without restarting Files (FR-013, FR-014, SC-001).
 - [ ] T056 [US1] [Bazzite] In Files select every file of the `~/bs-test` hostile-name folder, run Scripts, List Input, and check one run record with trigger `Quick Action (Files)` and every path unchanged and in order (US1.2, US1.6, SC-003).
 - [ ] T057 [US1] [Bazzite] In Files select all 1,000 files of `~/bs-test/many` and check one run with 1,000 items (SC-007).
 - [ ] T058 [US1] [Bazzite] Run the script on a file of a network share opened in Files and check the local-files-only notification and that no run record is written (edge case "Remote and virtual locations").
-- [ ] T059 [US1] [Bazzite] Run `desktop-file-validate` on the generated Dolphin entry on the test machine and check it reports no error other than KDE-specific keys (contract dolphin-service-menu.md).
+- [x] T059 [US1] [Bazzite] Run `desktop-file-validate` on the generated Dolphin entry on the test machine and check it reports no error other than KDE-specific keys (contract dolphin-service-menu.md).
 - [ ] T060 [US1] [KDE] On a KDE image, check the entry shows in Dolphin for a matching selection within 5 seconds, runs with trigger `Quick Action (Dolphin)`, and delivers the hostile names unchanged (US1.1, SC-001, SC-003).
 - [ ] T061 [US1] [KDE] On a KDE image with kind image files, right-click a PDF and a mixed image and PDF selection and check the entry is hidden in both (US1.3, research D1 verify).
 - [ ] T062 [US1] [KDE] On a KDE image, open a network location in Dolphin and check the entry is hidden for non-local items (`X-KDE-Protocols=file`).
@@ -163,7 +163,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [ ] T075 [US2] [Bazzite] Start a Quick Action with `sleep 30` from Files with the editor closed and check "... is running" with Stop after 3 seconds, Stop ends it, the record says `stopped`, and the notification is gone (US2.1, US2.2).
 - [ ] T076 [US2] [Bazzite] Start a Quick Action whose script fails and check the failure notification within 2 seconds, and that Show Details opens the run record with the editor closed (US2.3, SC-006).
 - [ ] T077 [US2] [Bazzite] Start the 30 second workflow twice and check the second start gives a `skipped` / `already_running` record and the already-running notification (edge case "Workflow started twice").
-- [ ] T078 [US2] [Bazzite] Switch Show progress window on and check the window shows name, current action, counts, and Stop, and closes itself on success (US2.5).
+- [x] T078 [US2] [Bazzite] Switch Show progress window on and check the window shows name, current action, counts, and Stop, and closes itself on success (US2.5).
 - [ ] T079 [US2] [Bazzite] Run the Quick Action from the folder background and with a text file on an image-only Quick Action, and check the "Nothing was selected" and "works only on image files" notifications and `failed` records (US1.4, FR-032, FR-033).
 - [ ] T080 [US2] [Bazzite] Check a successful desktop-started run shows no notification of its own and the record lists the trigger and items (US2.4, US2.6).
 - [ ] T081 [US2] [KDE] On a KDE image check Stop works while the run process lives and Show Details works after it has exited (research D8 verify).
@@ -198,10 +198,10 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 ### Checks on the Bazzite test machine and on KDE
 
 - [ ] T093 [US3] [Bazzite] Save the Application "Back Up Saves" (nothing, Display Notification) and check it is in the app grid within 10 seconds, launching it records trigger `Application` with no items, and `desktop-file-validate` passes (US3.1, SC-002).
-- [ ] T094 [US3] [Bazzite] Run `desktop-file-validate` on the launcher entry of every one of the 9 kinds on the test machine (contract launcher-entry.md).
+- [x] T094 [US3] [Bazzite] Run `desktop-file-validate` on the launcher entry of every one of the 9 kinds on the test machine (contract launcher-entry.md).
 - [ ] T095 [US3] [Bazzite] Check an Application for PDF files is in "Open With" for a PDF and not for a PNG, runs on the PDF, and that an Application of kind `nothing` is in no "Open With" list (US3.2, US3.4).
 - [ ] T096 [US3] [Bazzite] Check an Application of kind image files is in GNOME "Open With" for a PNG, which verifies the media wildcard (research D5).
-- [ ] T097 [US3] Only if the wildcard check fails, replace the media wildcards in the launcher column of the kind table in `src/bazzite_scheduler/triggers/desktop_entries.py` with a fixed list of common types per kind, with a `ponytail:` comment (research D5 fallback).
+- [x] T097 [US3] Only if the wildcard check fails, replace the media wildcards in the launcher column of the kind table in `src/bazzite_scheduler/triggers/desktop_entries.py` with a fixed list of common types per kind, with a `ponytail:` comment (research D5 fallback).
 - [ ] T098 [US3] [Bazzite] Pin the Application to the dash, rename the workflow, save, and check the pin still launches and shows the new name (US3.5).
 - [ ] T099 [US3] [Bazzite] Check whether the GNOME dash accepts files dropped on the launcher and write the result in the Assumptions note of `specs/006-desktop-integration/research.md` (US3.3).
 - [ ] T100 [US3] [KDE] On a KDE image check the Application shows in the start menu within 10 seconds without a refresh command, and in Dolphin "Open With" for a PDF (SC-002, research D6 verify).
@@ -221,7 +221,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T103 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_sync.py` that changing Quick Action to Application removes the menu entries and adds the launcher, and changing to Manual, Scheduled, or Folder Action removes all entries (FR-022, US4.3, US4.4).
 - [x] T104 [P] [US4] Unit test in `tests/unit/triggers/test_desktop_icon_install.py` that deleting a workflow removes all its entries, and that a copied icon is removed only when its workflow no longer exists (FR-023, US4.5; `data-model.md` `Custom icon.Lifetime`).
 - [x] T105 [P] [US4] Unit test the problem lines in `tests/unit/ui_model/test_desktop_header.py`: "Not added to <Dolphin / Files / the launcher>: <reason>" per `SyncProblem` and a Try Again flag (FR-027; `data-model.md` `Sync problem.message`).
-- [ ] T106 [P] [US4] [Bazzite] Widget test in `tests/ui/test_desktop_editor_sync.py` (marker `ui`) that a save, a type change, and a delete in the editor call `triggers.sync_all` with temporary entry folders (FR-020, FR-021).
+- [x] T106 [P] [US4] [Bazzite] Widget test in `tests/ui/test_desktop_editor_sync.py` (marker `ui`) that a save, a type change, and a delete in the editor call `triggers.sync_all` with temporary entry folders (FR-020, FR-021).
 
 ### Implementation
 
@@ -231,11 +231,11 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Checks on the Bazzite test machine and on KDE
 
-- [ ] T110 [US4] [Bazzite] Rename, change kind, change file managers, change type to Application, to Manual, and delete, and check after each save that the folders match with no leftovers (US4.1 to US4.5, SC-004).
+- [x] T110 [US4] [Bazzite] Rename, change kind, change file managers, change type to Application, to Manual, and delete, and check after each save that the folders match with no leftovers (US4.1 to US4.5, SC-004).
 - [ ] T111 [US4] [Bazzite] Start a Quick Action from Files while the editor holds an unsaved change and check the saved version runs and entries change only on save (US4.6, FR-040).
 - [ ] T112 [US4] [Bazzite] Save two Quick Actions with the same name and check Files shows "Resize Photos (2)" and the editor header shows that menu name (edge case "Same name for two workflows").
-- [ ] T113 [US4] [Bazzite] Put a foreign file, then a symbolic link, at an entry path and check the app leaves both untouched and the header shows the problem (edge cases; see Notes on the spec wording).
-- [ ] T114 [US4] [Bazzite] Make an entry folder read-only, save, and check the workflow is saved, the header shows "Not added to ..." with Try Again, and Try Again works after the folder is writable (FR-027).
+- [x] T113 [US4] [Bazzite] Put a foreign file, then a symbolic link, at an entry path and check the app leaves both untouched and the header shows the problem (edge cases; see Notes on the spec wording).
+- [x] T114 [US4] [Bazzite] Make an entry folder read-only, save, and check the workflow is saved, the header shows "Not added to ..." with Try Again, and Try Again works after the folder is writable (FR-027).
 - [ ] T115 [US4] [KDE] On a KDE image check rename, kind change, type change, and delete update the Dolphin entry with no leftovers.
 
 ---
@@ -260,8 +260,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Checks on the Bazzite test machine and on KDE
 
-- [ ] T122 [US5] [Bazzite] Import a Quick Action file and check no entry exists in any folder, complete the review in the editor, and check the entries appear (US5.1, US5.2, SC-005).
-- [ ] T123 [US5] [Bazzite] Confirm the review of an imported Quick Action from a terminal with `bazzite-scheduler run` and check the entries appear at once (001 research R26).
+- [x] T122 [US5] [Bazzite] Import a Quick Action file and check no entry exists in any folder, complete the review in the editor, and check the entries appear (US5.1, US5.2, SC-005).
+- [x] T123 [US5] [Bazzite] Confirm the review of an imported Quick Action from a terminal with `bazzite-scheduler run` and check the entries appear at once (001 research R26).
 
 ---
 
@@ -274,7 +274,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 ### Tests (write first, they MUST fail before implementation)
 
 - [x] T124 [P] [US6] Unit test in `tests/unit/triggers/test_desktop_sync.py` that `sync` over stored workflows recreates a hand-deleted entry, removes a marked stray entry of a missing workflow, restores a changed mode, and leaves foreign entries untouched (US6.1 to US6.3, FR-025).
-- [ ] T125 [P] [US6] [Bazzite] Widget test in `tests/ui/test_desktop_app_start_sync.py` (marker `ui`) that the app runs `triggers.sync_all` once at start (001 research R26).
+- [x] T125 [P] [US6] [Bazzite] Widget test in `tests/ui/test_desktop_app_start_sync.py` (marker `ui`) that the app runs `triggers.sync_all` once at start (001 research R26).
 
 ### Implementation
 
@@ -284,8 +284,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 ### Checks on the Bazzite test machine and on KDE
 
-- [ ] T129 [US6] [Bazzite] Delete an entry by hand, add a marked stray entry, restart the app, and check the entry is back and the stray is removed (US6.1, US6.2).
-- [ ] T130 [US6] [Bazzite] Use Preferences, "Remove all desktop entries", and check no marked file is left and the other app's entries in the same folders are unchanged (US6.4, SC-009).
+- [x] T129 [US6] [Bazzite] Delete an entry by hand, add a marked stray entry, restart the app, and check the entry is back and the stray is removed (US6.1, US6.2).
+- [x] T130 [US6] [Bazzite] Use Preferences, "Remove all desktop entries", and check no marked file is left and the other app's entries in the same folders are unchanged (US6.4, SC-009).
 - [ ] T131 [US6] [KDE] On a KDE image remove the executable bit of the service menu file, check the entry is hidden, restart the app, and check the bit is restored (research D1 verify).
 - [ ] T132 [US6] [KDE] Save on a GNOME image, rebase to a KDE image, and check the Quick Action works in Dolphin without saving again (FR-013).
 
@@ -378,6 +378,9 @@ Task: T018
 - Deviation: the plan lists three `desktop_*` test files and no view-model modules, while these tasks split the tests by behavior and add `ui/model/desktop_header.py`, `desktop_notifications.py`, and `desktop_progress.py` (the pure part of the UI, so it runs on macOS) plus `install_custom_icon` in `desktop_sync.py`, which the plan did not place.
 - Commit after each task or logical group, following `AGENTS.md`.
 
+Bazzite verification on 2026-12-13 used GNOME 51 Broadway and temporary entry folders for the editor checks. See research D12 for the limits of the GIO and command-line checks. T056, T057, T095, T096 and T112 still need the visible Files menu.
+
 ## Phase 10: Convergence
 
 - [x] T142 Reject symlinked entry directories and their file-manager parent directories during desktop reconciliation. Add a regression test that confirms sync leaves the linked destination untouched (FR-055, partial).
+- [x] T143 Reject linked custom icon folders and linked app data folders during icon installation, lookup, and cleanup (FR-055).

@@ -6,7 +6,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 ## D1. Dolphin service menu: format and location
 
-- **Decision**: one file per Quick Action at `~/.local/share/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`, mode `0700` (owner read, write, execute). Content: a `[Desktop Entry]` group with `Type=Service`, `X-KDE-ServiceTypes=KonqPopupMenu/Plugin`, `MimeType=<from the kind table>`, `X-KDE-Protocols=file`, `Actions=run`, preceded by the shared marker line (001 research R24); and one `[Desktop Action run]` group with `Name`, `Icon`, and `Exec`. Template: [contracts/dolphin-service-menu.md](contracts/dolphin-service-menu.md).
+- **Decision**: one file per Quick Action at `~/.local/share/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`, mode `0700` (owner read, write, execute). Content: a `[Desktop Entry]` group with `Type=Service`, `Name`, `X-KDE-ServiceTypes=KonqPopupMenu/Plugin`, `MimeType=<from the kind table>`, `X-KDE-Protocols=file`, `Actions=run`, preceded by the shared marker line (001 research R24); and one `[Desktop Action run]` group with `Name`, `Icon`, and `Exec`. Template: [contracts/dolphin-service-menu.md](contracts/dolphin-service-menu.md).
 - **Executable bit**: required. Since KDE Frameworks 5.85, KIO shows a service menu from a user folder only when the file is executable (a guard against menus dropped by downloads); Plasma 6 (KF6) keeps this rule. Another app on the test machine writes its service menus as `-rwx------` **[probed]**. Mode `0700` meets the rule and keeps the owner-only rule of 001 (research R9).
 - **Location**: `~/.local/share/kio/servicemenus/` is the KF6 user folder for service menus (KF5 also read `~/.local/share/kservices5/ServiceMenus/`, which Plasma 6 no longer reads). The folder exists on the test machine even on GNOME, created by another app **[probed]**. KIO reads the folder when the menu opens, so no cache rebuild is needed (SC-001) **[verify]**.
 - **Filtering**: `MimeType` filters by kind (Dolphin shows the action only when every selected item matches) and `X-KDE-Protocols=file` hides it for non-local items (FR-010, edge case "Remote and virtual locations") **[verify]** that the match is checked for every item of a mixed selection.
@@ -56,18 +56,18 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 | Kind (file value) | Dolphin `MimeType` | Launcher `MimeType` | Runner check (D7) |
 |-------------------|--------------------|---------------------|-------------------|
-| `files_and_folders` | `all/all;` | `application/octet-stream;inode/directory;` | exists |
-| `files` | `all/allfiles;` | `application/octet-stream;` | exists, not a folder |
+| `files_and_folders` | `all/all;` | Files list plus `inode/directory;` | exists |
+| `files` | `all/allfiles;` | `application/octet-stream;`, PDF and the four media lists below | exists, not a folder |
 | `folders` | `inode/directory;` | `inode/directory;` | a folder |
-| `images` | `image/*;` | `image/*;` | content type starts with `image/` |
-| `audio` | `audio/*;` | `audio/*;` | `audio/` |
-| `video` | `video/*;` | `video/*;` | `video/` |
+| `images` | `image/*;` | Common image types from `_IMAGES` | content type starts with `image/` |
+| `audio` | `audio/*;` | Common audio types from `_AUDIO` | `audio/` |
+| `video` | `video/*;` | Common video types from `_VIDEO` | `video/` |
 | `pdf` | `application/pdf;` | `application/pdf;` | `application/pdf` |
-| `text` | `text/*;` | `text/*;` | `text/` |
+| `text` | `text/*;` | Common text types from `_TEXT` | `text/` |
 | `nothing` | not allowed | left out | none |
 
-- `all/all` and `all/allfiles` are KDE pseudo types (all items, all non-folders). For "Open With", nearly every MIME type is a subclass of `application/octet-stream`, so listing it puts the entry in "Open With" for files of any type.
-- Media wildcards (`image/*`): KDE matches them; GLib adds `<media>/*` as a parent of every content type, so GNOME "Open With" lists them too **[verify]** on GNOME 51. Fallback if not: a fixed list of common types per kind.
+- `all/all` and `all/allfiles` are KDE pseudo types (all items, all non-folders).
+- On Bazzite GNOME 51, GIO missed wildcard registrations and the generic `application/octet-stream` registration for common files. Launchers therefore list common types explicitly (T097). Formats outside these lists may be absent from Open With. Dolphin service menus keep their original filters.
 - The table is a constant in code; the entry never contains free text from the user (FR-054).
 
 ## D6. Refreshing the desktop (FR-018)
@@ -148,3 +148,10 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 ### Cloud cross-check (2026-12-11)
 
 Debian 13's `desktop-file-validate` 0.28 accepted the Application template with and without the ownership marker. The Dolphin template produced identical diagnostics both ways. The generic validator reported the missing top-level `Name` and rejected `MimeType` and `Actions` on the KDE `Service` type. This checks the effect of the marker in Cloud. T010 and the Dolphin behavior check on KDE remain open.
+
+### Bazzite GNOME verification (2026-12-13)
+
+- D1 and R24 (T010, T059, T094). Fedora 45 `desktop-file-utils-0.28-8.fc45` produced identical results with and without the leading marker on both templates. All nine launcher kinds passed. Adding the top-level `Name` removed the missing-key error. The generic validator still rejects KDE's `all/all` pseudo type and the `MimeType` and `Actions` keys on `Type=Service`. KIO menu visibility still needs KDE.
+- D5 (T095–T097). In an isolated applications directory, `Gio.AppInfo.get_all_for_type` missed PNG, MP3, MP4 and plain text with wildcard entries. With explicit types, both the GIO query and `gio mime` found the matching Application and both general file kinds for those four formats and PDF. Neither the PDF launcher for PNG nor the launch-only workflow appeared. This checks associations, leaving the visible Files menu and launch to verify.
+- The installed user Flatpak listed all three new permissions. In a temporary profile, terminal review of an imported Quick Action installed both entries. Direct runs with the Files trigger preserved 22 unusual paths and 1,000 numbered paths in order. These checks bypassed the Nautilus menu.
+- GNOME 51 Broadway tests used temporary home and XDG directories. They covered creation and mode 0700, conversion, import review, duplicate menu names, foreign files, links, retry, startup repair, Preferences cleanup and the optional progress window. The live Files menu, notification actions, launcher pinning, drag and drop, and KDE checks remain open.
