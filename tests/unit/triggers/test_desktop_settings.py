@@ -50,16 +50,16 @@ def test_saved_settings_apply_only_to_desktop_workflows() -> None:
         (
             "files_and_folders",
             "all/all;",
-            "application/octet-stream;inode/directory;",
+            "inode/directory;",
             "exists",
         ),
         ("files", "all/allfiles;", "application/octet-stream;", "file"),
         ("folders", "inode/directory;", "inode/directory;", "folder"),
-        ("images", "image/*;", "image/*;", "image/"),
-        ("audio", "audio/*;", "audio/*;", "audio/"),
-        ("video", "video/*;", "video/*;", "video/"),
+        ("images", "image/*;", "image/png;", "image/"),
+        ("audio", "audio/*;", "audio/mpeg;", "audio/"),
+        ("video", "video/*;", "video/mp4;", "video/"),
         ("pdf", "application/pdf;", "application/pdf;", "application/pdf"),
-        ("text", "text/*;", "text/*;", "text/"),
+        ("text", "text/*;", "text/plain;", "text/"),
         ("nothing", None, None, None),
     ],
 )
@@ -68,11 +68,22 @@ def test_desktop_kind_contract(
 ) -> None:
     rule = KINDS[kind]
     assert rule.label
-    assert (rule.dolphin_mime, rule.launcher_mime, rule.match) == (
-        dolphin,
-        launcher,
-        match,
-    )
+    assert (rule.dolphin_mime, rule.match) == (dolphin, match)
+    if launcher is None:
+        assert rule.launcher_mime is None
+    else:
+        assert rule.launcher_mime is not None
+        assert launcher in rule.launcher_mime
+        assert "*" not in rule.launcher_mime
+
+
+def test_general_file_launchers_cover_specific_kinds() -> None:
+    files = set((KINDS["files"].launcher_mime or "").split(";"))
+    both = set((KINDS["files_and_folders"].launcher_mime or "").split(";"))
+    assert both - files == {"inode/directory"}
+    assert files < both
+    for kind in ("images", "audio", "video", "text", "pdf"):
+        assert set((KINDS[kind].launcher_mime or "").split(";")) <= files
 
 
 def test_desktop_strings_cannot_add_a_line() -> None:

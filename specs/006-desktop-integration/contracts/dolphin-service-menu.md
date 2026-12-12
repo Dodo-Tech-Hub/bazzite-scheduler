@@ -12,6 +12,7 @@ One file per trusted Quick Action with Dolphin selected. Decisions: [research.md
 # Managed by Bazzite Scheduler for workflow {workflow_id}. Do not edit: the app rewrites this file.
 [Desktop Entry]
 Type=Service
+Name={name}
 X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType={mime_dolphin}
 X-KDE-Protocols=file
@@ -38,6 +39,7 @@ Exec=flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazziteschedu
 # Managed by Bazzite Scheduler for workflow 6f1c2a8e-3b4d-4c5e-9f00-112233445566. Do not edit: the app rewrites this file.
 [Desktop Entry]
 Type=Service
+Name=Resize "Photos"
 X-KDE-ServiceTypes=KonqPopupMenu/Plugin
 MimeType=image/*;
 X-KDE-Protocols=file

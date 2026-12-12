@@ -53,22 +53,29 @@ class DesktopKind:
     match: str | None
 
 
+# ponytail: GNOME 51 needs explicit launcher types, extend these lists when more formats are requested or use wildcards when GIO supports them.
+_IMAGES = "image/png;image/jpeg;image/gif;image/webp;image/svg+xml;image/bmp;image/tiff;image/avif;image/heif;"
+_AUDIO = "audio/mpeg;audio/ogg;audio/flac;audio/mp4;audio/x-wav;audio/x-opus+ogg;"
+_VIDEO = "video/mp4;video/webm;video/x-matroska;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;"
+_TEXT = "text/plain;text/html;text/css;text/csv;text/markdown;text/xml;"
+_FILES = "application/octet-stream;application/pdf;" + _IMAGES + _AUDIO + _VIDEO + _TEXT
+
 KINDS = {
     "files_and_folders": DesktopKind(
         "Files and folders",
         "all/all;",
-        "application/octet-stream;inode/directory;",
+        _FILES + "inode/directory;",
         "exists",
     ),
-    "files": DesktopKind("Files", "all/allfiles;", "application/octet-stream;", "file"),
+    "files": DesktopKind("Files", "all/allfiles;", _FILES, "file"),
     "folders": DesktopKind("Folders", "inode/directory;", "inode/directory;", "folder"),
-    "images": DesktopKind("Images", "image/*;", "image/*;", "image/"),
-    "audio": DesktopKind("Audio", "audio/*;", "audio/*;", "audio/"),
-    "video": DesktopKind("Video", "video/*;", "video/*;", "video/"),
+    "images": DesktopKind("Images", "image/*;", _IMAGES, "image/"),
+    "audio": DesktopKind("Audio", "audio/*;", _AUDIO, "audio/"),
+    "video": DesktopKind("Video", "video/*;", _VIDEO, "video/"),
     "pdf": DesktopKind(
         "PDF", "application/pdf;", "application/pdf;", "application/pdf"
     ),
-    "text": DesktopKind("Text", "text/*;", "text/*;", "text/"),
+    "text": DesktopKind("Text", "text/*;", _TEXT, "text/"),
     "nothing": DesktopKind("Nothing", None, None, None),
 }
 
@@ -209,6 +216,7 @@ def render_dolphin(
         f"{marker_line(workflow.id)}\n"
         "[Desktop Entry]\n"
         "Type=Service\n"
+        f"Name={desktop_string(name)}\n"
         "X-KDE-ServiceTypes=KonqPopupMenu/Plugin\n"
         f"MimeType={mime}\n"
         "X-KDE-Protocols=file\n"
