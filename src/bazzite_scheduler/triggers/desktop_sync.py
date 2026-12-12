@@ -194,6 +194,10 @@ def _is_svg(data: bytes) -> bool:
     return root.tag in {"svg", "{http://www.w3.org/2000/svg}svg"}
 
 
+def _linked_icon_folder(folder: Path) -> bool:
+    return folder.parent.is_symlink() or folder.is_symlink()
+
+
 def install_custom_icon(workflow_id: str, data: bytes, suffix: str) -> str:
     if not is_uuid(workflow_id):
         raise ValueError("Invalid workflow ID.")
@@ -206,6 +210,8 @@ def install_custom_icon(workflow_id: str, data: bytes, suffix: str) -> str:
     if not valid:
         raise ValueError("Choose a PNG or SVG image.")
     icons = data_home() / "icons"
+    if _linked_icon_folder(icons):
+        raise OSError(errno.ELOOP, "Icon folder is a link")
     write_atomic(icons / f"{workflow_id}{suffix}", data, mode=0o600)
     for other in _CUSTOM_ICONS - {suffix}:
         (icons / f"{workflow_id}{other}").unlink(missing_ok=True)
@@ -217,7 +223,7 @@ def _with_available_icon(workflow: Workflow, icons: Path) -> Workflow:
     if settings is None or settings.icon not in {"custom.png", "custom.svg"}:
         return workflow
     path = Path(icon_value(workflow.id, settings.icon, icons))
-    if path.is_file() and not path.is_symlink():
+    if not _linked_icon_folder(icons) and not path.is_symlink() and path.is_file():
         return workflow
     desktop = {**(workflow.trigger.desktop or {}), "icon": ""}
     return replace(workflow, trigger=replace(workflow.trigger, desktop=desktop))
@@ -232,7 +238,7 @@ def _prune_icons(folder: Path, active_ids: set[str]) -> list[SyncProblem]:
     stored = WorkflowStore()
     problems: list[SyncProblem] = []
     try:
-        if folder.is_symlink():
+        if _linked_icon_folder(folder):
             return problems
         for path in folder.iterdir():
             if (

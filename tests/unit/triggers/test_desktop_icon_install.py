@@ -70,3 +70,21 @@ def test_remove_entries_keeps_icons_and_sync_prunes_deleted_workflows(
     assert not desktop_sync.sync([retained]).problems
     assert paths[0].exists()
     assert not paths[1].exists()
+
+
+@pytest.mark.parametrize("linked", ["data", "icons"])
+def test_icon_install_rejects_linked_folders(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, linked: str
+) -> None:
+    data = tmp_path / "app-data"
+    target = tmp_path / "elsewhere"
+    target.mkdir()
+    monkeypatch.setattr(desktop_sync, "data_home", lambda: data)
+    if linked == "data":
+        data.symlink_to(target, target_is_directory=True)
+    else:
+        data.mkdir()
+        (data / "icons").symlink_to(target, target_is_directory=True)
+    with pytest.raises(OSError):
+        install_custom_icon(make_workflow().id, PNG, ".png")
+    assert not list(target.iterdir())
