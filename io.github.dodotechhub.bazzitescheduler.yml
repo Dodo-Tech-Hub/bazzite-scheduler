@@ -31,7 +31,7 @@ modules:
       - install -Dm644 data/io.github.dodotechhub.bazzitescheduler.desktop /app/share/applications/io.github.dodotechhub.bazzitescheduler.desktop
       - install -Dm644 data/io.github.dodotechhub.bazzitescheduler.service /app/share/dbus-1/services/io.github.dodotechhub.bazzitescheduler.service
       - install -Dm644 data/io.github.dodotechhub.bazzitescheduler.metainfo.xml /app/share/metainfo/io.github.dodotechhub.bazzitescheduler.metainfo.xml
-      - install -Dm644 data/icons/hicolor/scalable/apps/io.github.dodotechhub.bazzitescheduler.svg /app/share/icons/hicolor/scalable/apps/io.github.dodotechhub.bazzitescheduler.svg
+      - install -Dm644 data/icons/hicolor/512x512/apps/io.github.dodotechhub.bazzitescheduler.png /app/share/icons/hicolor/512x512/apps/io.github.dodotechhub.bazzitescheduler.png
       - install -Dm644 data/icons/hicolor/symbolic/apps/io.github.dodotechhub.bazzitescheduler-symbolic.svg /app/share/icons/hicolor/symbolic/apps/io.github.dodotechhub.bazzitescheduler-symbolic.svg
     sources:
       - type: dir

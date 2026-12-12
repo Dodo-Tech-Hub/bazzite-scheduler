@@ -26,6 +26,25 @@ class Capabilities:
     session: Literal["desktop", "gaming"]
 
 
+def graphical_session_id() -> str | None:
+    """Identify one activation of the graphical target across watcher restarts."""
+    args = (
+        "--user",
+        "show",
+        "graphical-session.target",
+        "--property=InvocationID",
+        "--value",
+    )
+    try:
+        result = bridge.run(bridge.HostCommand("systemctl", args, timeout=5))
+    except bridge.HostError:
+        return None
+    value = result.stdout.strip()
+    if result.exit_status or not re.fullmatch(r"[0-9a-f]{32}", value):
+        return None
+    return value
+
+
 def session_kind(
     env: Mapping[str, str] = os.environ,
 ) -> Literal["desktop", "gaming"]:

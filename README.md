@@ -18,7 +18,9 @@ Before uninstalling, choose **Remove All Schedules** from the app menu or run:
 flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler schedules remove-all --yes
 ```
 
-This removes the app's systemd units and turns schedules off. It keeps workflows and run history.
+This removes the app’s systemd units, including the event watcher, and turns off schedules, folder watches, and event triggers. It keeps workflows and run history.
+
+To stop just the event watcher before uninstalling, run `systemctl --user disable --now bazzite-scheduler-events.service`.
 
 If the app is already uninstalled, run these commands from your Bazzite user session. The commands check the Bazzite Scheduler ownership marker before removing each unit.
 
@@ -44,3 +46,6 @@ Before uninstalling, open **Preferences** and choose **Remove All Desktop Entrie
 
 - On the day the clocks go forward, a scheduled time that does not exist is skipped. When clocks go back, a repeated local time runs once.
 - Gaming Mode and KDE Plasma still need desktop verification. Notification visibility can depend on the active session.
+
+- Idle events and conditions are unavailable in Gaming Mode. Controller input is not read directly. A game or Steam that keeps the screen awake counts as activity. KDE idle detection remains unverified.
+- App events detect apps launched through the desktop. Apps started from a terminal can be missed.

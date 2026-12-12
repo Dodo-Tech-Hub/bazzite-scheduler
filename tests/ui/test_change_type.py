@@ -1,6 +1,6 @@
 """US8 Convert To: win.change-type, the picker, and what a change keeps (FR-014)."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable
 from typing import Any
 
 import pytest
@@ -12,21 +12,10 @@ require_gtk()
 
 
 @pytest.fixture
-def two_types() -> Iterator[Any]:
-    """Append a test-only type to TYPES; the manual workflow can then be converted to it."""
-    from bazzite_scheduler.engine.model import WorkflowType
-    from bazzite_scheduler.ui.types import MANUAL, TYPES, TypeSupport
+def two_types() -> Any:
+    from bazzite_scheduler.ui.types import EVENT
 
-    extra = TypeSupport(
-        type=WorkflowType.EVENT,
-        title="Test Event",
-        icon_name=MANUAL.icon_name,
-        tile_summary="A test type.",
-        tile_description="Only for tests.",
-    )
-    TYPES.append(extra)
-    yield extra
-    TYPES.remove(extra)
+    return EVENT
 
 
 def open_editor(
@@ -69,7 +58,7 @@ def test_the_picker_opens_preselected_and_change_keeps_cards_and_variables(
     # Flushed to disk, and the triggers were synced for this workflow.
     assert store.load(after.id).type == two_types.type
     assert after.id in synced
-    assert editor.type_label.get_label() == "Test Event"
+    assert editor.type_label.get_label() == "Event"
 
 
 def test_an_untrusted_workflow_stays_untrusted(
@@ -88,29 +77,15 @@ def test_an_untrusted_workflow_stays_untrusted(
 def test_the_canvas_header_follows_a_change_of_type_and_its_undo(
     window: Any, put_fixture: Any, wait_idle: Any
 ) -> None:
-    from gi.repository import Gtk
-
     from bazzite_scheduler.engine.model import WorkflowType
-    from bazzite_scheduler.ui.types import MANUAL, TYPES, TypeSupport
+    from bazzite_scheduler.ui.event_header import EventHeader
 
-    extra = TypeSupport(
-        type=WorkflowType.EVENT,
-        title="Test Event",
-        icon_name=MANUAL.icon_name,
-        tile_summary="A test type.",
-        tile_description="Only for tests.",
-        header=lambda _context: Gtk.Label(label="event header"),
-    )
-    TYPES.append(extra)
-    try:
-        editor = open_editor(window, put_fixture, wait_idle, "two-card.json")
-        slot = editor.canvas.header_slot
-        assert slot.get_first_child() is None
-        window.change_type(extra.type)
-        wait_idle()
-        assert slot.get_first_child().get_label() == "event header"
-        editor.document.undo()
-        wait_idle()
-        assert slot.get_first_child() is None
-    finally:
-        TYPES.remove(extra)
+    editor = open_editor(window, put_fixture, wait_idle, "two-card.json")
+    slot = editor.canvas.header_slot
+    assert slot.get_first_child() is None
+    window.change_type(WorkflowType.EVENT)
+    wait_idle()
+    assert isinstance(slot.get_first_child(), EventHeader)
+    editor.document.undo()
+    wait_idle()
+    assert slot.get_first_child() is None

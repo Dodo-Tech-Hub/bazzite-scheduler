@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from pathlib import Path
 
+from bazzite_scheduler.engine.checks import IssueCode
 from bazzite_scheduler.engine.model import Reason, Trust, Workflow, WorkflowType
 from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.active import active_run
@@ -701,24 +702,28 @@ def _event_status(
     for workflow in workflows:
         reason = None
         row_problems: tuple[str, ...] = ()
+        issues = check_event(workflow, caps)
+        cannot_work = next(
+            (issue for issue in issues if issue.code is IssueCode.NO_WORKING_EVENT),
+            None,
+        )
+        is_enabled = bool(workflow.trigger.enabled)
+        if workflow.trust is Trust.TRUSTED and is_enabled and not issues:
+            needed = True
         if workflow.trust is not Trust.TRUSTED:
             state = ScheduleState.NEEDS_REVIEW
-        elif not workflow.trigger.enabled:
-            state = ScheduleState.PAUSED
-        elif issues := check_event(workflow, caps):
+        elif cannot_work is not None:
             state = ScheduleState.CANNOT_WORK
-            reason = issues[0].message
+            reason = cannot_work.message
+        elif is_enabled and problems:
+            state = ScheduleState.NEEDS_REPAIR
+            row_problems = tuple(problems)
+        elif active_run(workflow.id):
+            state = ScheduleState.RUNNING
+        elif not is_enabled:
+            state = ScheduleState.PAUSED
         else:
-            needed = True
-            if problems:
-                state = ScheduleState.NEEDS_REPAIR
-                row_problems = tuple(problems)
-            else:
-                state = (
-                    ScheduleState.RUNNING
-                    if active_run(workflow.id)
-                    else ScheduleState.WATCHING
-                )
+            state = ScheduleState.WATCHING
         last_start = state_store.read_run(workflow.id).last_start
         rows.append(
             WorkflowStatus(

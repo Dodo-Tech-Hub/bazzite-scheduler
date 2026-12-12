@@ -249,6 +249,8 @@ def needed_probes(watched: Sequence[Workflow]) -> frozenset[str]:
                 needed.add("power")
             elif event.kind is EventKind.WAKE:
                 needed.add("wake")
+            elif event.kind is EventKind.SESSION_STARTED:
+                needed.add("session")
             elif event.kind in _IDLE_KINDS:
                 needed.add("idle")
             elif change := _CHANGE_RULES.get(event.kind):
