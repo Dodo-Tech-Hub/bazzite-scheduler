@@ -63,7 +63,7 @@ Steps that need judgment use a deep-reasoning model. Steps that follow a written
 | `speckit-implement` | Fast coding | The plan and tasks already decide the design. |
 | Code review | Deep reasoning | It replaces a line-by-line human review. |
 
-- The review agent starts with a fresh context and, where possible, spawn a faster different model from the author agent.
+- The review agent starts with a fresh context and, where possible, uses a different model from the author agent.
 - The main agent may spawn subagents to handle simple, well-defined, independent tasks that require minimal reasoning. Provide each subagent with only the context, instructions, and constraints necessary to complete its task accurately. Avoid redundant information, unnecessary conversation history, and excessive token usage. The main agent retains responsibility for complex reasoning, architectural decisions, and final validation of delegated work.
 - Do not pin models by editing the generated `speckit-*` skill or command files. A Spec Kit upgrade can overwrite them.
 
