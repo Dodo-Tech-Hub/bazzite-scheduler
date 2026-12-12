@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "id": "00700000-0000-4000-8000-000000000005",
+  "name": "Folder action with conditions",
+  "type": "folder_action",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {
+    "enabled": true,
+    "notify_on_failure": true,
+    "conditions": [
+      {
+        "kind": "plugged_in"
+      }
+    ],
+    "ask_before_running": false,
+    "notify_when_run": false,
+    "folder": {
+      "path": "/home/test/Downloads",
+      "settle_seconds": 2,
+      "include_hidden": false
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

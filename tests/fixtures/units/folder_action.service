@@ -1,0 +1,13 @@
+# Managed by Bazzite Scheduler for workflow aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa. Do not edit: the app rewrites this file.
+[Unit]
+Description=Bazzite Scheduler: Test workflow
+StartLimitIntervalSec=60
+StartLimitBurst=30
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa --trigger "Folder change"
+TimeoutStopSec=30
+
+[Install]
+WantedBy=default.target

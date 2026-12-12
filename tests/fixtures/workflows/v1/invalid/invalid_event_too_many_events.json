@@ -1,0 +1,70 @@
+{
+  "schema_version": 1,
+  "id": "00700000-0000-4000-8000-000000000010",
+  "name": "Invalid event too many events",
+  "type": "event",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {
+    "enabled": true,
+    "notify_on_failure": true,
+    "conditions": [],
+    "ask_before_running": false,
+    "notify_when_run": false,
+    "event": {
+      "events": [
+        {
+          "kind": "battery_below",
+          "percent": 20
+        },
+        {
+          "kind": "battery_above",
+          "percent": 80
+        },
+        {
+          "kind": "charger_connected"
+        },
+        {
+          "kind": "charger_disconnected"
+        },
+        {
+          "kind": "idle",
+          "minutes": 5,
+          "ignore_inhibitors": true
+        },
+        {
+          "kind": "back_from_idle",
+          "minutes": 5
+        },
+        {
+          "kind": "wake"
+        },
+        {
+          "kind": "session_started",
+          "session": "gaming"
+        },
+        {
+          "kind": "app_opened",
+          "app_id": "org.gnome.Calculator",
+          "app_name": "Calculator"
+        },
+        {
+          "kind": "app_closed",
+          "app_id": "org.gnome.Calculator",
+          "app_name": "Calculator"
+        },
+        {
+          "kind": "game_started",
+          "game_id": "4242",
+          "game_name": "Test Game"
+        }
+      ],
+      "if_running": "skip",
+      "cooldown_minutes": 0
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

@@ -5,7 +5,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from bazzite_scheduler.engine.events import Event
+from bazzite_scheduler.engine.events import Event, RunStarted
 from bazzite_scheduler.engine.hooks import (
     RUN,
     WAIT_AND_RUN,
@@ -22,11 +22,12 @@ from bazzite_scheduler.engine.model import (
     Workflow,
     WorkflowType,
 )
+from bazzite_scheduler.engine.runner import desktop_available
 from bazzite_scheduler.host.bridge import HostError
 from bazzite_scheduler.storage.runs import RunRecordStore
 from bazzite_scheduler.storage.schedule_state import ScheduleState, ScheduleStateStore
 from bazzite_scheduler.storage.unit_files import UnitFileStore
-from bazzite_scheduler.triggers import systemd, units
+from bazzite_scheduler.triggers import automatic, systemd, units
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.schedule import (
     Schedule,
@@ -81,14 +82,17 @@ def stop_with_schedule_fallback(workflow_id: str) -> StopResult:
 
 
 class ScheduleRunHooks:
-    def __init__(self) -> None:
+    def __init__(self, *, can_ask: bool = True) -> None:
         self.state = ScheduleStateStore()
+        self.can_ask = can_ask
         self._start: datetime | None = None
+        self._workflow: Workflow | None = None
 
     def before_start(
         self, workflow: Workflow, items: ItemList, now: datetime
     ) -> StartDecision:
         self._start = None
+        self._workflow = None
         trigger = workflow.trigger
         if (
             workflow.type is not WorkflowType.SCHEDULED
@@ -111,8 +115,16 @@ class ScheduleRunHooks:
             decision = self._calendar_decision(workflow, schedule, pending, now)
             if decision is not None:
                 return decision
+        if before_run := automatic.pre_run(
+            workflow,
+            now,
+            can_ask=self.can_ask and desktop_available(),
+            trigger_line="Schedule",
+        ):
+            return before_run
         self.state.write(workflow.id, ScheduleState(now, None, boot_id))
         self._start = now
+        self._workflow = workflow
         return WAIT_AND_RUN if schedule.if_running == "queue" else RUN
 
     def _calendar_decision(
@@ -165,7 +177,8 @@ class ScheduleRunHooks:
         )
 
     def on_event(self, event: Event) -> None:
-        pass
+        if isinstance(event, RunStarted) and self._workflow is not None:
+            automatic.notify_run_started(self._workflow, "Schedule")
 
     def after_run(self, workflow: Workflow, outcome: RunOutcome) -> bool:
         record = outcome.record

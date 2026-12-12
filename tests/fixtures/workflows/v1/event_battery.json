@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "id": "00700000-0000-4000-8000-000000000001",
+  "name": "Event battery",
+  "type": "event",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {
+    "enabled": true,
+    "notify_on_failure": true,
+    "conditions": [],
+    "ask_before_running": false,
+    "notify_when_run": false,
+    "event": {
+      "events": [
+        {
+          "kind": "battery_below",
+          "percent": 20
+        }
+      ],
+      "if_running": "skip",
+      "cooldown_minutes": 0
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:bazzite-scheduler:folder-state:1",
+  "title": "Remembered list of a Folder Action, schema_version 1",
+  "description": "One file per Folder Action at $XDG_STATE_HOME/bazzite-scheduler/folders/<workflow-id>.json, mode 0600, written with 001's atomic write. Runner bookkeeping, not user data: a missing or unreadable file means 'baseline needed' (no run). Names may contain surrogate escapes (\\udcXX) for non-UTF-8 file names. Rules: specs/005-folder-actions/data-model.md, research F3, F7, F8, F9.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "folder", "include_hidden", "mount_point", "names", "recent_runs"],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "folder": { "type": "string", "minLength": 2, "maxLength": 4096 },
+    "include_hidden": { "type": "boolean" },
+    "mount_point": {
+      "oneOf": [
+        { "type": "string", "minLength": 1, "maxLength": 4096 },
+        { "type": "null" }
+      ]
+    },
+    "names": {
+      "description": "Sorted, unique top-level names; null = baseline pending (folder was not available at reset).",
+      "oneOf": [
+        { "type": "array", "items": { "type": "string", "minLength": 1, "maxLength": 255 } },
+        { "type": "null" }
+      ]
+    },
+    "recent_runs": {
+      "description": "Start times of folder-triggered runs in the last 60 seconds, oldest first, at most 10.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?([+-]\\d{2}:\\d{2}|Z)$"
+      }
+    }
+  }
+}

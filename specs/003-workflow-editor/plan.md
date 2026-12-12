@@ -109,7 +109,7 @@ src/bazzite_scheduler/
 data/
 ├── io.github.dodotechhub.bazzitescheduler.desktop
 ├── io.github.dodotechhub.bazzitescheduler.metainfo.xml
-└── icons/                      # scalable and symbolic app icon (own artwork)
+└── icons/                      # PNG and symbolic app icons (own artwork)
 
 tests/
 ├── unit/ui_model/              # view-model tests (no display)

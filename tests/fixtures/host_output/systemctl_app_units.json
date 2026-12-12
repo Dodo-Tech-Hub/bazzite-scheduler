@@ -1,0 +1,29 @@
+[
+  {
+    "unit": "app-gnome-org.gnome.Calculator-4242.scope"
+  },
+  {
+    "unit": "app-org.gnome.Calculator@a1b2.service"
+  },
+  {
+    "unit": "app-flatpak-com.example.Flatpak-4243.scope"
+  },
+  {
+    "unit": "app-glib-org.example.my\\x2dapp-4244.scope"
+  },
+  {
+    "unit": "app-kde-org.kde.dolphin@abcd.service"
+  },
+  {
+    "unit": "app-other-org.example.Foreign-4245.scope"
+  },
+  {
+    "unit": "dbus.service"
+  },
+  {
+    "unit": "app-org.example.Malformed.service"
+  },
+  {
+    "unit": "app-gnome-\\x6frg.gnome.Calculator-4246.scope"
+  }
+]

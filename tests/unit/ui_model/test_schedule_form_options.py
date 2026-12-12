@@ -10,6 +10,11 @@ from bazzite_scheduler.ui.model import schedule_form as form
 NOW = datetime(2027, 1, 1, 12, tzinfo=UTC)
 
 
+@pytest.mark.parametrize("kind", list(ScheduleKind))
+def test_power_is_a_condition_not_a_schedule_option(kind: ScheduleKind) -> None:
+    assert "only_on_ac_power" not in form.option_fields(kind)
+
+
 def test_schedule_options_by_kind(monkeypatch: pytest.MonkeyPatch) -> None:
     draft = default_schedule()
     assert draft.catch_up

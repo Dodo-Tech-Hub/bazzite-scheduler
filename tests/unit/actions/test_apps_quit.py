@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from bazzite_scheduler.actions.apps import QUIT, escape_unit, unit_pattern
+from bazzite_scheduler.actions.apps import QUIT
 from bazzite_scheduler.engine.contract import ActionError
 from bazzite_scheduler.engine.model import ItemList, Kind
 from bazzite_scheduler.host.bridge import HostResult
@@ -31,31 +31,20 @@ def script(ctx: FakeRunContext, units: list[str], active: list[str]) -> None:
     ctx.host_handler = handle
 
 
-def test_unit_names_escape_dashes() -> None:
-    assert escape_unit("org.my-app.Main") == r"org.my\x2dapp.Main"
+def test_quit_matches_only_the_exact_unescaped_id(ctx: FakeRunContext) -> None:
+    target = r"app-gnome-org.my\x2dapp.Main-1.scope"
+    script(ctx, [target, r"app-kde-org.my\x2dapp.Main.More-2.scope"], ["inactive"])
+
+    call(QUIT, ctx, app="org.my-app.Main.desktop")
+
+    kill = next(c for c in ctx.host_calls if "kill" in c.args)
+    assert kill.args[-1:] == (target,)
 
 
-@pytest.mark.parametrize(
-    ("unit", "matches"),
-    [
-        ("app-gnome-org.gnome.Calculator-4242.scope", True),
-        ("app-flatpak-org.gnome.Calculator-4242.scope", True),
-        ("app-glib-org.gnome.Calculator-4242.scope", True),
-        ("app-kde-org.gnome.Calculator-4242.scope", True),
-        ("app-org.gnome.Calculator-4242.scope", True),
-        ("app-org.gnome.Calculator@a1b2.service", True),
-        ("app-gnome-org.gnome.CalculatorX-4242.scope", False),
-        ("app-gnome-org.gnome.Calculator.Extra-4242.scope", False),
-        ("app-gnome-orgXgnomeXCalculator-4242.scope", False),
-        ("app-other-org.gnome.Calculator-4242.scope", False),
-    ],
-)
-def test_unit_pattern(unit: str, matches: bool) -> None:
-    assert bool(unit_pattern("org.gnome.Calculator.desktop").match(unit)) is matches
-
-
-def test_a_hostile_id_is_regex_quoted() -> None:
-    assert not unit_pattern(".*").match("app-gnome-anything-1.scope")
+def test_quit_does_not_interpret_the_app_id_as_a_pattern(ctx: FakeRunContext) -> None:
+    script(ctx, [UNIT], ["inactive"])
+    call(QUIT, ctx, app=".*")
+    assert all("kill" not in command.args for command in ctx.host_calls)
 
 
 def test_not_running_succeeds(ctx: FakeRunContext) -> None:

@@ -1,6 +1,5 @@
 """Apps and System actions: Launch Application and Quit Application (contracts/actions.md rows 13 and 14)."""
 
-import json
 import re
 from dataclasses import dataclass
 from time import monotonic, sleep
@@ -22,6 +21,7 @@ from bazzite_scheduler.engine.contract import (
 from bazzite_scheduler.engine.model import ItemList, Kind
 from bazzite_scheduler.host import bridge
 from bazzite_scheduler.host.bridge import HostCommand
+from bazzite_scheduler.triggers.probes import APP_UNIT_ARGS, parse_app_units
 
 CATEGORY = "Apps and System"
 APP_TOUCH = Touch(TouchKind.APP)
@@ -179,59 +179,15 @@ LAUNCH = ActionDefinition(
 # 14. Quit Application
 
 
-def escape_unit(text: str) -> str:
-    """systemd's unit name escaping: `-` and anything unusual becomes `\\xHH`."""
-    out: list[str] = []
-    for index, byte in enumerate(text.encode()):
-        char = chr(byte)
-        if (
-            (char.isascii() and char.isalnum())
-            or char in ":_"
-            or (char == "." and index)
-        ):
-            out.append(char)
-        else:
-            out.append(f"\\x{byte:02x}")
-    return "".join(out)
-
-
-def unit_pattern(app_id: str) -> re.Pattern[str]:
-    escaped = re.escape(escape_unit(_app_id(app_id)))
-    return re.compile(
-        rf"^app-(?:(?:gnome|flatpak|glib|kde)-)?{escaped}(?:-[0-9]+\.scope|@[^.]+\.service)$"
-    )
-
-
 def _quit(items: ItemList, settings: Settings, ctx: RunContext) -> ItemList:
     app = str(settings["app"])
     if _app_id(app) == OWN_APP_ID:
         raise ActionError("This app cannot quit itself.")
-    listing = ctx.run_host(
-        "systemctl",
-        [
-            "--user",
-            "list-units",
-            "--type=scope,service",
-            "--state=active",
-            "--plain",
-            "--no-legend",
-            "-o",
-            "json",
-            "app-*",
-        ],
-    )
-    if listing.exit_status != 0:
-        raise ActionError("The running apps could not be listed.")
+    listing = ctx.run_host("systemctl", APP_UNIT_ARGS)
     try:
-        found = json.loads(listing.stdout or "[]")
-    except ValueError as error:
-        raise ActionError("The running apps could not be listed.") from error
-    pattern = unit_pattern(app)
-    units = [
-        u["unit"]
-        for u in found
-        if isinstance(u, dict) and pattern.match(str(u.get("unit", "")))
-    ]
+        units = parse_app_units(listing).get(_app_id(app), [])
+    except bridge.HostError as error:
+        raise ActionError(str(error)) from error
     if not units:
         ctx.log(f'"{app}" was not running.')
         return items

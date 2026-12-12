@@ -1,0 +1,16 @@
+# Managed by Bazzite Scheduler for the event watcher. Do not edit: the app rewrites this file.
+[Unit]
+Description=Bazzite Scheduler: event watcher
+DefaultDependencies=no
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/flatpak run --die-with-parent --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
+Restart=on-failure
+RestartSec=4
+TimeoutStopSec=10
+
+[Install]
+WantedBy=graphical-session.target

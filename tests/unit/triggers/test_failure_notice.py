@@ -52,3 +52,21 @@ def test_skips_do_not_send_failure_notice(monkeypatch: pytest.MonkeyPatch) -> No
 
     monkeypatch.setattr(bridge, "run", send)
     assert not send_run_failed(workflow, record)
+
+
+def test_loop_guard_skip_sends_a_pause_notice(monkeypatch: pytest.MonkeyPatch) -> None:
+    workflow = make_workflow()
+    record = make_record(
+        workflow.id, result=RunResult.SKIPPED, reason=Reason.LOOP_GUARD
+    )
+    commands: list[bridge.HostCommand] = []
+
+    def send(command: bridge.HostCommand) -> bridge.HostResult:
+        commands.append(command)
+        return bridge.HostResult(0, "", "")
+
+    monkeypatch.setattr(bridge, "run", send)
+    assert send_run_failed(workflow, record)
+    (command,) = commands
+    assert command.stdin is not None
+    assert json.loads(command.stdin)["body"] == "Paused: it kept triggering itself."

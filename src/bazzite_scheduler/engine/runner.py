@@ -990,6 +990,7 @@ class Runner:
         working_dir: Path,
         sink: EventSink,
         overrides: Mapping[str, str] | None = None,
+        event_variables: Mapping[str, str] | None = None,
         home: Path | None = None,
         config_home: Path | None = None,
         redactor: Redactor | None = None,
@@ -1010,6 +1011,7 @@ class Runner:
             now(),
             home,
             config_home or home / ".config",
+            event_variables=event_variables,
         )
         redactor = redactor or Redactor()
         for value in variables.secret_values():

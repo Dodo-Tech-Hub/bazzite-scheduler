@@ -48,3 +48,24 @@ def diagnostics_text(
     if error:
         lines.append(error)
     return "\n".join(lines)
+
+
+def event_diagnostics_text(status: WorkflowStatus | None) -> str:
+    if status is None:
+        return "No watcher diagnostics yet."
+    lines = []
+    if (watcher := status.watcher) is not None:
+        lines.append(f"Managed by systemd · Restarts: {watcher.restarts}")
+        label = "Last restart" if watcher.restarts else "Last start"
+        started = (
+            watcher.started.astimezone().isoformat(sep=" ", timespec="seconds")
+            if watcher.started is not None
+            else "Unavailable"
+        )
+        lines.append(f"{label}: {started}")
+    if status.cooldown_hits is not None:
+        lines.append(f"Skipped by cooldown: {status.cooldown_hits}")
+    lines.extend(status.problems)
+    if status.reason:
+        lines.append(status.reason)
+    return "\n".join(lines) or "No watcher diagnostics yet."

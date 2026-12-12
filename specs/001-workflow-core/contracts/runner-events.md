@@ -53,8 +53,8 @@ class TriggerHooks(Protocol):
     def on_event(self, event: Event) -> None: ...                     # default no-op
     def after_run(self, workflow: Workflow, outcome: RunOutcome) -> bool: ...   # True = another round
 
-StartDecision = RUN | WAIT_AND_RUN | RunWith(items: ItemList, variables: Mapping[str, str] = {}, wait: bool = False) | Skip(reason: str, message: str) \
-              | Fail(reason: str, message: str) | Quiet(message: str)
+StartDecision = RUN | WAIT_AND_RUN | RunWith(items: ItemList, variables: Mapping[str, str] = {}, wait: bool = False, event: str | None = None) | Skip(reason: str, message: str, event: str | None = None) \
+              | Fail(reason: str, message: str, event: str | None = None) | Quiet(message: str)
 
 @dataclass(frozen=True)
 class TypeRules:
@@ -71,7 +71,7 @@ class TypeRules:
 | `Fail(reason, message)` | no lock, no action runs | failed, `reason` (006 `nothing_selected`, `input_not_accepted`) | 1 |
 | `Quiet(message)` | nothing | none | 0 |
 
-Order in `start_run`: load and validate; check (registry and `types`); trust (`needs_review`); `hooks.before_start`; record; lock; interrupted cleanup; run. `hooks.on_event` is called for every event after the caller's observers. `hooks.after_run` is called once for every outcome after `before_start`, except `Quiet`, including `Skip` and `Fail`; its result is `RunOutcome.again`. A hook that raises is logged as a run-level error and treated as `RUN` (before_start) or `False` (after_run); it never changes a finished result.
+Order in `start_run`: load and validate; check (registry and `types`); trust (`needs_review`); `hooks.before_start`; record; lock; interrupted cleanup; run. `hooks.on_event` is called for every event after the caller's observers. `hooks.after_run` is called once for every outcome after `before_start`, except `Quiet`, including `Skip` and `Fail`; its result is `RunOutcome.again`. A hook that raises is logged as a run-level error and treated as `RUN` (before_start) or `False` (after_run); it never changes a finished result. An Event before-start hook failure records `cannot_load` and starts no actions. Event decisions can supply the event label for the run record, including a skipped run.
 
 ## RunControl (thread-safe)
 

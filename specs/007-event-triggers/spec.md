@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: Owner request: "Triggers like the cronjob or some event occurs (idle, startup, battery levels, etc) like what the iOS Shortcuts app has, and constraints."
 

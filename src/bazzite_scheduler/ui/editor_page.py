@@ -338,6 +338,8 @@ class EditorPage(Adw.NavigationPage):
         self.variables_pane.set_editable(not self.document.read_only)
         if (header := self.canvas.schedule_header()) is not None:
             header.refresh()
+        if (folder := self.canvas.folder_header()) is not None:
+            folder.refresh()
         self._refresh_status()
         self.banner.set_revealed(self.document.workflow.trust is Trust.UNTRUSTED)
         self._update_save_banner()

@@ -3,7 +3,7 @@
 from collections.abc import Iterable
 from dataclasses import dataclass
 
-from bazzite_scheduler.engine.model import RunRecord, RunResult
+from bazzite_scheduler.engine.model import RunRecord, RunResult, Trigger
 from bazzite_scheduler.storage.runs import RETENTION
 from bazzite_scheduler.ui.model.run_session import format_duration
 
@@ -26,6 +26,12 @@ def history_rows(records: Iterable[RunRecord]) -> tuple[HistoryRow, ...]:
     )
 
 
+def run_trigger_label(record: RunRecord) -> str:
+    if record.trigger is Trigger.EVENT and record.event:
+        return f"Event: {record.event}"
+    return record.trigger.value
+
+
 def run_result_label(record: RunRecord) -> str:
     result = record.result.value.capitalize() if record.result else "Running"
     if record.result is RunResult.SKIPPED and record.reason is not None:
@@ -41,7 +47,7 @@ def _row(record: RunRecord) -> HistoryRow:
     return HistoryRow(
         record.run_id,
         f"{record.started:%Y-%m-%d %H:%M:%S}",
-        record.trigger.value,
+        run_trigger_label(record),
         duration,
         run_result_label(record),
     )

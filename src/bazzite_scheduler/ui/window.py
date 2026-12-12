@@ -35,6 +35,7 @@ from bazzite_scheduler.ui.model.document import (  # noqa: E402
     WorkflowDocument,
     trigger_defaults,
 )
+from bazzite_scheduler.ui.model.run_history import run_trigger_label  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import RunOrigin, UiRunState  # noqa: E402
 from bazzite_scheduler.ui.run_bridge import Poller, RunBridge  # noqa: E402
 from bazzite_scheduler.ui.start_page import RowCallbacks, StartPage  # noqa: E402
@@ -243,11 +244,15 @@ class MainWindow(Adw.ApplicationWindow):
 
     def _update_schedule_header(self) -> None:
         editor = self.editor
-        if (
-            editor is not None
-            and (header := editor.canvas.schedule_header()) is not None
-        ):
-            header.set_status(self._schedule_rows.get(editor.document.workflow.id))
+        if editor is None:
+            return
+        status = self._schedule_rows.get(editor.document.workflow.id)
+        if (scheduled := editor.canvas.schedule_header()) is not None:
+            scheduled.set_status(status)
+        if (event := editor.canvas.event_header()) is not None:
+            event.set_status(status)
+        if (folder := editor.canvas.folder_header()) is not None:
+            folder.set_status(status)
 
     def edit_schedule(self, workflow_id: str) -> None:
         self.open_workflow(workflow_id)
@@ -301,7 +306,7 @@ class MainWindow(Adw.ApplicationWindow):
         if record is None or record.run_id != run_id:
             return  # the record is written a moment after the lock is taken; the next poll sees it
         session.set_elsewhere(record.trigger)
-        self.toast(f"A run started from {record.trigger.value}")
+        self.toast(f"A run started from {run_trigger_label(record)}")
 
     def _search(self) -> None:
         """Ctrl+F: the library search in the editor, the workflow search on the start view."""

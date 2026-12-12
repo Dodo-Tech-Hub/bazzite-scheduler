@@ -35,10 +35,16 @@ def _sync_schedules(workflows: Sequence[Workflow], only: str | None) -> SyncRepo
     return sync(workflows, only)
 
 
-def _schedule_hooks() -> TriggerHooks:
+def _schedule_hooks(*, can_ask: bool = True) -> TriggerHooks:
     from bazzite_scheduler.triggers.schedule_run import ScheduleRunHooks
 
-    return ScheduleRunHooks()
+    return ScheduleRunHooks(can_ask=can_ask)
+
+
+def _event_hooks(token: str, *, can_ask: bool = True) -> TriggerHooks:
+    from bazzite_scheduler.triggers.event_run import EventRunHooks
+
+    return EventRunHooks(token, can_ask=can_ask)
 
 
 def _check_schedule(workflow: Workflow, now: datetime) -> list[Issue]:
@@ -53,12 +59,47 @@ def _schedule_review(workflow: Workflow) -> str:
     return review_line(workflow)
 
 
+def _check_event(workflow: Workflow, now: datetime) -> list[Issue]:
+    from bazzite_scheduler.triggers.event_model import check
+    from bazzite_scheduler.triggers.probes import capabilities
+
+    return check(workflow, capabilities())
+
+
+def _event_review(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.event_model import review_lines
+
+    return "\n".join(review_lines(workflow))
+
+
+def _folder_hooks(*, can_ask: bool = True) -> TriggerHooks:
+    from bazzite_scheduler.triggers.folder_run import FolderRunHooks
+
+    return FolderRunHooks(can_ask=can_ask)
+
+
+def _check_folder(workflow: Workflow, now: datetime) -> list[Issue]:
+    from bazzite_scheduler.triggers.folder import folder_issues
+
+    return folder_issues(workflow, now)
+
+
+def _folder_review(workflow: Workflow) -> str:
+    from bazzite_scheduler.triggers.folder import review_line
+
+    return review_line(workflow)
+
+
 # A factory per trigger, called once per process; the Event factory takes the `--event` token.
 TRIGGER_HOOKS: dict[Trigger, Callable[..., TriggerHooks]] = {
-    Trigger.SCHEDULE: _schedule_hooks
+    Trigger.SCHEDULE: _schedule_hooks,
+    Trigger.EVENT: _event_hooks,
+    Trigger.FOLDER_CHANGE: _folder_hooks,
 }
 TYPE_RULES: dict[WorkflowType, TypeRules] = {
     WorkflowType.SCHEDULED: TypeRules(_check_schedule, _schedule_review),
+    WorkflowType.EVENT: TypeRules(_check_event, _event_review),
+    WorkflowType.FOLDER_ACTION: TypeRules(_check_folder, _folder_review),
 }
 SYNCS: list[SyncFunction] = [_sync_schedules]
 

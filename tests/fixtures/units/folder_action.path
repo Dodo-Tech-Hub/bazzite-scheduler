@@ -1,0 +1,9 @@
+# Managed by Bazzite Scheduler for workflow aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa. Do not edit: the app rewrites this file.
+[Unit]
+Description=Bazzite Scheduler: Test workflow
+
+[Path]
+PathChanged=/var/mnt/data/a b%%c
+
+[Install]
+WantedBy=paths.target

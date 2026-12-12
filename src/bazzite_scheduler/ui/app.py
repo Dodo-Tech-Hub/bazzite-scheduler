@@ -15,6 +15,7 @@ from bazzite_scheduler.engine.launch import RunOutcome, StopResult, active_run  
 from bazzite_scheduler.engine.model import Workflow, is_uuid  # noqa: E402
 from bazzite_scheduler.host.bridge import HostError  # noqa: E402
 from bazzite_scheduler.storage import preferences  # noqa: E402
+from bazzite_scheduler.storage.event_state import EventStateStore  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow, WorkflowStore  # noqa: E402
 from bazzite_scheduler.triggers import SyncProblem, unit_sync  # noqa: E402
@@ -82,6 +83,12 @@ class Application(Adw.Application):
             "activate", lambda _a, target: self.stop_run(target.get_string())
         )
         self.add_action(stop_run_action)
+        answer_run = Gio.SimpleAction.new("answer-run", GLib.VariantType.new("s"))
+        answer_run.connect(
+            "activate",
+            lambda _a, target: EventStateStore().submit_answer(target.get_string()),
+        )
+        self.add_action(answer_run)
         about = Gio.SimpleAction.new("about", None)
         about.connect("activate", lambda *_: self.show_about())
         self.add_action(about)

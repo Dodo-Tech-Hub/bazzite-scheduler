@@ -1,0 +1,13 @@
+{
+  "schema_version": 1,
+  "id": "00500000-0000-4000-8000-000000000002",
+  "name": "Folder Action 2",
+  "type": "folder_action",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [],
+  "trigger": {},
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

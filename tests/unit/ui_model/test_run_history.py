@@ -46,3 +46,12 @@ def test_history_keeps_only_the_newest_100() -> None:
 def test_unfinished_record_has_no_duration() -> None:
     (row,) = history_rows([replace(record(), ended=None, result=None)])
     assert (row.result, row.duration) == ("Running", "—")
+
+
+def test_history_shows_the_event_label_and_supports_older_records() -> None:
+    older = replace(record(), trigger=Trigger.EVENT)
+    newer = replace(older, started=T0 + timedelta(seconds=1), event="Steam Deck woke")
+    assert [row.trigger for row in history_rows([older, newer])] == [
+        "Event: Steam Deck woke",
+        "Event",
+    ]

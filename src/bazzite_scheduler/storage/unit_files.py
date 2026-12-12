@@ -6,10 +6,16 @@ from pathlib import Path
 
 from bazzite_scheduler.storage import paths
 from bazzite_scheduler.storage.atomic import write_atomic
-from bazzite_scheduler.storage.owned_files import marker_line, owner_of
+from bazzite_scheduler.storage.owned_files import (
+    WATCHER_MARKER,
+    WATCHER_UNIT,
+    marker_line,
+    owner_of,
+)
 from bazzite_scheduler.triggers.units import is_owned_name
 
 _WANTS = ("default.target.wants", "paths.target.wants", "timers.target.wants")
+_WATCHER_WANTS = "graphical-session.target.wants"
 
 
 def _entries(folder: Path) -> tuple[Path, ...]:
@@ -21,8 +27,15 @@ def _entries(folder: Path) -> tuple[Path, ...]:
     return ()
 
 
-def _has_marker(text: str, workflow_id: str) -> bool:
-    return text.partition("\n")[0] == marker_line(workflow_id)
+def _has_marker(text: str, owner: str) -> bool:
+    expected = WATCHER_MARKER if owner == WATCHER_UNIT else marker_line(owner)
+    return text.partition("\n")[0] == expected
+
+
+def _owns_link(folder: str, name: str) -> bool:
+    if folder == _WATCHER_WANTS:
+        return name == WATCHER_UNIT
+    return folder in _WANTS and name != WATCHER_UNIT and is_owned_name(name)
 
 
 class UnitFileStore:
@@ -82,8 +95,12 @@ class UnitFileStore:
 
     def write(self, name: str, text: str) -> None:
         path = self._path(name)
-        workflow_id = name.removeprefix("bazzite-scheduler-").partition(".")[0]
-        if not _has_marker(text, workflow_id):
+        owner = (
+            name
+            if name == WATCHER_UNIT
+            else name.removeprefix("bazzite-scheduler-").partition(".")[0]
+        )
+        if not _has_marker(text, owner):
             raise ValueError(f"Unit ownership marker does not match: {name}")
         self.read(name)
         write_atomic(path, text.encode("utf-8"))
@@ -106,17 +123,13 @@ class UnitFileStore:
             return ()
         return tuple(
             link.relative_to(self.root)
-            for folder in _WANTS
+            for folder in (*_WANTS, _WATCHER_WANTS)
             for link in _entries(self.root / folder)
-            if is_owned_name(link.name) and link.is_symlink()
+            if _owns_link(folder, link.name) and link.is_symlink()
         )
 
     def delete_link(self, link: Path) -> bool:
-        if (
-            len(link.parts) != 2
-            or link.parts[0] not in _WANTS
-            or not is_owned_name(link.name)
-        ):
+        if len(link.parts) != 2 or not _owns_link(link.parts[0], link.name):
             return False
         path = self.root / link
         if self.root.is_symlink() or path.parent.is_symlink() or not path.is_symlink():

@@ -8,6 +8,8 @@ from pathlib import Path
 from bazzite_scheduler.engine.model import is_uuid
 
 MAX_READ = 64 * 1024
+WATCHER_UNIT = "bazzite-scheduler-events.service"
+WATCHER_MARKER = "# Managed by Bazzite Scheduler for the event watcher. Do not edit: the app rewrites this file."
 _MARKER = "# Managed by Bazzite Scheduler for workflow {id}. Do not edit: the app rewrites this file."
 _MARKER_PATTERN = re.compile(
     r"^# Managed by Bazzite Scheduler for workflow (?P<id>\S+)\. "
@@ -23,20 +25,24 @@ def marker_line(workflow_id: str) -> str:
 
 
 def owner_of(path: Path) -> str | None:
-    """The workflow id when `path` is a file the app owns, else None (never follows links)."""
+    """The workflow ID or watcher unit name when owned, else None. Never follows links."""
     try:
         if not stat.S_ISREG(os.lstat(path).st_mode):
             return None
-        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+        descriptor = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     except OSError:
         return None
     try:
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            return None
         text = os.read(descriptor, MAX_READ).decode("utf-8", errors="replace")
     except OSError:
         return None
     finally:
         os.close(descriptor)
     lines = text.split("\n", 2)
+    if path.name == WATCHER_UNIT:
+        return WATCHER_UNIT if lines[0] == WATCHER_MARKER else None
     line = lines[1] if lines[0].startswith("#!") and len(lines) > 1 else lines[0]
     found = _MARKER_PATTERN.match(line)
     if found is None or not is_uuid(found["id"]):

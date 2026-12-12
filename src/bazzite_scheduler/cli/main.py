@@ -4,11 +4,11 @@ import argparse
 import importlib
 import json
 import os
-import re
 import signal
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from threading import Event
 from typing import Any, TextIO
 
 from bazzite_scheduler import __version__, triggers
@@ -22,6 +22,7 @@ from bazzite_scheduler.cli.output import (
     json_document,
 )
 from bazzite_scheduler.engine import notifications
+from bazzite_scheduler.engine.hooks import TriggerHooks
 from bazzite_scheduler.engine.launch import (
     RunOutcome,
     StopResult,
@@ -41,6 +42,7 @@ from bazzite_scheduler.engine.model import (
 from bazzite_scheduler.engine.questions import DialogAnswerer, Question
 from bazzite_scheduler.engine.review import ReviewSummary
 from bazzite_scheduler.engine.runner import RunControl
+from bazzite_scheduler.storage.event_state import EVENT_TOKEN
 from bazzite_scheduler.storage.workflows import (
     WorkflowLoadError,
     WorkflowNotFound,
@@ -52,7 +54,6 @@ from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
 DESKTOP_TRIGGERS = frozenset(
     {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
 )
-EVENT_TOKEN = re.compile(r"^[0-9a-f]{32}$")
 
 EXAMPLES = """\
 examples:
@@ -137,6 +138,9 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="TOKEN",
         help="the pending event token (with --trigger Event)",
     )
+    run.add_argument(
+        "--check-conditions", action="store_true", help="check workflow run conditions"
+    )
     stop = commands.add_parser(
         "stop",
         help="stop the active run of a workflow",
@@ -148,6 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     # Hidden: no `help=`, so they are not listed. Programs the app starts through the bridge.
     commands.add_parser("ask", allow_abbrev=False)
     commands.add_parser("notify", allow_abbrev=False)
+    commands.add_parser("watch-events", allow_abbrev=False)
     listing = commands.add_parser(
         "list",
         help="list stored workflows",
@@ -187,6 +192,23 @@ def _confirm_review(summary: ReviewSummary) -> bool:
 
 
 def _run(args: argparse.Namespace, paths: list[str]) -> int:
+    trigger = Trigger(args.trigger)
+    if trigger is Trigger.EVENT:
+        if not args.event or not EVENT_TOKEN.fullmatch(args.event):
+            return _fail("--trigger Event needs --event with a 32-character token.", 2)
+    elif args.event is not None:
+        return _fail("--event is only for --trigger Event.", 2)
+    if args.check_conditions and trigger in {
+        Trigger.SCHEDULE,
+        Trigger.FOLDER_CHANGE,
+        Trigger.EVENT,
+    }:
+        return _fail(f"--check-conditions cannot be used with {trigger}.", 2)
+    factory = triggers.TRIGGER_HOOKS.get(trigger)
+    if trigger is Trigger.EVENT and factory is None:
+        return _fail(f"event {args.event} was not found; nothing to do.", 0)
+    if trigger is Trigger.FOLDER_CHANGE and factory is None:
+        return _fail("The folder change could not be processed.", 2)
     items = _input_items(args, paths)
     if isinstance(items, str):
         return _fail(items, 2)
@@ -204,21 +226,25 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
             problems = check_overrides(workflow, overrides)
             if problems:
                 return _fail(problems[0], 2)
-    trigger = Trigger(args.trigger)
-    if trigger is Trigger.EVENT:
-        if not args.event or not EVENT_TOKEN.match(args.event):
-            return _fail("--trigger Event needs --event with a 32-character token.", 2)
-    elif args.event:
-        return _fail("--event is only for --trigger Event.", 2)
     observers: list[Any] = []
     if args.verbose:
         observers.append(VerbosePrinter(sys.stderr, color=_use_color(sys.stderr)))
     if not args.json:
         observers.append(PlainPrinter(sys.stdout, sys.stderr))
-    factory = triggers.TRIGGER_HOOKS.get(trigger)
-    hooks = None
-    if factory is not None:
-        hooks = factory(args.event) if trigger is Trigger.EVENT else factory()
+    hooks: TriggerHooks | None = None
+    if args.check_conditions:
+        from bazzite_scheduler.triggers.event_run import ConditionCheckHooks
+
+        hooks = ConditionCheckHooks()
+    elif factory is not None:
+        hook_args = (args.event,) if trigger is Trigger.EVENT else ()
+        hook_options = (
+            {"can_ask": False}
+            if args.no_interaction
+            and trigger in {Trigger.EVENT, Trigger.SCHEDULE, Trigger.FOLDER_CHANGE}
+            else {}
+        )
+        hooks = factory(*hook_args, **hook_options)
     confirmed = False
 
     def confirm(summary: ReviewSummary) -> bool:
@@ -226,7 +252,13 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         confirmed = _confirm_review(summary)
         return confirmed
 
-    interactive = not args.no_interaction and sys.stdin.isatty() and sys.stderr.isatty()
+    interactive_review = (
+        trigger not in {Trigger.EVENT, Trigger.FOLDER_CHANGE}
+        and not args.no_interaction
+        and sys.stdin.isatty()
+        and sys.stderr.isatty()
+    )
+    last_folder_run: RunOutcome | None = None
     holder = [RunControl()]
     stopped = False
 
@@ -258,11 +290,13 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 outcome = start_run(
                     args.workflow,
                     registry=registry,
-                    confirm_review=confirm if interactive else None,
+                    confirm_review=confirm if interactive_review else None,
                     hooks=hooks,
                     types=triggers.TYPE_RULES,
                     **call,
                 )
+            if trigger is Trigger.FOLDER_CHANGE and outcome.record is not None:
+                last_folder_run = outcome
             if not outcome.again or stopped:
                 break
     except (WorkflowNotFound, WorkflowLoadError, PermissionError) as error:
@@ -280,7 +314,14 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
         _notify_schedule_review(record.workflow_id, outcome)
     if outcome.quiet_message is not None:
         sys.stderr.write(f"{PROGRAM}: {outcome.quiet_message}\n")
+    if outcome.record is None and last_folder_run is not None:
+        outcome = last_folder_run
     if args.json and outcome.record is not None:
+        if (
+            outcome.record.reason is Reason.CONDITIONS_NOT_MET
+            and outcome.record.message
+        ):
+            sys.stderr.write(f"{PROGRAM}: {outcome.record.message}\n")
         sys.stdout.write(json_document(outcome.record, outcome.output))
     return outcome.exit_code
 
@@ -407,6 +448,21 @@ def _list(args: argparse.Namespace) -> int:
     return 0
 
 
+def _watch_events() -> int:
+    from bazzite_scheduler.triggers.event_watch import watch
+
+    stop = Event()
+
+    def on_stop(*_: object) -> None:
+        stop.set()
+
+    previous = signal.signal(signal.SIGTERM, on_stop)
+    try:
+        return watch(WorkflowStore(), stop=stop)
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+
+
 def main(argv: Sequence[str]) -> int:
     parser = build_parser()
     arguments = list(argv)
@@ -427,6 +483,8 @@ def main(argv: Sequence[str]) -> int:
         return _stop(args)
     if args.command in {"ask", "notify"}:
         return _hidden(args.command)
+    if args.command == "watch-events":
+        return _watch_events()
     if args.command == "schedules":
         return schedules.run(args)
     return _list(args)

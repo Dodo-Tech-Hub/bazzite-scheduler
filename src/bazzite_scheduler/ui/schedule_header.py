@@ -17,7 +17,12 @@ from gi.repository import Adw, Gio, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.model import TriggerSettings, Trust  # noqa: E402
 from bazzite_scheduler.host.bridge import HostError  # noqa: E402
-from bazzite_scheduler.triggers import systemd  # noqa: E402
+from bazzite_scheduler.triggers import probes, systemd  # noqa: E402
+from bazzite_scheduler.triggers.event_model import (  # noqa: E402
+    ConditionSpec,
+    parse_options,
+    serialize_options,
+)
 from bazzite_scheduler.triggers.schedule import (  # noqa: E402
     Schedule,
     ScheduleKind,
@@ -26,7 +31,9 @@ from bazzite_scheduler.triggers.schedule import (  # noqa: E402
 )
 from bazzite_scheduler.triggers.unit_sync import ScheduleState, WorkflowStatus  # noqa: E402
 from bazzite_scheduler.triggers.units import unit_names  # noqa: E402
+from bazzite_scheduler.ui.conditions_section import ConditionsSection  # noqa: E402
 from bazzite_scheduler.ui.model import schedule_form as form  # noqa: E402
+from bazzite_scheduler.ui.model.conditions_form import AUTOMATIC_SWITCHES  # noqa: E402
 from bazzite_scheduler.ui.model.document import SetTriggerSettings  # noqa: E402
 from bazzite_scheduler.ui.model.schedule_repair import diagnostics_text  # noqa: E402
 from bazzite_scheduler.ui.types import EditorContext  # noqa: E402
@@ -171,6 +178,12 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
         self._help.set_text(_DST_HELP)
         self._help.add_css_class("dim-label")
         self._expanded.append(self._help)
+        self._conditions = ConditionsSection(
+            parse_options(self._stored.extra),
+            probes.capabilities(),
+            self._set_conditions,
+        )
+        self._expanded.append(self._conditions)
         self._options_host = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
         self._expanded.append(self._options_host)
         self._build_diagnostics()
@@ -223,11 +236,15 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
         self._updating = True
         self._switch.set_active(self._enable_after_validation or bool(trigger.enabled))
         self._notify.set_active(form.notify_on_failure_enabled(trigger))
+        for key, row in self._automatic_switches.items():
+            row.set_active(trigger.extra.get(key) is True)
+        self._conditions.refresh(parse_options(trigger.extra))
         self._updating = False
         self._switch.set_sensitive(
             not document.read_only and document.workflow.trust is Trust.TRUSTED
         )
         self._fields.set_sensitive(not document.read_only)
+        self._conditions.set_sensitive(not document.read_only)
         self._options_host.set_sensitive(not document.read_only)
         if became_editable and (self._save_draft or self._enable_after_validation):
             self._queue_validation()
@@ -481,6 +498,19 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
         )
         self._notify.connect("notify::active", self._notify_changed)
         self._options.add_row(self._notify)
+        self._automatic_switches: dict[str, Adw.SwitchRow] = {}
+        for key, title in AUTOMATIC_SWITCHES:
+            option = Adw.SwitchRow(
+                title=title, active=self._stored.extra.get(key) is True
+            )
+            option.connect(
+                "notify::active",
+                lambda row, _, name=key: self._set_automatic_option(
+                    name, row.get_active()
+                ),
+            )
+            self._options.add_row(option)
+            self._automatic_switches[key] = option
 
     def _kind_changed(self, index: int) -> None:
         self._change(
@@ -526,6 +556,20 @@ class ScheduleHeader(Gtk.Box):  # type: ignore[misc]
             self._commit(
                 replace(self._stored, notify_on_failure=bool(row.get_active()))
             )
+
+    def _set_automatic_option(self, name: str, enabled: bool) -> None:
+        if not self._updating:
+            self._commit(
+                replace(self._stored, extra={**self._stored.extra, name: bool(enabled)})
+            )
+
+    def _set_conditions(self, conditions: tuple[ConditionSpec, ...]) -> None:
+        options = replace(parse_options(self._stored.extra), conditions=conditions)
+        self._commit(
+            replace(
+                self._stored, extra={**self._stored.extra, **serialize_options(options)}
+            )
+        )
 
     def _commit(self, trigger: TriggerSettings) -> None:
         old = self._stored

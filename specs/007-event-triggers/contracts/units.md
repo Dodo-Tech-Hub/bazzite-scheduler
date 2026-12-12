@@ -17,19 +17,22 @@ Additions to [004 contracts/units.md](../../004-scheduled-workflows/contracts/un
 # Managed by Bazzite Scheduler for the event watcher. Do not edit: the app rewrites this file.
 [Unit]
 Description=Bazzite Scheduler: event watcher
+DefaultDependencies=no
 PartOf=graphical-session.target
 After=graphical-session.target
 
 [Service]
 Type=exec
-ExecStart=/usr/bin/flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
+ExecStart=/usr/bin/flatpak run --die-with-parent --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler watch-events
 Restart=on-failure
-RestartSec=5
+RestartSec=4
 TimeoutStopSec=10
 
 [Install]
 WantedBy=graphical-session.target
 ```
+
+`DefaultDependencies=no` lets the watcher start after `graphical-session.target` without the target automatically ordering itself after the service it wants. The explicit `PartOf` ties the watcher to session shutdown.
 
 No user text in the file. Fallback if `graphical-session.target` is not reached in Gaming Mode (research E8 [verify]): `WantedBy=default.target`, no `PartOf`, and the watcher detects session changes itself.
 
