@@ -85,7 +85,9 @@ def test_exec_expands_each_selection_as_one_argument(
     ]
 
 
-@pytest.mark.parametrize("selection", ["local", "remote", "empty"])
+@pytest.mark.parametrize(
+    "selection", ["local", "remote", "empty", "percent", "count", "mixed", "blank"]
+)
 def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     tmp_path: Path,
     selection: str,
@@ -98,14 +100,24 @@ def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     entry.path.write_text(entry.content)
     log = tmp_path / "arguments"
     argv = [*NAMES, str(tmp_path / "absolute path")] if selection == "local" else []
+    uris = ""
+    if selection == "remote":
+        uris = "sftp://host/item"
+    elif selection == "percent":
+        argv = ["", "%", "two\nlines", "*"]
+        uris = "file:///tmp/%25F\nfile:///tmp/%25%25\nfile:///tmp/two%0Alines\nfile:///tmp/*\n"
+    elif selection == "count":
+        argv, uris = ["one", "two"], "file:///tmp/%25F"
+    elif selection == "mixed":
+        argv, uris = ["", "remote"], "file:///tmp/%25F\nsftp://host/item"
+    elif selection == "blank":
+        argv = [""]
     env = {
         **os.environ,
         "PATH": f"{FAKE_FLATPAK}:/usr/bin:/bin",
         "PWD": str(working),
         "FAKE_FLATPAK_LOG": str(log),
-        "NAUTILUS_SCRIPT_SELECTED_URIS": "sftp://host/item"
-        if selection == "remote"
-        else "",
+        "NAUTILUS_SCRIPT_SELECTED_URIS": uris,
         "NAUTILUS_SCRIPT_SELECTED_FILE_PATHS": "must never be used",
     }
     subprocess.run(
@@ -121,8 +133,15 @@ def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     if selection == "remote":
         assert data[3] == b"notify"
         assert "only on files on this computer" in json.loads(data[4])["body"]
+    elif selection in {"count", "mixed", "blank"}:
+        assert data[3] == b"notify"
+        assert "selection" in json.loads(data[4])["body"]
     else:
-        paths = [str(working / name) for name in argv]
+        paths = (
+            uris.splitlines()
+            if selection == "percent"
+            else [str(working / name) for name in argv]
+        )
         assert [word.decode() for word in data[3:-1]] == [
             "run",
             "--trigger",

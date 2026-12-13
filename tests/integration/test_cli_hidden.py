@@ -139,6 +139,39 @@ def test_desktop_trigger_hands_selection_and_exit_code_to_adapter(
     module.__dict__["run_from_desktop"] = run_from_desktop
     monkeypatch.setitem(sys.modules, module.__name__, module)
     assert cli.main(["run", WORKFLOW, "--trigger", trigger, "--", first, second]) == 7
+    if trigger == Trigger.QUICK_ACTION_FILES:
+        first = str(tmp_path / "%F")
+        second = str(tmp_path / "two\nlines%20")
+        uris = [Path(first).as_uri(), Path(second).as_uri()]
+        assert cli.main(["run", WORKFLOW, "--trigger", trigger, "--", *uris]) == 7
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        "file://host/x",
+        "file:///x%2Fy",
+        "file:///x%00",
+        "file:///bad%xx",
+        "file:///../other",
+        "file:///x%ff",
+    ],
+)
+def test_files_rejects_invalid_recovery_uris(bad: str) -> None:
+    assert (
+        cli.main(
+            [
+                "run",
+                WORKFLOW,
+                "--trigger",
+                "Quick Action (Files)",
+                "--",
+                "file:///tmp/%25F",
+                bad,
+            ]
+        )
+        == 2
+    )
 
 
 def test_a_quiet_hook_prints_to_stderr_with_no_record(

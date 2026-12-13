@@ -264,14 +264,37 @@ _FILES_SCRIPT_BODY = r"""if [ "$#" -eq 0 ] && [ -n "${NAUTILUS_SCRIPT_SELECTED_U
         flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
     exit 0
 fi
-for arg do
-    case $arg in
-        /*) ;;
-        *) arg=$PWD/$arg ;;
-    esac
-    set -- "$@" "$arg"
-    shift
-done
+refuse_selection() {
+    printf '%s\n' '{"id": "invalid-selection", "title": "Bazzite Scheduler", "body": "Files could not pass the selection safely. Nothing ran."}' |
+        flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
+    exit 0
+}
+case ${NAUTILUS_SCRIPT_SELECTED_URIS:-} in
+    *%25*)
+        # Files can expand percent codes in arguments. Split only encoded URIs, with globbing off.
+        count=$#
+        set -f
+        IFS='
+'
+        set -- $NAUTILUS_SCRIPT_SELECTED_URIS
+        [ "$#" -eq "$count" ] || refuse_selection
+        for uri do
+            case $uri in
+                file:///*) ;;
+                *) refuse_selection ;;
+            esac
+        done ;;
+    *)
+        for arg do
+            case $arg in
+                '') refuse_selection ;;
+                /*) ;;
+                *) arg=$PWD/$arg ;;
+            esac
+            set -- "$@" "$arg"
+            shift
+        done ;;
+esac
 exec flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler run --trigger "Quick Action (Files)" {workflow_id} -- "$@"
 """
 

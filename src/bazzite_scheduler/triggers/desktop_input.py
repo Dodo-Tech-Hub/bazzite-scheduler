@@ -1,9 +1,11 @@
 """Validate the selection passed by either desktop file manager."""
 
+import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from urllib.parse import unquote
 
 from bazzite_scheduler.engine.events import Event
 from bazzite_scheduler.engine.hooks import RUN, Fail, StartDecision
@@ -15,6 +17,18 @@ QUICK_ACTION_TRIGGERS = frozenset(
     {Trigger.QUICK_ACTION_FILES, Trigger.QUICK_ACTION_DOLPHIN}
 )
 DESKTOP_TRIGGERS = QUICK_ACTION_TRIGGERS | {Trigger.APPLICATION}
+
+
+def files_uri_path(uri: str) -> str:
+    """Decode one local Nautilus URI once, without treating escaped separators as paths."""
+    if not uri.startswith("file:///") or re.search(
+        r"[?#\x00-\x20]|%(?:00|2[fF]|(?![0-9A-Fa-f]{2}))", uri
+    ):
+        raise ValueError("Invalid local file URI.")
+    path = unquote(uri.removeprefix("file://"), errors="strict")
+    if any(part in {"", ".", ".."} for part in path[1:].split("/")):
+        raise ValueError("Invalid local file path.")
+    return path
 
 
 @dataclass(frozen=True)

@@ -48,7 +48,7 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
-from bazzite_scheduler.triggers.desktop_input import DESKTOP_TRIGGERS
+from bazzite_scheduler.triggers.desktop_input import DESKTOP_TRIGGERS, files_uri_path
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
 
@@ -166,6 +166,11 @@ def _input_items(args: argparse.Namespace, paths: list[str]) -> ItemList | str:
     if paths and args.inputs:
         return "-i cannot be combined with file arguments after --."
     if paths:
+        if args.trigger == Trigger.QUICK_ACTION_FILES and paths[0].startswith("file:"):
+            try:
+                paths = [files_uri_path(uri) for uri in paths]
+            except ValueError:
+                return "Files could not pass the selection safely. Nothing ran."
         return ItemList.of(
             Kind.FILE,
             (p if os.path.isabs(p) else os.path.join(os.getcwd(), p) for p in paths),
