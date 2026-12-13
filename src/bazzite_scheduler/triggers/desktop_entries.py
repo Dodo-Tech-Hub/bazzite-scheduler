@@ -62,21 +62,21 @@ _FILES = "application/octet-stream;application/pdf;" + _IMAGES + _AUDIO + _VIDEO
 
 KINDS = {
     "files_and_folders": DesktopKind(
-        "Files and folders",
+        "files and folders",
         "all/all;",
         _FILES + "inode/directory;",
         "exists",
     ),
-    "files": DesktopKind("Files", "all/allfiles;", _FILES, "file"),
-    "folders": DesktopKind("Folders", "inode/directory;", "inode/directory;", "folder"),
-    "images": DesktopKind("Images", "image/*;", _IMAGES, "image/"),
-    "audio": DesktopKind("Audio", "audio/*;", _AUDIO, "audio/"),
-    "video": DesktopKind("Video", "video/*;", _VIDEO, "video/"),
+    "files": DesktopKind("files", "all/allfiles;", _FILES, "file"),
+    "folders": DesktopKind("folders", "inode/directory;", "inode/directory;", "folder"),
+    "images": DesktopKind("image files", "image/*;", _IMAGES, "image/"),
+    "audio": DesktopKind("audio files", "audio/*;", _AUDIO, "audio/"),
+    "video": DesktopKind("video files", "video/*;", _VIDEO, "video/"),
     "pdf": DesktopKind(
-        "PDF", "application/pdf;", "application/pdf;", "application/pdf"
+        "PDF files", "application/pdf;", "application/pdf;", "application/pdf"
     ),
-    "text": DesktopKind("Text", "text/*;", _TEXT, "text/"),
-    "nothing": DesktopKind("Nothing", None, None, None),
+    "text": DesktopKind("text files", "text/*;", _TEXT, "text/"),
+    "nothing": DesktopKind("nothing", None, None, None),
 }
 
 
@@ -108,7 +108,8 @@ def desktop_settings(workflow: Workflow) -> DesktopSettings | None:
 
 
 def kind_label(kind: str) -> str:
-    return KINDS[kind].label
+    label = KINDS[kind].label
+    return label[0].upper() + label[1:]
 
 
 def desktop_string(value: str) -> str:
@@ -296,18 +297,6 @@ RENDERERS: dict[Place, Renderer] = {
 }
 
 
-_REVIEW_KINDS = {
-    "files_and_folders": "files and folders",
-    "files": "files",
-    "folders": "folders",
-    "images": "image files",
-    "audio": "audio files",
-    "video": "video files",
-    "pdf": "PDF files",
-    "text": "text files",
-}
-
-
 def review_line(workflow: Workflow) -> str:
     settings = desktop_settings(workflow)
     if settings is None:
@@ -322,4 +311,4 @@ def review_line(workflow: Workflow) -> str:
         "dolphin": "Dolphin menu",
         "files": "Files menu",
     }[settings.file_managers]
-    return f"Adds “{name}” to the {menu} for {_REVIEW_KINDS[settings.kind]}."
+    return f"Adds “{name}” to the {menu} for {KINDS[settings.kind].label}."

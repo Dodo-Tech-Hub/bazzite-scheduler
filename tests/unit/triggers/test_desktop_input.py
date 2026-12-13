@@ -31,6 +31,7 @@ from tests.unit.builders import START, make_workflow
         ("files", ["file"], "", None),
         ("folders", ["folder"], "", None),
         ("pdf", ["file"], "application/pdf", None),
+        ("pdf", ["file"], "image/png", Reason.INPUT_NOT_ACCEPTED),
     ],
 )
 def test_quick_action_input(
@@ -66,6 +67,10 @@ def test_quick_action_input(
             assert result.message == "Nothing was selected."
         elif selection in (["relative"], ["missing"]):
             assert result.message.endswith("works only on files on this computer.")
+        elif kind == "images":
+            assert result.message.endswith("works only on image files.")
+        elif kind == "pdf":
+            assert result.message.endswith("works only on PDF files.")
 
 
 def test_desktop_hook_does_not_schedule_another_run() -> None:

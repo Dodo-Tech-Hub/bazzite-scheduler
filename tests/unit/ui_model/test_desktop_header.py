@@ -24,7 +24,7 @@ def test_quick_action_explains_file_manager_limits_and_actual_menu_name() -> Non
     )
     header = header_for(workflow, [menu])
     assert header is not None
-    assert header.sentence == "Workflow receives images in Files"
+    assert header.sentence == "Workflow receives image files in Files"
     assert header.names == ("Resize Pictures (2)",)
     assert "nothing" not in header.kinds
     assert any("checked when" in note for note in header.notes)

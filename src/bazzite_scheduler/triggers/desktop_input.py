@@ -57,7 +57,7 @@ def check_input(
     if any(not _matches(path, kind.match, content_type) for path in paths):
         return InputRefusal(
             Reason.INPUT_NOT_ACCEPTED,
-            f"“{workflow.name}” works only on {kind.label.lower()}.",
+            f"“{workflow.name}” works only on {kind.label}.",
         )
     return None
 

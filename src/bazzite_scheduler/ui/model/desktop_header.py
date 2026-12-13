@@ -9,7 +9,6 @@ from bazzite_scheduler.triggers.desktop_entries import (
     KINDS,
     Entry,
     desktop_settings,
-    kind_label,
 )
 
 FILE_MANAGERS = {
@@ -45,7 +44,7 @@ def header_for(
     )
     if not names and workflow.name.strip():
         names = (workflow.name,)
-    label = kind_label(settings.kind).lower()
+    label = KINDS[settings.kind].label
     if workflow.type is WorkflowType.APPLICATION:
         return DesktopHeaderView(
             f"Application receives {label} opened with it or dropped on it",
