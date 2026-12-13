@@ -77,6 +77,8 @@ class TypePicker(Adw.Dialog):
             tile.connect("clicked", self._clicked)
             self.tiles[support.type] = tile
             tiles.append(tile)
+            # The wrapper would be a second Tab stop that does nothing.
+            tile.get_parent().set_focusable(False)
         assert first is not None  # noqa: S101
 
         self.description = Gtk.Label(wrap=True, xalign=0, margin_top=12)
