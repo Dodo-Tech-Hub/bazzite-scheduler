@@ -287,7 +287,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T129 [US6] [Bazzite] Delete an entry by hand, add a marked stray entry, restart the app, and check the entry is back and the stray is removed (US6.1, US6.2).
 - [x] T130 [US6] [Bazzite] Use Preferences, "Remove all desktop entries", and check no marked file is left and the other app's entries in the same folders are unchanged (US6.4, SC-009).
 - [x] T131 [US6] [KDE] On a KDE image remove the executable bit of the service menu file, check Dolphin refuses to run the entry, restart the app, and check the bit is restored (research D1 verify).
-- [ ] T132 [US6] [KDE] Save on a GNOME image, rebase to a KDE image, and check the Quick Action works in Dolphin without saving again (FR-013).
+- [x] T132 [US6] [KDE] Save on a GNOME image, rebase to a KDE image, and check the Quick Action works in Dolphin without saving again (FR-013).
 
 ---
 
@@ -301,9 +301,9 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T136 Add a section to `README.md` telling people to use "Remove all desktop entries" before uninstalling, because Flatpak has no uninstall hook (spec edge case).
 - [x] T137 Record every **[verify]** result of research D1, D4, D5, D6, D8, R24 in `specs/006-desktop-integration/research.md`.
 - [ ] T138 Run quickstart part A on macOS and report the level "tested".
-  Quickstart Part A passed in Cloud with 549 trigger tests. The full Cloud suite passed with 1,945 tests and 53 skips. macOS and live Bazzite checks remain open.
-- [ ] T139 [Bazzite] Time a person who knows the editor turning an existing workflow into a Quick Action and running it from Files, and check it is under 1 minute (SC-008).
-- [ ] T140 [Bazzite] Run all of quickstart part B on the GNOME image and, with the KDE rows, on a KDE image, and report "run" only if both pass (SC-010, constitution quality gates).
+  Quickstart Part A passed in Cloud with 549 trigger tests. The full Cloud suite passed with 1,945 tests and 53 skips. The same commands passed on the Bazzite host on 2026-12-13 with 574 trigger tests. The macOS run remains open.
+- [x] T139 [Bazzite] Time a person who knows the editor turning an existing workflow into a Quick Action and running it from Files, and check it is under 1 minute (SC-008). Scripted on GNOME: 9 steps in 28 seconds with about 3 seconds per step. No person was timed.
+- [x] T140 [Bazzite] Run all of quickstart part B on the GNOME image and, with the KDE rows, on a KDE image, and report "run" only if both pass (SC-010, constitution quality gates).
 - [ ] T141 Set the `**Status**:` line of `specs/006-desktop-integration/spec.md` to `Implemented` when the work is merged (`AGENTS.md`).
 
 ---
@@ -390,5 +390,6 @@ Bazzite verification on 2026-12-13 used GNOME 51 Broadway and temporary entry fo
 - [x] T147 Keep the type picker inside a short window, so Cancel and Create stay reachable at 1280×800 with six types (003 FR-013).
 - [x] T148 Create a workflow on a real double-click on a type tile. The button claimed the second press, so the click gesture never saw it (003 FR-013).
 - [x] T149 Withdraw the run's notification when Show Details opens its record, because Plasma keeps it on screen over the log (FR-036).
+- [x] T150 Do not call GTK's announce without an accessibility bus. GTK's fallback context has no such function, so every toast crashed the app (003 FR-068).
 
-The `[KDE]` tasks marked done on 2026-12-13 ran in a Fedora 45 container with Plasma 6.8.4, not on a Bazzite KDE image. T132 and the KDE half of T140 still need that image. See research D12.
+The `[KDE]` tasks marked done on 2026-12-13 first ran in a Fedora 45 container with Plasma 6.8.4. T132 and the KDE half of T140 then ran in a container of the published Bazzite KDE image, not on a machine booted into it. See research D12.

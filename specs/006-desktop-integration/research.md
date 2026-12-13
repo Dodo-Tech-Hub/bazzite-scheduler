@@ -198,3 +198,13 @@ These checks ran on the Bazzite GNOME host in a rootless Podman container withou
 - D8 (T081, T082). Stop ended a 30 second run and recorded `stopped`. Show Details started the editor after the run process had exited and opened the matching record, so the fallback is not needed. Plasma kept the failure notification open over the log, so the app now withdraws it (T149).
 - T115. In the editor, a rename, a kind change, a change to Application and a delete each updated the entries with no leftovers.
 - The Change Type dialog was taller than the 1280×800 screen, with its buttons out of reach, and a double-click on a tile did nothing. Both are fixed (T147, T148).
+
+### Bazzite KDE image checks (2026-12-13)
+
+These checks used a container of the published image `ghcr.io/ublue-os/bazzite:stable` (45.20261207: Plasma 6.8.4, Dolphin 26.08.3, KIO 6.32), with the installed Flatpak mounted read-only and no network. The machine was not rebased or booted into that image.
+
+- T132. A private GNOME Shell session on the Bazzite GNOME host changed a Manual workflow to a Quick Action in the editor. The same home folder was then opened in the KDE image without starting the app. Dolphin offered the action and ran it with the selected file.
+- T139. On GNOME, opening the workflow, changing its type and running it from Files took 9 steps and 28 seconds at about 3 seconds per step. This was scripted.
+- T140. The Dolphin rows of B1 and the B2 rows passed: filtering for a PDF and a mixed selection, 17 unusual names, 1,000 files in one run, SFTP hiding, `Save & Run`, the executable bit and its repair, Stop, Show Details, an already-running second start, the progress window, the start menu within 6.4 seconds, and two PDFs dropped on a pinned launcher.
+- Dolphin needs time to start any service menu action on a large selection. In this container our action started after 8.5 seconds for 300 files and 28 seconds for 1,000. A plain entry that only counts its arguments took 8.3 and 31 seconds, so the delay is not from this app.
+- The app crashed on its first toast in the private GNOME session, which had no accessibility bus. GTK then uses a test context whose announce function is null. The app now skips the announcement there (T150).
