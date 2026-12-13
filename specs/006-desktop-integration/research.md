@@ -80,7 +80,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 - **Decision**: a pure function `check_input(workflow, items, content_type)` in `triggers/desktop_input.py` returns `None` or a refusal `(reason, message)`:
   1. no items: `nothing_selected`, "Nothing was selected.";
-  2. any item that is not an absolute path to an existing file or folder: `input_not_accepted`, "“<name>” works only on files on this computer.";
+  2. any item that is not an absolute path: `input_not_accepted`, "“<name>” works only on files on this computer."; a path that is missing or outside the sandbox's folders: `input_not_accepted`, "“<name>” could not open a selected item. Use files in your home folder or on a connected drive."; an encoded selection from Files that cannot be decoded safely: `input_not_accepted`, "The selection could not be read safely.";
   3. any item that does not match the kind (D5): `input_not_accepted`, "“<name>” works only on <kind label>.".
   `content_type(path)` is injected: the desktop-run module passes a function that calls `Gio.File.query_info("standard::content-type")`, which uses the same shared-mime-info database and content sniffing as the file managers; unit tests pass a dictionary. The engine stays free of `gi`.
 - **Where it runs**: `engine.launch.start_run` calls it after the workflow lock is taken and before `RunStarted`, through a new optional parameter (Changes needed in 001), and only for the triggers `Quick Action (Dolphin)` and `Quick Action (Files)`. A refusal writes a run record `failed` with the reason and runs no action.

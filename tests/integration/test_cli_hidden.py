@@ -157,21 +157,20 @@ def test_desktop_trigger_hands_selection_and_exit_code_to_adapter(
         "file:///x%ff",
     ],
 )
-def test_files_rejects_invalid_recovery_uris(bad: str) -> None:
-    assert (
-        cli.main(
-            [
-                "run",
-                WORKFLOW,
-                "--trigger",
-                "Quick Action (Files)",
-                "--",
-                "file:///tmp/%25F",
-                bad,
-            ]
-        )
-        == 2
-    )
+def test_invalid_recovery_uris_reach_the_input_check_undecoded(
+    monkeypatch: pytest.MonkeyPatch, bad: str
+) -> None:
+    module = ModuleType("bazzite_scheduler.ui.desktop_run")
+    uris = ["file:///tmp/%25F", bad]
+
+    def run_from_desktop(_ref: str, **options: object) -> RunOutcome:
+        assert options["items"] == ItemList.of(Kind.TEXT, uris)
+        return RunOutcome(None, None, 1)
+
+    module.__dict__["run_from_desktop"] = run_from_desktop
+    monkeypatch.setitem(sys.modules, module.__name__, module)
+    trigger = Trigger.QUICK_ACTION_FILES
+    assert cli.main(["run", WORKFLOW, "--trigger", trigger, "--", *uris]) == 1
 
 
 def test_a_quiet_hook_prints_to_stderr_with_no_record(

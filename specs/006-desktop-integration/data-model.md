@@ -86,7 +86,7 @@ Failed reasons in the run record (001 run-record schema version 1), returned as 
 | Reason | When | Message |
 |--------|------|---------|
 | `nothing_selected` | no items | Nothing was selected. |
-| `input_not_accepted` | an item is not a local existing path, or does not match the kind | “<name>” works only on files on this computer. / “<name>” works only on <kind label>. |
+| `input_not_accepted` | an item is not a local existing path, or does not match the kind | “<name>” works only on files on this computer. / “<name>” could not open a selected item. Use files in your home folder or on a connected drive. / The selection could not be read safely. / “<name>” works only on <kind label>. |
 
 ## Notifications of a desktop-started run
 

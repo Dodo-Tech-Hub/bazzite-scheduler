@@ -170,7 +170,8 @@ def _input_items(args: argparse.Namespace, paths: list[str]) -> ItemList | str:
             try:
                 paths = [files_uri_path(uri) for uri in paths]
             except ValueError:
-                return "Files could not pass the selection safely. Nothing ran."
+                # Not file items, so the input check refuses them with a record and a notification (FR-032).
+                return ItemList.of(Kind.TEXT, paths)
         return ItemList.of(
             Kind.FILE,
             (p if os.path.isabs(p) else os.path.join(os.getcwd(), p) for p in paths),

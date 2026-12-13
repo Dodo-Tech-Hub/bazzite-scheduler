@@ -65,7 +65,9 @@ def test_quick_action_input(
         assert result.reason is reason
         if reason is Reason.NOTHING_SELECTED:
             assert result.message == "Nothing was selected."
-        elif selection in (["relative"], ["missing"]):
+        elif selection == ["missing"]:
+            assert "could not open a selected item" in result.message
+        elif selection == ["relative"]:
             assert result.message.endswith("works only on files on this computer.")
         elif kind == "images":
             assert result.message.endswith("works only on image files.")

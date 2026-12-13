@@ -61,7 +61,7 @@ def test_desktop_trigger_and_selected_items_are_recorded(
     assert record.workflow_name == saved.name
 
 
-@pytest.mark.parametrize("case", ["empty", "mismatch", "check_error", "busy"])
+@pytest.mark.parametrize("case", ["empty", "unsafe", "mismatch", "check_error", "busy"])
 def test_refusals_and_overlaps_write_desktop_run_records(
     tmp_path: Path, case: str
 ) -> None:
@@ -81,7 +81,10 @@ def test_refusals_and_overlaps_write_desktop_run_records(
     store.save(workflow)
     selection = tmp_path / "selected"
     selection.touch()
-    items = NO_ITEMS if case == "empty" else ItemList.of(Kind.FILE, [str(selection)])
+    items = {
+        "empty": NO_ITEMS,
+        "unsafe": ItemList.of(Kind.TEXT, ["file:///x%2Fy"]),
+    }.get(case, ItemList.of(Kind.FILE, [str(selection)]))
 
     def content_type(_path: str) -> str:
         if case == "check_error":
@@ -108,6 +111,7 @@ def test_refusals_and_overlaps_write_desktop_run_records(
     assert record is not None and record == outcome.record
     expected = {
         "empty": (RunResult.FAILED, Reason.NOTHING_SELECTED),
+        "unsafe": (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED),
         "mismatch": (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED),
         "check_error": (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED),
         "busy": (RunResult.SKIPPED, Reason.ALREADY_RUNNING),

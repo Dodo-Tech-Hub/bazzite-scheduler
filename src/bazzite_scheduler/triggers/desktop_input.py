@@ -57,13 +57,18 @@ def check_input(
         return InputRefusal(Reason.NOTHING_SELECTED, "Nothing was selected.")
     local_only = f"“{workflow.name}” works only on files on this computer."
     if items.kind is not Kind.FILE:
-        return InputRefusal(Reason.INPUT_NOT_ACCEPTED, local_only)
+        return InputRefusal(
+            Reason.INPUT_NOT_ACCEPTED, "The selection could not be read safely."
+        )
     paths = [Path(value) for value in items.values]
-    if any(
-        not path.is_absolute() or not (path.is_file() or path.is_dir())
-        for path in paths
-    ):
+    if any(not path.is_absolute() for path in paths):
         return InputRefusal(Reason.INPUT_NOT_ACCEPTED, local_only)
+    if any(not (path.is_file() or path.is_dir()) for path in paths):
+        # Missing, or outside the folders the sandbox can see.
+        return InputRefusal(
+            Reason.INPUT_NOT_ACCEPTED,
+            f"“{workflow.name}” could not open a selected item. Use files in your home folder or on a connected drive.",
+        )
     settings = desktop_settings(workflow)
     if settings is None:
         return InputRefusal(Reason.INPUT_NOT_ACCEPTED, local_only)
