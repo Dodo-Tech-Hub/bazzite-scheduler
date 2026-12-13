@@ -86,7 +86,18 @@ def test_exec_expands_each_selection_as_one_argument(
 
 
 @pytest.mark.parametrize(
-    "selection", ["local", "remote", "empty", "percent", "count", "mixed", "blank"]
+    "selection",
+    [
+        "local",
+        "remote",
+        "mounted",
+        "mixed_local",
+        "empty",
+        "percent",
+        "count",
+        "mixed",
+        "blank",
+    ],
 )
 def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     tmp_path: Path,
@@ -103,6 +114,12 @@ def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     uris = ""
     if selection == "remote":
         uris = "sftp://host/item"
+    elif selection == "mounted":
+        argv = ["/run/user/1000/gvfs/dav:host=localhost/item"]
+        uris = "dav://localhost/item\n"
+    elif selection == "mixed_local":
+        argv = ["local", "/run/user/1000/gvfs/sftp:host=host/item"]
+        uris = "file:///tmp/local\nsftp://host/item\n"
     elif selection == "percent":
         argv = ["", "%", "two\nlines", "*"]
         uris = "file:///tmp/%25F\nfile:///tmp/%25%25\nfile:///tmp/two%0Alines\nfile:///tmp/*\n"
@@ -130,10 +147,10 @@ def test_files_script_preserves_arguments_and_distinguishes_empty_selection(
     )
     data = log.read_bytes().split(b"\0")
     assert data[:3] == [b"run", b"--command=bazzite-scheduler", APP_ID.encode()]
-    if selection == "remote":
+    if selection in {"remote", "mounted", "mixed_local", "mixed"}:
         assert data[3] == b"notify"
         assert "only on files on this computer" in json.loads(data[4])["body"]
-    elif selection in {"count", "mixed", "blank"}:
+    elif selection in {"count", "blank"}:
         assert data[3] == b"notify"
         assert "selection" in json.loads(data[4])["body"]
     else:

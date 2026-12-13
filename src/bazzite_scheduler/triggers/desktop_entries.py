@@ -259,32 +259,36 @@ def render_launcher(
     return Entry(Place.LAUNCHER, workflow.id, path, 0o600, content, name)
 
 
-_FILES_SCRIPT_BODY = r"""if [ "$#" -eq 0 ] && [ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]; then
+_FILES_SCRIPT_BODY = r"""refuse_remote() {
     printf '%s\n' '{"id": "not-local", "title": "Bazzite Scheduler", "body": "Quick Actions work only on files on this computer."}' |
         flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
     exit 0
-fi
+}
 refuse_selection() {
     printf '%s\n' '{"id": "invalid-selection", "title": "Bazzite Scheduler", "body": "Files could not pass the selection safely. Nothing ran."}' |
         flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazzitescheduler notify
     exit 0
 }
+# GVFS can give remote items local-looking paths. Check every encoded URI before using any path.
+set -f
+IFS='
+'
+for uri in ${NAUTILUS_SCRIPT_SELECTED_URIS:-}; do
+    case $uri in
+        file:///*) ;;
+        *) refuse_remote ;;
+    esac
+done
 case ${NAUTILUS_SCRIPT_SELECTED_URIS:-} in
     *%25*)
-        # Files can expand percent codes in arguments. Split only encoded URIs, with globbing off.
+        # Files can expand percent codes in arguments. Recover names from the encoded selection.
         count=$#
-        set -f
-        IFS='
-'
         set -- $NAUTILUS_SCRIPT_SELECTED_URIS
-        [ "$#" -eq "$count" ] || refuse_selection
-        for uri do
-            case $uri in
-                file:///*) ;;
-                *) refuse_selection ;;
-            esac
-        done ;;
+        [ "$#" -eq "$count" ] || refuse_selection ;;
     *)
+        if [ "$#" -eq 0 ] && [ -n "${NAUTILUS_SCRIPT_SELECTED_URIS:-}" ]; then
+            refuse_remote
+        fi
         for arg do
             case $arg in
                 '') refuse_selection ;;
