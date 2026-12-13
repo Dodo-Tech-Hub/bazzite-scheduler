@@ -7,6 +7,7 @@ from bazzite_scheduler.engine.notifications import (
     NotificationAction,
     NotificationButton,
 )
+from bazzite_scheduler.storage.workflows import WorkflowLoadError, WorkflowNotFound
 
 
 def running_notice(event: RunStarted) -> Notification:
@@ -15,6 +16,21 @@ def running_notice(event: RunStarted) -> Notification:
         title=f"{event.workflow_name} is running",
         body="",
         buttons=(NotificationButton("Stop", "app.stop-run", event.workflow_id),),
+    )
+
+
+def not_started_notice(
+    ref: str, name: str | None, error: BaseException
+) -> Notification:
+    """For a run that ended without a record, so there are no details to show."""
+    if isinstance(error, WorkflowNotFound):
+        body = "The workflow no longer exists."
+    elif isinstance(error, WorkflowLoadError):
+        body = str(error)
+    else:
+        body = "The run could not be started or saved."
+    return Notification(
+        id=f"failed-{ref}", title=f"{name or 'Workflow'} failed", body=body
     )
 
 

@@ -1,5 +1,6 @@
 """The desktop runner presents progress only when requested and closes it on success."""
 
+import gc
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
@@ -68,3 +69,27 @@ def test_desktop_run_progress(
         assert not window.get_visible()
     else:
         assert not shown
+
+
+@pytest.mark.parametrize("case", ["missing", "error"])
+def test_a_run_without_a_record_still_notifies(
+    case: str, store: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bazzite_scheduler.ui import desktop_run
+
+    def fail(*_args: object, **_options: object) -> None:
+        raise PermissionError("read-only")
+
+    sent: list[Any] = []
+    monkeypatch.setattr(desktop_run, "send", lambda notice, _app: sent.append(notice))
+    workflow = make_workflow(type=WorkflowType.APPLICATION)
+    if case == "error":
+        store.save(workflow)
+        monkeypatch.setattr(desktop_run, "start_run", fail)
+    gc.collect()  # Frees the D-Bus object of an earlier run in this process.
+    assert main(["run", workflow.id, "--trigger", "Application"]) == 3
+    assert [(notice.title, notice.body) for notice in sent] == [
+        ("Workflow failed", "The workflow no longer exists.")
+        if case == "missing"
+        else (f"{workflow.name} failed", "The run could not be started or saved.")
+    ]

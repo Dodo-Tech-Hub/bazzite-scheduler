@@ -25,6 +25,7 @@ from bazzite_scheduler.triggers.desktop_input import (  # noqa: E402
 )
 from bazzite_scheduler.ui.model.desktop_notifications import (  # noqa: E402
     ended_notice,
+    not_started_notice,
     running_notice,
 )
 from bazzite_scheduler.ui.notifications import APP_ID, send, withdraw  # noqa: E402
@@ -60,10 +61,14 @@ def run_from_desktop(
     answerer: Answerer,
 ) -> RunOutcome:
     progress_application = None
+    name: str | None = None
+    settings = None
     try:
-        settings = desktop_settings(open_workflow(ref, registry))
+        workflow = open_workflow(ref, registry)
+        name = workflow.name
+        settings = desktop_settings(workflow)
     except WorkflowNotFound, WorkflowLoadError, OSError:
-        settings = None
+        pass  # start_run reports it
     if settings is not None and settings.show_progress_window:
         try:
             from bazzite_scheduler.ui.progress_window import new_application
@@ -143,7 +148,9 @@ def run_from_desktop(
             GLib.source_remove(timer)
         if notified is not None:
             withdraw(application, notified)
-        if future.exception() is not None:
+        if (error := future.exception()) is not None:
+            if registered:
+                send(not_started_notice(ref, name, error), application)
             loop.quit()
             return False
         outcome = future.result()
