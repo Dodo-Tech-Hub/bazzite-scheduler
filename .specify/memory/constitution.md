@@ -10,7 +10,7 @@ Sync Impact Report
 <!-- templates v1.0.0: speckit-constitution/base.md + project module bazzite (draft) -->
 # Bazzite Scheduler Constitution
 
-Bazzite Scheduler lets Bazzite users build, schedule, and run automation workflows without writing code, in a desktop app whose layout and concepts follow macOS Automator.
+Bazzite Scheduler lets Bazzite users build, schedule, and run automation workflows without writing code, in a desktop app.
 
 **Version**: 1.0.0 | **Ratified**: 2026-12-04 | **Last Amended**: 2026-12-04 | **Based on**: Dodo Tech Hub templates v1.1.0 (base, plus project module bazzite)
 
@@ -127,7 +127,7 @@ Rationale: a scheduler that stops when its window closes is not a scheduler, and
 ### Native and Familiar UI
 
 - The UI uses GTK 4 and libadwaita and follows the [GNOME Human Interface Guidelines](https://developer.gnome.org/hig/). It MUST work on the KDE Plasma and GNOME images of Bazzite, in light and dark styles, at a window size of 1280x800 (Steam Deck) and larger.
-- The window layout follows the macOS Automator model: an action library with categories and search, a workflow of stacked action cards that pass data down, variables, and a run log. Where the Automator design does not suit Linux or the HIG, the plan says what changes and why.
+- The window layout model: an action library with categories and search, a workflow of stacked action cards that pass data down, variables, and a run log.
 - Accessibility follows [WCAG 2.2](https://www.w3.org/TR/WCAG22/) level AA where it applies to desktop apps: every control works with the keyboard alone, has an accessible name for screen readers (AT-SPI), and meets the contrast ratio. The UI respects the system text scale.
 
 Rationale: users already know Automator's model, and native widgets give keyboard, screen reader, and theme support for free.
@@ -154,9 +154,3 @@ Rationale: users own their automations, can back them up and read them, and must
 - UI flows are tested headless where possible. A feature that touches the host (systemd, Flatpak, desktop integration) is not "run" until it is checked on the Bazzite test machine named in `AGENTS.md`.
 
 Rationale: most logic can be proven fast on any machine; only the real system proves the host integration.
-
-### Design Reference, Not Copy
-
-- macOS Automator is a design reference only. Apple code, decompiled output, names, icons, artwork, and text MUST NOT be copied into this repository. Research notes describe behavior in our own words.
-
-Rationale: we follow a good interaction model without taking anyone's intellectual property.
