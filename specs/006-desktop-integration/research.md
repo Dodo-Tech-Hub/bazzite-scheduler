@@ -175,3 +175,10 @@ These checks used a private GNOME Shell session, temporary profiles and a privat
 - T079 (partial). Files offered no Scripts submenu on the folder background. Direct invocation with no arguments reported “Nothing was selected.” A text file selected in Files produced the image-only refusal. Both source checks recorded failures without running an action.
 - D6 (T093, T098). Back Up Saves appeared in the app grid 5.83 seconds after saving and passed desktop-file-validate. The pinned PDF launcher kept its ID and updated its name after rename. Clicking both launchers with the installed Flatpak recorded successful Application runs with zero inputs.
 - Assumptions (T099). Dragging a PDF from Files onto the pinned PDF launcher in the GNOME 51.1 overview produced no launch. Use Open With to pass files on this desktop.
+
+### Installed Flatpak input checks (2026-12-13)
+
+The generated Files script ran against the rebuilt user Flatpak with temporary app data. A private session bus recorded the notification portal calls, so this checks what the app sent, not how GNOME Shell drew it.
+
+- T079. On an image-only Quick Action, the script without arguments sent “Nothing was selected.” and recorded `failed` / `nothing_selected`. A text file, and a PNG selected together with a text file, each sent “works only on image files” and recorded `failed` / `input_not_accepted`. No action ran in these three cases. A PNG with a space in its name succeeded without a notification. The folder background cannot start a Quick Action in GNOME Files 51, because it offers no Scripts menu there.
+- The rebuilt Flatpak exports the corrected app icon unchanged.

@@ -48,7 +48,7 @@ for i in $(seq 1000); do touch "many/$i.txt"; done
 | In the app, make a Quick Action "List Input" (receives files and folders, Dolphin and Files) with one action that logs its input; save | `ls -l ~/.local/share/nautilus/scripts` shows `List Input` as `-rwx------`; `~/.local/share/kio/servicemenus/bazzite-scheduler-<id>.desktop` exists as `-rwx------` (FR-013) |
 | Files: select every file in `~/bs-test`, right-click, Scripts, List Input | one run; record trigger `Quick Action (Files)`, every path unchanged and in order (US1.2, SC-003) |
 | Same on `~/bs-test/many` with all 1,000 selected | one run with 1,000 items (SC-007) |
-| Right-click on the folder background, Scripts, List Input | failure notification "Nothing was selected" |
+| Run the generated List Input script from a terminal without arguments (GNOME Files 51 offers no Scripts menu on the folder background) | failure notification "Nothing was selected" |
 | Open a network share in Files, select a file, run the script | notification about local files only; no run record |
 | Change kind to image files, save; run on a `.txt` file in Files | no action runs; record `failed` / `input_not_accepted`; notification says it works only on image files (US1.4) |
 | Quick Action with Run Shell Script `sleep 30`; start from Files | after 3 s "… is running" with Stop; Stop ends it, record `stopped`, notification gone (US2.1, US2.2) — test once with the editor closed |
