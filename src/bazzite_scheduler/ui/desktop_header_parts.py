@@ -39,6 +39,12 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         if view is None:
             raise ValueError("A desktop workflow is required.")
         self._kinds = view.kinds
+        # Only for the number after a duplicate name. Read once, because refresh() runs on every edit.
+        self._others = [
+            row.workflow
+            for row in WorkflowStore().list()
+            if row.workflow is not None and row.workflow.id != workflow.id
+        ]
         self._sentence = Gtk.Label(xalign=0, wrap=True)
         self.append(self._sentence)
         group = Adw.PreferencesGroup()
@@ -98,13 +104,8 @@ class DesktopHeader(Gtk.Box):  # type: ignore[misc]
         settings = desktop_settings(workflow)
         if settings is None:
             return
-        others = [
-            row.workflow
-            for row in WorkflowStore().list()
-            if row.workflow is not None and row.workflow.id != workflow.id
-        ]
         entries, _ = desired_entries(
-            [*others, workflow], EntryFolders.defaults(), data_home() / "icons"
+            [*self._others, workflow], EntryFolders.defaults(), data_home() / "icons"
         )
         view = header_for(workflow, entries)
         if view is None:

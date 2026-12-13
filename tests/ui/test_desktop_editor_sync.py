@@ -140,3 +140,15 @@ def test_duplicate_name_in_the_header_matches_the_script(
     script = EntryFolders.defaults().files / "Resize Photos (2)"
     assert owner_of(script) == editor.document.workflow.id
     assert script.name in editor.canvas.desktop_header()._name.get_text()
+
+
+def test_edits_do_not_read_the_stored_workflows_again(
+    window: Any, app: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from bazzite_scheduler.ui import desktop_header_parts
+
+    window.create_workflow(WorkflowType.QUICK_ACTION)
+    app.syncer.wait()
+    monkeypatch.setattr(desktop_header_parts, "WorkflowStore", None)
+    window.editor.document.apply(RenameWorkflow("Renamed"))
+    assert "Renamed" in window.editor.canvas.desktop_header()._name.get_text()
