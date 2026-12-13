@@ -303,6 +303,9 @@ class Application(Adw.Application):
     def _show_run(self, _action: Gio.SimpleAction, target: GLib.Variant) -> None:
         """`<workflow id>/<run id>`: open the workflow and pick that run in its log (R22)."""
         workflow_id, _, run_id = target.get_string().partition("/")
+        # Plasma keeps a notification open after its button is used, where it covers the log.
+        for prefix in ("failed", "skipped", "finished"):
+            notifications.withdraw(self, f"{prefix}-{workflow_id}")
         self.activate()
         window = self.window
         if window is None:
