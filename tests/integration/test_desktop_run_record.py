@@ -61,7 +61,7 @@ def test_desktop_trigger_and_selected_items_are_recorded(
     assert record.workflow_name == saved.name
 
 
-@pytest.mark.parametrize("case", ["empty", "mismatch", "busy"])
+@pytest.mark.parametrize("case", ["empty", "mismatch", "check_error", "busy"])
 def test_refusals_and_overlaps_write_desktop_run_records(
     tmp_path: Path, case: str
 ) -> None:
@@ -82,6 +82,12 @@ def test_refusals_and_overlaps_write_desktop_run_records(
     selection = tmp_path / "selected"
     selection.touch()
     items = NO_ITEMS if case == "empty" else ItemList.of(Kind.FILE, [str(selection)])
+
+    def content_type(_path: str) -> str:
+        if case == "check_error":
+            raise OSError("Cannot read file metadata")
+        return "image/png" if case == "busy" else "application/pdf"
+
     lock = RunLock(workflow.id)
     if case == "busy":
         assert lock.acquire("other-run", STAMP)
@@ -93,9 +99,7 @@ def test_refusals_and_overlaps_write_desktop_run_records(
             items=items,
             store=store,
             runs=runs,
-            hooks=DesktopInputHooks(
-                lambda _: "image/png" if case == "busy" else "application/pdf"
-            ),
+            hooks=DesktopInputHooks(content_type),
         )
     finally:
         if case == "busy":
@@ -105,6 +109,7 @@ def test_refusals_and_overlaps_write_desktop_run_records(
     expected = {
         "empty": (RunResult.FAILED, Reason.NOTHING_SELECTED),
         "mismatch": (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED),
+        "check_error": (RunResult.FAILED, Reason.INPUT_NOT_ACCEPTED),
         "busy": (RunResult.SKIPPED, Reason.ALREADY_RUNNING),
     }
     assert (record.result, record.reason) == expected[case]
