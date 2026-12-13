@@ -45,7 +45,7 @@ UI labels of `kind` (FR-004): files and folders, files, folders, image files, au
 |-------|------|
 | Path | `$XDG_DATA_HOME/bazzite-scheduler/icons/<workflow-id>.png` or `.svg`, mode 0600, written with 001's atomic write. |
 | Source | An image the person picks with the file chooser portal (003). Only PNG and SVG are accepted (icon theme formats); the file is copied, never linked (FR-007). Largest accepted size 1 MiB. |
-| Lifetime | Replaced on a new pick; removed by `sync` when the workflow no longer exists. Not included in exports; an imported workflow whose `icon` is `custom.*` and has no file uses the app icon. |
+| Lifetime | Replaced on a new pick of the same type; a PNG and an SVG are kept side by side so undo can return to the other one; removed by `sync` when the workflow no longer exists. Not included in exports; an imported workflow whose `icon` is `custom.*` and has no file uses the app icon. |
 
 ## Desktop entry (derived, never stored as truth)
 

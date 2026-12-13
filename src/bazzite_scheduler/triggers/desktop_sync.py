@@ -180,17 +180,23 @@ MAX_ICON_BYTES = 1024 * 1024
 _CUSTOM_ICONS = {".png", ".svg"}
 
 
+class _DoctypeError(ValueError):
+    pass
+
+
 class _IconTree(ElementTree.TreeBuilder):
     def doctype(self, name: str, public_id: str | None, system_id: str | None) -> None:
-        raise ValueError("SVG icons cannot contain a document type declaration.")
+        raise _DoctypeError("SVG icons cannot contain a document type declaration.")
 
 
 def _is_svg(data: bytes) -> bool:
     try:
         parser = ElementTree.XMLParser(target=_IconTree())  # noqa: S314
         root = ElementTree.fromstring(data, parser=parser)  # noqa: S314
-    except ElementTree.ParseError:
-        return False
+    except _DoctypeError:
+        raise
+    except ElementTree.ParseError, LookupError, ValueError:
+        return False  # the last two are encodings the parser does not support
     return root.tag in {"svg", "{http://www.w3.org/2000/svg}svg"}
 
 
@@ -213,8 +219,7 @@ def install_custom_icon(workflow_id: str, data: bytes, suffix: str) -> str:
     if _linked_icon_folder(icons):
         raise OSError(errno.ELOOP, "Icon folder is a link")
     write_atomic(icons / f"{workflow_id}{suffix}", data, mode=0o600)
-    for other in _CUSTOM_ICONS - {suffix}:
-        (icons / f"{workflow_id}{other}").unlink(missing_ok=True)
+    # ponytail: undo restores the earlier image only when its type differs, put a content hash in the file name and the schema when that is not enough.
     return f"custom{suffix}"
 
 
