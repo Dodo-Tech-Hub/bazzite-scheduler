@@ -757,6 +757,10 @@ class MainWindow(Adw.ApplicationWindow):
 
     def announce(self, text: str) -> None:
         """Tell screen readers `text` (FR-068); never pass secrets."""
+        # Without an accessibility bus GTK falls back to its test context, where announce() is a null function and crashes the app.
+        context = self.get_at_context()
+        if context is None or context.__gtype__.name == "GtkTestATContext":
+            return
         Gtk.Accessible.announce(self, text, Gtk.AccessibleAnnouncementPriority.MEDIUM)
 
     def _on_close(self, _window: Adw.ApplicationWindow) -> bool:
