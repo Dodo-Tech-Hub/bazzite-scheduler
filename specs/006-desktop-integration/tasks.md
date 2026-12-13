@@ -391,5 +391,9 @@ Bazzite verification on 2026-12-13 used GNOME 51 Broadway and temporary entry fo
 - [x] T148 Create a workflow on a real double-click on a type tile. The button claimed the second press, so the click gesture never saw it (003 FR-013).
 - [x] T149 Withdraw the run's notification when Show Details opens its record, because Plasma keeps it on screen over the log (FR-036).
 - [x] T150 Do not call GTK's announce without an accessibility bus. GTK's fallback context has no such function, so every toast crashed the app (003 FR-068).
+- [x] T151 Notify when a desktop run raises before it has a record, record Files selections that cannot be decoded, and name unreachable files in the refusal (FR-032, FR-036).
+- [x] T152 Refuse SVG icons with an unsupported encoding, and keep the other icon type so undo can return to it. Undo between two images of the same type still shows the newer one (FR-007).
+- [x] T153 Read the stored workflows once per desktop header instead of on every edit, and remove the focusable wrapper around each type tile.
+- [ ] T154 Keep a saved Application from becoming the default opener. GIO prefers launchers in the person's own folder for every type without an explicit default, so on Bazzite GNOME 51 a "files" Application took over CSV, Markdown, XML, CSS, common audio types, and unknown files, and a double-click would run the workflow. Pinning the previous default with `xdg-mime` writes `~/.config/mimeapps.list`, which FR-055 does not allow, so the project owner decides first (FR-012, FR-055).
 
 The `[KDE]` tasks marked done on 2026-12-13 first ran in a Fedora 45 container with Plasma 6.8.4. T132 and the KDE half of T140 then ran in a container of the published Bazzite KDE image, not on a machine booted into it. See research D12.
