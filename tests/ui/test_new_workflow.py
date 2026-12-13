@@ -60,13 +60,14 @@ def test_enter_on_a_tile_creates_at_once(
 
 
 def test_double_click_on_a_tile_creates_at_once(
-    app: Any, window: Any, wait_idle: Any
+    app: Any, window: Any, wait_idle: Any, find: Any
 ) -> None:
     picker = open_picker(app, window, wait_idle)
-    picker._pressed(1)
+    find(picker, "type-tile-scheduled").emit("clicked")
+    find(picker, "type-tile-manual").emit("clicked")
     wait_idle()
     assert window.editor is None
-    picker._pressed(2)
+    find(picker, "type-tile-manual").emit("clicked")
     assert wait_idle(lambda: window.editor is not None)
 
 
