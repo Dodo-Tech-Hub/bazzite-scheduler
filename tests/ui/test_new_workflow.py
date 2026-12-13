@@ -60,13 +60,14 @@ def test_enter_on_a_tile_creates_at_once(
 
 
 def test_double_click_on_a_tile_creates_at_once(
-    app: Any, window: Any, wait_idle: Any
+    app: Any, window: Any, wait_idle: Any, find: Any
 ) -> None:
     picker = open_picker(app, window, wait_idle)
-    picker._pressed(1)
+    find(picker, "type-tile-scheduled").emit("clicked")
+    find(picker, "type-tile-manual").emit("clicked")
     wait_idle()
     assert window.editor is None
-    picker._pressed(2)
+    find(picker, "type-tile-manual").emit("clicked")
     assert wait_idle(lambda: window.editor is not None)
 
 
@@ -105,3 +106,21 @@ def test_new_from_inside_the_editor_opens_the_new_workflow(
         )
     )
     assert len(store.list()) == before + 1
+
+
+def test_each_tile_is_the_only_tab_stop_of_its_cell(
+    app: Any, window: Any, wait_idle: Any
+) -> None:
+    from gi.repository import Gtk
+
+    picker = open_picker(app, window, wait_idle)
+    tiles = list(picker.tiles.values())
+    flow = tiles[0].get_ancestor(Gtk.FlowBox)
+    assert tiles[0].grab_focus()
+    seen = [window.get_focus()]
+    while flow.child_focus(Gtk.DirectionType.TAB_FORWARD) and len(seen) < 20:
+        seen.append(window.get_focus())
+    assert all(widget in tiles for widget in seen)
+    assert tiles[0].grab_focus()
+    assert flow.child_focus(Gtk.DirectionType.RIGHT)
+    assert window.get_focus() is tiles[1]

@@ -48,12 +48,9 @@ from bazzite_scheduler.storage.workflows import (
     WorkflowNotFound,
     WorkflowStore,
 )
+from bazzite_scheduler.triggers.desktop_input import DESKTOP_TRIGGERS, files_uri_path
 from bazzite_scheduler.triggers.failure_notice import send_run_failed
 from bazzite_scheduler.triggers.schedule_run import stop_with_schedule_fallback
-
-DESKTOP_TRIGGERS = frozenset(
-    {Trigger.QUICK_ACTION_DOLPHIN, Trigger.QUICK_ACTION_FILES, Trigger.APPLICATION}
-)
 
 EXAMPLES = """\
 examples:
@@ -169,6 +166,12 @@ def _input_items(args: argparse.Namespace, paths: list[str]) -> ItemList | str:
     if paths and args.inputs:
         return "-i cannot be combined with file arguments after --."
     if paths:
+        if args.trigger == Trigger.QUICK_ACTION_FILES and paths[0].startswith("file:"):
+            try:
+                paths = [files_uri_path(uri) for uri in paths]
+            except ValueError:
+                # Not file items, so the input check refuses them with a record and a notification (FR-032).
+                return ItemList.of(Kind.TEXT, paths)
         return ItemList.of(
             Kind.FILE,
             (p if os.path.isabs(p) else os.path.join(os.getcwd(), p) for p in paths),
@@ -283,7 +286,7 @@ def _run(args: argparse.Namespace, paths: list[str]) -> int:
                 "answerer": DialogAnswerer(),
             }
             if trigger in DESKTOP_TRIGGERS:
-                outcome = _from_desktop(args.workflow, call)
+                outcome = _from_desktop(args.workflow, {**call, "registry": registry})
                 if isinstance(outcome, int):
                     return outcome
             else:

@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-04
 
-**Status**: Draft
+**Status**: In progress
 
 **Input**: User description: "Milestone 3: two workflow types. Quick Action: a workflow that appears in the file manager's right-click menu (KDE Dolphin service menus and GNOME Files scripts) and receives the selected files and folders, filtered by kind. Application: a workflow saved as a launcher entry that runs when launched and accepts files dropped on it or opened with it. Cover what gets created where, updates on rename and save, removal on delete or type change, untrusted import, progress and errors when launched from a menu, run records, both desktops, Flatpak permissions, and injection safety for file names."
 
@@ -227,7 +227,7 @@ The person removed an entry by hand, restored workflows from a backup, or switch
 
 #### Security
 
-- **FR-050**: Selected and opened file paths MUST reach the runner as separate arguments, after an end-of-options marker, and MUST NOT be joined into a command string, read from a newline-separated list, or placed into the entry text. A path that contains spaces, quotes, newlines, a dollar sign, a backtick, a semicolon, a percent sign, a backslash, or a leading dash MUST arrive as one unchanged item.
+- **FR-050**: Selected and opened file paths MUST reach the runner as separate arguments, after an end-of-options marker, and MUST NOT be joined into a command string, read from a newline-separated list of raw paths, or placed into the entry text. If GNOME Files supplies a selection containing a percent sign, the script may recover it from the encoded local file URIs in `NAUTILUS_SCRIPT_SELECTED_URIS`. Each URI must remain a separate argument. Reject a count mismatch, a non-local URI, or malformed encoding before running any action. A path that contains spaces, quotes, newlines, a dollar sign, a backtick, a semicolon, a percent sign, a backslash, or a leading dash MUST arrive as one unchanged item.
 - **FR-051**: The only variable parts in the command of an entry MUST be the workflow ID, checked to be a UUID before it is written, the fixed trigger name of FR-030 (passed with `--trigger`, 001 FR-047), and the file manager's placeholder for the selected files, placed after `--`.
 - **FR-052**: The workflow name, icon path, and any other text written into an entry MUST be escaped by the rules of the entry format, and control characters MUST be removed, so a name cannot add lines, keys, or commands to the entry.
 - **FR-053**: Where the workflow name becomes part of a file name (Files scripts), the file name MUST be cleaned as the edge cases describe and MUST stay inside the scripts folder.

@@ -12,12 +12,22 @@ require_gtk()
 
 
 def test_show_run_opens_the_workflow_on_that_run(
-    app: Any, put_fixture: Any, store: Any, wait_idle: Any
+    app: Any,
+    put_fixture: Any,
+    store: Any,
+    wait_idle: Any,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from gi.repository import GLib
 
     from bazzite_scheduler.engine.model import Trigger
+    from bazzite_scheduler.ui import notifications
     from tests.unit.builders import make_record
+
+    withdrawn: list[str] = []
+    monkeypatch.setattr(
+        notifications, "withdraw", lambda _app, key: withdrawn.append(key)
+    )
 
     workflow_id = put_fixture("two-card.json")
     older = make_record(workflow_id, trigger=Trigger.COMMAND_LINE)
@@ -29,6 +39,8 @@ def test_show_run_opens_the_workflow_on_that_run(
     assert editor.document.workflow.id == workflow_id
     position = editor.log_pane.selector.get_selected()
     assert editor.log_pane._entries[position] == older.run_id
+    assert f"failed-{workflow_id}" in withdrawn
+    assert f"running-{workflow_id}" not in withdrawn
     app.window.destroy()
 
 

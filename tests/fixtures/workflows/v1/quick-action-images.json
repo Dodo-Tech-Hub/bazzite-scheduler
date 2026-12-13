@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "id": "00600000-0000-4000-8000-000000000001",
+  "name": "Resize Photos",
+  "type": "quick_action",
+  "timeout_seconds": 3600,
+  "trust": "trusted",
+  "variables": [],
+  "actions": [
+    {
+      "id": "0a1b2c3d-4e5f-4a6b-8c7d-8e9f0a1b2c3d",
+      "definition": "test.emit-text",
+      "definition_version": 1,
+      "settings": {
+        "text": "a\nb"
+      },
+      "ignore_input": false,
+      "disabled": false,
+      "show_when_run": false
+    }
+  ],
+  "trigger": {
+    "desktop": {
+      "kind": "images",
+      "file_managers": "dolphin_and_files",
+      "icon": "",
+      "show_progress_window": false
+    }
+  },
+  "created": "2026-12-04T10:00:00.000+01:00",
+  "modified": "2026-12-04T10:00:00.000+01:00"
+}

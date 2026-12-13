@@ -448,6 +448,10 @@ def _decide(
             return Fail(Reason.CANNOT_LOAD, "The pending event could not be processed.")
         if trigger is Trigger.FOLDER_CHANGE:
             return Fail(Reason.CANNOT_LOAD, "The folder change could not be processed.")
+        if trigger in {Trigger.QUICK_ACTION_FILES, Trigger.QUICK_ACTION_DOLPHIN}:
+            return Fail(
+                Reason.INPUT_NOT_ACCEPTED, "Could not check the selected items."
+            )
         return RUN
 
 

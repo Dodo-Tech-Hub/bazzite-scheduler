@@ -32,3 +32,24 @@ def test_close_saves_the_window_size(app: Any, wait_idle: Any) -> None:
     app.window.set_default_size(900, 700)
     app.window.close()
     assert preferences.load().window_width == 900
+
+
+@pytest.mark.parametrize(
+    ("context", "announced"),
+    [(None, []), ("GtkTestATContext", []), ("GtkAtSpiContext", ["Saved"])],
+)
+def test_announce_needs_an_accessibility_bus(
+    window: Any, monkeypatch: pytest.MonkeyPatch, context: str | None, announced: Any
+) -> None:
+    from types import SimpleNamespace
+
+    from gi.repository import Gtk
+
+    calls: list[str] = []
+    monkeypatch.setattr(
+        Gtk.Accessible, "announce", lambda _widget, text, _priority: calls.append(text)
+    )
+    fake = context and SimpleNamespace(__gtype__=SimpleNamespace(name=context))
+    monkeypatch.setattr(window, "get_at_context", lambda: fake)
+    window.announce("Saved")
+    assert calls == announced

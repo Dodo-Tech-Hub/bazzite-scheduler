@@ -18,8 +18,9 @@ from bazzite_scheduler.storage import preferences  # noqa: E402
 from bazzite_scheduler.storage.event_state import EventStateStore  # noqa: E402
 from bazzite_scheduler.storage.runs import RunRecordStore  # noqa: E402
 from bazzite_scheduler.storage.workflows import StoredWorkflow, WorkflowStore  # noqa: E402
-from bazzite_scheduler.triggers import SyncProblem, unit_sync  # noqa: E402
+from bazzite_scheduler.triggers import SyncProblem, desktop_sync, unit_sync  # noqa: E402
 from bazzite_scheduler.ui import notifications  # noqa: E402
+from bazzite_scheduler.ui.desktop_preferences import show_preferences  # noqa: E402
 from bazzite_scheduler.ui.model.run_session import (  # noqa: E402
     RunOrigin,
     RunSession,
@@ -49,6 +50,7 @@ class Application(Adw.Application):
         self.preferences = preferences.load()
         self.schedule_rows: list[unit_sync.WorkflowStatus] = []
         self.schedules_need_repair = False
+        self.desktop_problems: list[SyncProblem] = []
         self._status_pending = False
         self.syncer = TriggerSyncer(self._all_workflows, self._schedule_synced)
         self.bridge = RunBridge(
@@ -98,6 +100,12 @@ class Application(Adw.Application):
         remove = Gio.SimpleAction.new("remove-all-schedules", None)
         remove.connect("activate", lambda *_: self._confirm_remove_schedules())
         self.add_action(remove)
+        prefs = Gio.SimpleAction.new("preferences", None)
+        prefs.connect("activate", lambda *_: self._show_preferences())
+        self.add_action(prefs)
+        retry_desktop = Gio.SimpleAction.new("retry-desktop-entries", None)
+        retry_desktop.connect("activate", lambda *_: self.syncer.sync_triggers())
+        self.add_action(retry_desktop)
         quit_action = Gio.SimpleAction.new("quit", None)
         quit_action.connect("activate", lambda *_: self.quit_app())
         self.add_action(quit_action)
@@ -149,9 +157,47 @@ class Application(Adw.Application):
         if self.window is not None:
             self.window.set_schedule_status(rows, needs_repair)
 
-    def _schedule_synced(self, _problems: list[SyncProblem]) -> None:
+    def _schedule_synced(self, problems: list[SyncProblem]) -> None:
         rows, needs_repair = self._read_schedule_status()
-        post_to_main_loop(lambda: self._apply_schedule_status(rows, needs_repair))
+
+        def apply() -> None:
+            self._apply_schedule_status(rows, needs_repair)
+            self.desktop_problems = problems
+            if self.window is not None:
+                self.window.set_desktop_problems(problems)
+
+        post_to_main_loop(apply)
+
+    def _show_preferences(self) -> None:
+        if self.window is not None:
+            show_preferences(self.window, self._remove_desktop_entries)
+
+    def _remove_desktop_entries(self) -> None:
+        window = self.window
+        if (
+            window is not None
+            and window.editor is not None
+            and not window.editor.autosave.flush()
+        ):
+            window.toast("Save the open workflow before removing desktop entries.")
+            return
+
+        def work() -> None:
+            report = desktop_sync.remove_all_entries()
+
+            def apply() -> None:
+                self.desktop_problems = list(report.problems)
+                if self.window is not None:
+                    self.window.set_desktop_problems(self.desktop_problems)
+                    self.window.toast(
+                        "Some desktop entries could not be removed."
+                        if report.problems
+                        else "Desktop entries removed. Your workflows are kept."
+                    )
+
+            post_to_main_loop(apply)
+
+        self.syncer.submit(work)
 
     def refresh_schedule_status(self) -> None:
         if self._status_pending:
@@ -257,6 +303,9 @@ class Application(Adw.Application):
     def _show_run(self, _action: Gio.SimpleAction, target: GLib.Variant) -> None:
         """`<workflow id>/<run id>`: open the workflow and pick that run in its log (R22)."""
         workflow_id, _, run_id = target.get_string().partition("/")
+        # Plasma keeps a notification open after its button is used, where it covers the log.
+        for prefix in ("failed", "skipped", "finished"):
+            notifications.withdraw(self, f"{prefix}-{workflow_id}")
         self.activate()
         window = self.window
         if window is None:
@@ -379,6 +428,7 @@ class Application(Adw.Application):
             self.window.set_schedule_status(
                 self.schedule_rows, self.schedules_need_repair
             )
+            self.window.set_desktop_problems(self.desktop_problems)
             self.window.connect(
                 "notify::is-active", lambda w, _p: self._window_active_changed(w)
             )

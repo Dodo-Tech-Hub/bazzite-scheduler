@@ -143,3 +143,16 @@ def test_the_shortcut_keys_are_bound_to_their_actions(
     }
     for name in keys:
         assert name in editor.canvas.card_actions
+
+
+def test_the_type_picker_fits_a_short_window(window: Any, wait_idle: Any) -> None:
+    from bazzite_scheduler.ui.type_picker import TypePicker
+
+    resize(window, wait_idle, 600, 480)
+    picker = TypePicker(lambda _type: None)
+    picker.present(window)
+    assert wait_idle(lambda: picker.create_button.get_mapped())
+    wait_idle()
+    # A child taller than the window is cut off, with its buttons.
+    assert picker.get_child().get_height() <= window.get_height()
+    picker.force_close()

@@ -48,7 +48,7 @@ for i in $(seq 1000); do touch "many/$i.txt"; done
 | In the app, make a Quick Action "List Input" (receives files and folders, Dolphin and Files) with one action that logs its input; save | `ls -l ~/.local/share/nautilus/scripts` shows `List Input` as `-rwx------`; `~/.local/share/kio/servicemenus/bazzite-scheduler-<id>.desktop` exists as `-rwx------` (FR-013) |
 | Files: select every file in `~/bs-test`, right-click, Scripts, List Input | one run; record trigger `Quick Action (Files)`, every path unchanged and in order (US1.2, SC-003) |
 | Same on `~/bs-test/many` with all 1,000 selected | one run with 1,000 items (SC-007) |
-| Right-click on the folder background, Scripts, List Input | failure notification "Nothing was selected" |
+| Run the generated List Input script from a terminal without arguments (GNOME Files 51 offers no Scripts menu on the folder background) | failure notification "Nothing was selected" |
 | Open a network share in Files, select a file, run the script | notification about local files only; no run record |
 | Change kind to image files, save; run on a `.txt` file in Files | no action runs; record `failed` / `input_not_accepted`; notification says it works only on image files (US1.4) |
 | Quick Action with Run Shell Script `sleep 30`; start from Files | after 3 s "… is running" with Stop; Stop ends it, record `stopped`, notification gone (US2.1, US2.2) — test once with the editor closed |
@@ -70,7 +70,7 @@ Needs a KDE image of Bazzite (Risks in plan). Repeat the Dolphin rows of B1 with
 | Step | Expected |
 |------|----------|
 | Kind image files: right-click a PDF, and a mixed selection of an image and a PDF | entry hidden in both (US1.3) [verify] per-item match |
-| Remove the executable bit from the service menu file by hand, reopen the menu | entry hidden (confirms the rule in research D1); restart the app: bit restored |
+| Remove the executable bit from the service menu file by hand, reopen the menu, choose the entry | Dolphin refuses with “You are not authorized to execute this file.” (research D1); restart the app: bit restored, entry runs |
 | Workflow name `Save & Run` | menu shows "Save & Run" [verify] accelerator handling |
 | Notification buttons with the run process ended (Show Details) and while running (Stop) | both work [verify] research D8 |
 | Drop PDF files on a panel launcher of a PDF Application | run with those files (US3.3) |

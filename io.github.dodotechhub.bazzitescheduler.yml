@@ -19,6 +19,10 @@ finish-args:
   - --device=dri
   # 004 scheduled workflows
   - --filesystem=xdg-config/systemd/user:create
+  # 006 desktop integration
+  - --filesystem=xdg-data/kio/servicemenus:create
+  - --filesystem=xdg-data/nautilus/scripts:create
+  - --filesystem=xdg-data/applications:create
 modules:
   - name: bazzite-scheduler
     buildsystem: simple

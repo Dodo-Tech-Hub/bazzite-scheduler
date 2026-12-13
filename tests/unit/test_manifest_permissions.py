@@ -1,4 +1,4 @@
-"""The event feature must not broaden the Flatpak sandbox permissions."""
+"""Keep the Flatpak sandbox permissions within the approved set."""
 
 from pathlib import Path
 
@@ -25,4 +25,7 @@ def test_finish_args_match_approved_permissions() -> None:
         "--share=ipc",
         "--device=dri",
         "--filesystem=xdg-config/systemd/user:create",
+        "--filesystem=xdg-data/kio/servicemenus:create",
+        "--filesystem=xdg-data/nautilus/scripts:create",
+        "--filesystem=xdg-data/applications:create",
     }

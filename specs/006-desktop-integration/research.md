@@ -2,12 +2,12 @@
 
 Phase 0 output of `speckit-plan`. Each decision lists what was chosen, why, and what was rejected. Facts marked **[probed]** were checked on 2026-12-04 on the Bazzite test machine (`ssh dodolab@dodolab`, image `bazzite-gnome-45.20261125`, GNOME Shell 51.1, Nautilus 51.1, Flatpak 1.18.4, xdg-desktop-portal 1.22.1 with the `gnome` and `gtk` backends, desktop-file-utils 0.28, libnotify 0.8.9) or read from the upstream source named; facts marked **[verify]** must be checked during implementation (quickstart part B). Architecture, layout, and tooling come from `specs/001-workflow-core/research.md` and are not changed here.
 
-The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO are not installed, so every KDE fact below is from KDE documentation and the format used by other apps, and is **[verify]** on a KDE image.
+The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO are not installed, so every KDE fact below is from KDE documentation and the format used by other apps, and is **[verify]** on a KDE image. The results from a Plasma 6.8 container are at the end of D12.
 
 ## D1. Dolphin service menu: format and location
 
-- **Decision**: one file per Quick Action at `~/.local/share/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`, mode `0700` (owner read, write, execute). Content: a `[Desktop Entry]` group with `Type=Service`, `X-KDE-ServiceTypes=KonqPopupMenu/Plugin`, `MimeType=<from the kind table>`, `X-KDE-Protocols=file`, `Actions=run`, preceded by the shared marker line (001 research R24); and one `[Desktop Action run]` group with `Name`, `Icon`, and `Exec`. Template: [contracts/dolphin-service-menu.md](contracts/dolphin-service-menu.md).
-- **Executable bit**: required. Since KDE Frameworks 5.85, KIO shows a service menu from a user folder only when the file is executable (a guard against menus dropped by downloads); Plasma 6 (KF6) keeps this rule. Another app on the test machine writes its service menus as `-rwx------` **[probed]**. Mode `0700` meets the rule and keeps the owner-only rule of 001 (research R9).
+- **Decision**: one file per Quick Action at `~/.local/share/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`, mode `0700` (owner read, write, execute). Content: a `[Desktop Entry]` group with `Type=Service`, `Name`, `X-KDE-ServiceTypes=KonqPopupMenu/Plugin`, `MimeType=<from the kind table>`, `X-KDE-Protocols=file`, `Actions=run`, preceded by the shared marker line (001 research R24); and one `[Desktop Action run]` group with `Name`, `Icon`, and `Exec`. Template: [contracts/dolphin-service-menu.md](contracts/dolphin-service-menu.md).
+- **Executable bit**: required. KIO on KF 6.33 still shows a service menu from a user folder when the file is not executable, but refuses to run it with “You are not authorized to execute this file.” Another app on the test machine writes its service menus as `-rwx------` **[probed]**. Mode `0700` meets the rule and keeps the owner-only rule of 001 (research R9).
 - **Location**: `~/.local/share/kio/servicemenus/` is the KF6 user folder for service menus (KF5 also read `~/.local/share/kservices5/ServiceMenus/`, which Plasma 6 no longer reads). The folder exists on the test machine even on GNOME, created by another app **[probed]**. KIO reads the folder when the menu opens, so no cache rebuild is needed (SC-001) **[verify]**.
 - **Filtering**: `MimeType` filters by kind (Dolphin shows the action only when every selected item matches) and `X-KDE-Protocols=file` hides it for non-local items (FR-010, edge case "Remote and virtual locations") **[verify]** that the match is checked for every item of a mixed selection.
 - **`X-KDE-ServiceTypes`**: KF6 no longer needs it, but older and current examples keep it and KF6 ignores it; keeping it costs one line and avoids a dependency on the exact KF6 minor version **[verify]**.
@@ -19,15 +19,15 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 - **Decision**: one executable POSIX `sh` script per Quick Action at `~/.local/share/nautilus/scripts/<menu name>`, mode `0700`. The file name is the menu name, because Nautilus shows the display name of each script. Template: [contracts/files-script.md](contracts/files-script.md).
 - **What Nautilus does** (source):
   - The Scripts menu lists files in the scripts folder that are launchable (executable bit) and not hidden; hidden means a leading `.` or a trailing `~` (backup file). Folders become submenus. Items are sorted by display name.
-  - Arguments: for each selected file, the path relative to the shown folder, or the absolute path when no relative path exists (search results, Recent, Starred). If any selected item has no local path, the script gets **no arguments at all**.
+  - Arguments: for each selected file, the path relative to the shown folder, or the absolute path when no relative path exists (search results, Recent, Starred). GVFS can supply local-looking paths even for remote items. The script checks every supplied URI for a local file prefix before using any path.
   - Working folder: the shown folder when it is local; otherwise unchanged.
-  - Each argument is quoted with `g_shell_quote` and the command line is parsed back into an argument array, so every byte of a name (spaces, quotes, newlines, `$`, backticks) reaches the script as one argument unchanged.
+  - Nautilus quotes arguments, but on GNOME 51 the launch step expands desktop field codes. A selected `%F` became an empty argument and `%%` became `%`. The encoded URIs retained `%25F` and `%25%25`.
   - Environment: `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS` and `NAUTILUS_SCRIPT_SELECTED_URIS` (newline-separated), `NAUTILUS_SCRIPT_CURRENT_URI`.
-  - No filter by type; scripts show for every selection, and in the background menu with an empty selection.
-- **Script logic**: the script turns each relative argument into an absolute path with `"$PWD/$arg"` (so a name like `-rf` becomes `/home/…/-rf`), then `exec`s the runner with the arguments after `--` (FR-050). It reads no newline-separated list (FR-050); `NAUTILUS_SCRIPT_SELECTED_URIS` is only tested for being non-empty, to tell "non-local selection" (no arguments, URIs set) from "nothing selected" (no arguments, URIs empty). For a non-local selection the script shows a fixed notification with the host `notify-send` (present on the GNOME image **[probed]**) and does not start a run, as the edge case "Remote and virtual locations" asks. An empty selection starts a run that fails with "Nothing was selected" (FR-033).
+  - Scripts show for every selection. GNOME Files 51 did not offer Scripts on the folder background.
+- **Script logic**: ordinary relative arguments get a `$PWD/` prefix. When `NAUTILUS_SCRIPT_SELECTED_URIS` contains `%25`, the script recovers the whole selection in order from local file URIs. It disables globbing, splits only at literal newlines, checks the count against the original arguments, and passes the encoded URIs separately after `--`. The CLI decodes each URI exactly once. This preserves encoded newlines and literal strings like `%20` without evaluating file names. With no arguments, nonempty URIs trigger the local-only notification through the hidden `notify` command. With no URIs either, the run fails with "Nothing was selected" (FR-033).
 - **Name cleaning** (FR-053, edge cases): remove control characters (C0, C1, DEL), replace `/` with `-`, remove leading `.` characters and trailing `~` characters (both would hide the script), trim spaces, cut to 100 characters and to 200 UTF-8 bytes (file names are limited to 255 bytes, room is left for a ` (99)` suffix); an empty result becomes `Workflow`. Duplicate menu names get ` (2)`, ` (3)`, … in order of workflow creation time, then ID, so the suffix is stable across app starts.
 - **Kind check**: Files cannot filter, so the runner checks kind and locality before the first action (FR-032, D7).
-- **Alternatives considered**: `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS` (newline-separated: a file name with a newline splits into two items; FR-050 forbids it); decoding `NAUTILUS_SCRIPT_SELECTED_URIS` (safe because URIs percent-encode newlines, but needs a percent decoder in `sh` and is still a newline list); a Nautilus Python extension (`nautilus-python` is not installed on Bazzite and cannot be layered); a `.desktop`-style action file (Nautilus has no such mechanism).
+- **Alternatives considered**: `NAUTILUS_SCRIPT_SELECTED_FILE_PATHS` (newline-separated: a file name with a newline splits into two items; FR-050 forbids it); decoding URIs in shell code (the runner already has a strict UTF-8 decoder); a Nautilus Python extension (`nautilus-python` is not installed on Bazzite and cannot be layered); a `.desktop`-style action file (Nautilus has no such mechanism).
 
 ## D3. Launcher entries (Application type)
 
@@ -56,18 +56,18 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 | Kind (file value) | Dolphin `MimeType` | Launcher `MimeType` | Runner check (D7) |
 |-------------------|--------------------|---------------------|-------------------|
-| `files_and_folders` | `all/all;` | `application/octet-stream;inode/directory;` | exists |
-| `files` | `all/allfiles;` | `application/octet-stream;` | exists, not a folder |
+| `files_and_folders` | `all/all;` | Files list plus `inode/directory;` | exists |
+| `files` | `all/allfiles;` | `application/octet-stream;`, PDF and the four media lists below | exists, not a folder |
 | `folders` | `inode/directory;` | `inode/directory;` | a folder |
-| `images` | `image/*;` | `image/*;` | content type starts with `image/` |
-| `audio` | `audio/*;` | `audio/*;` | `audio/` |
-| `video` | `video/*;` | `video/*;` | `video/` |
+| `images` | `image/*;` | Common image types from `_IMAGES` | content type starts with `image/` |
+| `audio` | `audio/*;` | Common audio types from `_AUDIO` | `audio/` |
+| `video` | `video/*;` | Common video types from `_VIDEO` | `video/` |
 | `pdf` | `application/pdf;` | `application/pdf;` | `application/pdf` |
-| `text` | `text/*;` | `text/*;` | `text/` |
+| `text` | `text/*;` | Common text types from `_TEXT` | `text/` |
 | `nothing` | not allowed | left out | none |
 
-- `all/all` and `all/allfiles` are KDE pseudo types (all items, all non-folders). For "Open With", nearly every MIME type is a subclass of `application/octet-stream`, so listing it puts the entry in "Open With" for files of any type.
-- Media wildcards (`image/*`): KDE matches them; GLib adds `<media>/*` as a parent of every content type, so GNOME "Open With" lists them too **[verify]** on GNOME 51. Fallback if not: a fixed list of common types per kind.
+- `all/all` and `all/allfiles` are KDE pseudo types (all items, all non-folders).
+- On Bazzite GNOME 51, GIO missed wildcard registrations and the generic `application/octet-stream` registration for common files. Launchers therefore list common types explicitly (T097). Formats outside these lists may be absent from Open With. Dolphin service menus keep their original filters.
 - The table is a constant in code; the entry never contains free text from the user (FR-054).
 
 ## D6. Refreshing the desktop (FR-018)
@@ -80,7 +80,7 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 
 - **Decision**: a pure function `check_input(workflow, items, content_type)` in `triggers/desktop_input.py` returns `None` or a refusal `(reason, message)`:
   1. no items: `nothing_selected`, "Nothing was selected.";
-  2. any item that is not an absolute path to an existing file or folder: `input_not_accepted`, "“<name>” works only on files on this computer.";
+  2. any item that is not an absolute path: `input_not_accepted`, "“<name>” works only on files on this computer."; a path that is missing or outside the sandbox's folders: `input_not_accepted`, "“<name>” could not open a selected item. Use files in your home folder or on a connected drive."; an encoded selection from Files that cannot be decoded safely: `input_not_accepted`, "The selection could not be read safely.";
   3. any item that does not match the kind (D5): `input_not_accepted`, "“<name>” works only on <kind label>.".
   `content_type(path)` is injected: the desktop-run module passes a function that calls `Gio.File.query_info("standard::content-type")`, which uses the same shared-mime-info database and content sniffing as the file managers; unit tests pass a dictionary. The engine stays free of `gi`.
 - **Where it runs**: `engine.launch.start_run` calls it after the workflow lock is taken and before `RunStarted`, through a new optional parameter (Changes needed in 001), and only for the triggers `Quick Action (Dolphin)` and `Quick Action (Files)`. A refusal writes a run record `failed` with the reason and runs no action.
@@ -144,3 +144,67 @@ The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO
 | Notification portal `version` | 1; backends `gnome` (preferred) and `gtk` |
 | Flatpak exported apps | `DBusActivatable=true` entries with matching `share/dbus-1/services/*.service` files |
 | `flatpak run --help` | has `--cwd`, `--file-forwarding` (not used) |
+
+### Cloud cross-check (2026-12-11)
+
+Debian 13's `desktop-file-validate` 0.28 accepted the Application template with and without the ownership marker. The Dolphin template produced identical diagnostics both ways. The generic validator reported the missing top-level `Name` and rejected `MimeType` and `Actions` on the KDE `Service` type. This checks the effect of the marker in Cloud. T010 and the Dolphin behavior check on KDE remain open.
+
+### Bazzite GNOME verification (2026-12-13)
+
+- D1 and R24 (T010, T059, T094). Fedora 45 `desktop-file-utils-0.28-8.fc45` produced identical results with and without the leading marker on both templates. All nine launcher kinds passed. Adding the top-level `Name` removed the missing-key error. The generic validator still rejects KDE's `all/all` pseudo type and the `MimeType` and `Actions` keys on `Type=Service`. KIO menu visibility still needs KDE.
+- D5 (T095–T097). In an isolated applications directory, `Gio.AppInfo.get_all_for_type` missed PNG, MP3, MP4 and plain text with wildcard entries. With explicit types, both the GIO query and `gio mime` found the matching Application and both general file kinds for those four formats and PDF. Neither the PDF launcher for PNG nor the launch-only workflow appeared. The Files dialog and launch results are below.
+- The installed user Flatpak listed all three new permissions. In a temporary profile, terminal review of an imported Quick Action installed both entries. Direct runs with the Files trigger preserved 22 unusual paths and 1,000 numbered paths in order. These checks bypassed the Nautilus menu.
+- GNOME 51 Broadway tests used temporary home and XDG directories. They covered creation and mode 0700, conversion, import review, duplicate menu names, foreign files, links, retry, startup repair, Preferences cleanup and the optional progress window. Launcher pinning, drag and drop, and KDE checks remain open.
+
+### Nautilus menu checks (2026-12-13)
+
+The checks ran Nautilus in a private Mutter session on the Bazzite GNOME host. The generated entries used a temporary home. A test wrapper passed the generated command arguments to the source runner instead of launching the installed Flatpak. This kept test data and notifications separate from the active desktop.
+
+A separate check inside the installed Flatpak passed the generated script arguments to the packaged runner. All eight paths arrived unchanged, including `%F`, a newline, and `%%` when a distinct `%` file existed alongside it.
+
+- T056, T057, T111, T112. After URI recovery, a single selection of 22 unusual names, including percent codes and a newline, produced one successful record with every path in Nautilus order. Scripts listed both “Resize Photos” and “Resize Photos (2)”. List Input recorded one Quick Action (Files) run with all 1,000 paths in selection order. A rename held unsaved in the editor left the old script and run name intact until save.
+- T095, T096. Open With offered the PDF launcher for a PDF and the image launcher for a PNG. Neither appeared for the other type. The launch-only workflow appeared in neither list. Each launch produced exactly one successful Application record with the selected path.
+- T077, T080. An isolated D-Bus notification receiver observed no notice for a successful selection. Starting a 30-second shell action twice produced an already-running notification and a skipped record with reason `already_running`.
+
+### GNOME Shell 51.1 and installed Flatpak (2026-12-13)
+
+These checks used a private GNOME Shell session, temporary profiles and a private session bus. Launch commands targeted the installed Flatpak with network and host command access disabled. Files accessed the loopback WebDAV share on the host.
+
+- T058. Files supplied a GVFS path alongside a `dav://` URI. Before the fix the workflow ran. After checking every URI, the local-files-only notification appeared and the installed app's record count stayed at four.
+- D8 (T075, T076). With the editor closed, the running notice appeared 3.40 seconds after the Files menu action. Clicking Stop ended the 30-second run, recorded `stopped` and cleared the notice. The failure notice appeared in 0.40 seconds. Show Details activated the editor through D-Bus and opened the matching timestamp and status 7 error in Run Log.
+- T079 (partial). Files offered no Scripts submenu on the folder background. Direct invocation with no arguments reported “Nothing was selected.” A text file selected in Files produced the image-only refusal. Both source checks recorded failures without running an action.
+- D6 (T093, T098). Back Up Saves appeared in the app grid 5.83 seconds after saving and passed desktop-file-validate. The pinned PDF launcher kept its ID and updated its name after rename. Clicking both launchers with the installed Flatpak recorded successful Application runs with zero inputs.
+- Assumptions (T099). Dragging a PDF from Files onto the pinned PDF launcher in the GNOME 51.1 overview produced no launch. Use Open With to pass files on this desktop.
+
+### Installed Flatpak input checks (2026-12-13)
+
+The generated Files script ran against the rebuilt user Flatpak with temporary app data. A private session bus recorded the notification portal calls, so this checks what the app sent, not how GNOME Shell drew it.
+
+- T079. On an image-only Quick Action, the script without arguments sent “Nothing was selected.” and recorded `failed` / `nothing_selected`. A text file, and a PNG selected together with a text file, each sent “works only on image files” and recorded `failed` / `input_not_accepted`. No action ran in these three cases. A PNG with a space in its name succeeded without a notification. The folder background cannot start a Quick Action in GNOME Files 51, because it offers no Scripts menu there.
+- The rebuilt Flatpak exports the corrected app icon unchanged.
+
+### Plasma container checks (2026-12-13)
+
+These checks ran on the Bazzite GNOME host in a rootless Podman container without network access: Fedora 45 packages with Plasma 6.8.4, Dolphin 26.12.0 and KF 6.33. KWin used a virtual 1280×800 output and the host's render node. A fake-input client made real clicks, drags and key presses. The host's user Flatpak installation was mounted read-only, so from the notification checks on, the installed app ran behind KDE's own portal. The first menu checks (D1, D4) used the generated entries with a stand-in `flatpak` command that started the source runner. This is not a Bazzite KDE image.
+
+- D1 (T060, T061). Entries appeared in and left the menu while Dolphin stayed open. An image-only action was shown for images, and hidden for a PDF and for an image selected together with a PDF. When more than three actions match, Dolphin moves them into an Actions submenu. With the installed app, 17 unusual names, including `%F`, `%%.png` and a newline, arrived unchanged in one run with trigger Quick Action (Dolphin).
+- D1 (T062). The entries were hidden for the same files opened over SFTP.
+- D1 (T131). Without the executable bit the entry was still shown, but Dolphin refused to run it. Starting the app restored mode 0700.
+- D1. Dolphin also listed an entry without `X-KDE-ServiceTypes`, so the key is not needed on this version. It stays for older ones.
+- R24 (T063). Dolphin listed and ran entries with the marker line before `[Desktop Entry]`.
+- D4 (T064). `Save & Run` and `Save&Run` were both shown as typed. `&` is not doubled.
+- D5, D6 (T100). A new Application was found in the start menu within 5.4 seconds of its entry file being written, and ran with no items. The PDF Application was offered for a PDF and not for a PNG.
+- T101. Two PDF files dropped on the pinned launcher started one run with both paths.
+- D8 (T081, T082). Stop ended a 30 second run and recorded `stopped`. Show Details started the editor after the run process had exited and opened the matching record, so the fallback is not needed. Plasma kept the failure notification open over the log, so the app now withdraws it (T149).
+- T115. In the editor, a rename, a kind change, a change to Application and a delete each updated the entries with no leftovers.
+- The Change Type dialog was taller than the 1280×800 screen, with its buttons out of reach, and a double-click on a tile did nothing. Both are fixed (T147, T148).
+
+### Bazzite KDE image checks (2026-12-13)
+
+These checks used a container of the published image `ghcr.io/ublue-os/bazzite:stable` (45.20261207: Plasma 6.8.4, Dolphin 26.08.3, KIO 6.32), with the installed Flatpak mounted read-only and no network. The machine was not rebased or booted into that image.
+
+- T132. A private GNOME Shell session on the Bazzite GNOME host changed a Manual workflow to a Quick Action in the editor. The same home folder was then opened in the KDE image without starting the app. Dolphin offered the action and ran it with the selected file.
+- T139. On GNOME, opening the workflow, changing its type and running it from Files took 9 steps and 28 seconds at about 3 seconds per step. This was scripted.
+- T140. The Dolphin rows of B1 and the B2 rows passed: filtering for a PDF and a mixed selection, 17 unusual names, 1,000 files in one run, SFTP hiding, `Save & Run`, the executable bit and its repair, Stop, Show Details, an already-running second start, the progress window, the start menu within 6.4 seconds, and two PDFs dropped on a pinned launcher.
+- Dolphin needs time to start any service menu action on a large selection. In this container our action started after 8.5 seconds for 300 files and 28 seconds for 1,000. A plain entry that only counts its arguments took 8.3 and 31 seconds, so the delay is not from this app.
+- The app crashed on its first toast in the private GNOME session, which had no accessibility bus. GTK then uses a test context whose announce function is null. The app now skips the announcement there (T150).

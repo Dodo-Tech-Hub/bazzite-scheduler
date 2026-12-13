@@ -6,7 +6,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk  # noqa: E402
+from gi.repository import Adw, GLib, Gtk  # noqa: E402
 
 from bazzite_scheduler.engine.model import WorkflowType  # noqa: E402
 from bazzite_scheduler.ui.types import TYPES, TypeSupport  # noqa: E402
@@ -30,8 +30,16 @@ class TypePicker(Adw.Dialog):
             (t for t in self.types if t.type == current), self.types[0]
         )
         self.tiles: dict[WorkflowType, Gtk.ToggleButton] = {}
+        self._last_click: tuple[Gtk.ToggleButton, int] | None = None
 
-        tiles = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, homogeneous=True)
+        tiles = Gtk.FlowBox(
+            row_spacing=12,
+            column_spacing=12,
+            min_children_per_line=2,
+            max_children_per_line=3,
+            selection_mode=Gtk.SelectionMode.NONE,
+            homogeneous=True,
+        )
         first: Gtk.ToggleButton | None = None
         for support in self.types:
             tile = Gtk.ToggleButton(css_classes=["card"])
@@ -66,13 +74,11 @@ class TypePicker(Adw.Dialog):
                 tile.set_group(first)
             tile.connect("toggled", self._toggled, support)
             tile.connect("activate", lambda _t: self.create())
-            double = Gtk.GestureClick()
-            double.connect(
-                "pressed", lambda _g, presses, _x, _y: self._pressed(presses)
-            )
-            tile.add_controller(double)
+            tile.connect("clicked", self._clicked)
             self.tiles[support.type] = tile
             tiles.append(tile)
+            # The wrapper would be a second Tab stop that does nothing.
+            tile.get_parent().set_focusable(False)
         assert first is not None  # noqa: S101
 
         self.description = Gtk.Label(wrap=True, xalign=0, margin_top=12)
@@ -105,13 +111,24 @@ class TypePicker(Adw.Dialog):
         body.append(self.description)
         view = Adw.ToolbarView()
         view.add_top_bar(header)
-        view.set_content(body)
+        # Only the tiles scroll on a short screen, so Cancel and Create stay reachable.
+        view.set_content(
+            Gtk.ScrolledWindow(
+                child=body,
+                hscrollbar_policy=Gtk.PolicyType.NEVER,
+                propagate_natural_height=True,
+            )
+        )
         self.set_child(view)
         self.set_default_widget(self.create_button)
         self.set_focus(first)
 
-    def _pressed(self, presses: int) -> None:
-        if presses == 2:
+    def _clicked(self, tile: Gtk.ToggleButton) -> None:
+        """Create on a double-click. A click gesture on the tile never sees the second press, because the button claims it."""
+        now = GLib.get_monotonic_time() // 1000
+        previous, self._last_click = self._last_click, (tile, now)
+        limit = tile.get_settings().get_property("gtk-double-click-time")
+        if previous is not None and previous[0] is tile and now - previous[1] <= limit:
             self.create()
 
     def _toggled(self, tile: Gtk.ToggleButton, support: TypeSupport) -> None:

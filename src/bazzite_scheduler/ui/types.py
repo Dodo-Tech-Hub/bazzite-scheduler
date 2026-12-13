@@ -110,7 +110,41 @@ FOLDER_ACTION = TypeSupport(
     row_status=folder_review_line,
 )
 
-TYPES: list[TypeSupport] = [MANUAL, SCHEDULED, EVENT, FOLDER_ACTION]
+
+def _desktop_header(context: EditorContext) -> Gtk.Widget:
+    from bazzite_scheduler.ui.desktop_header_parts import DesktopHeader
+
+    return DesktopHeader(context)
+
+
+QUICK_ACTION = TypeSupport(
+    type=WorkflowType.QUICK_ACTION,
+    title="Quick Action",
+    icon_name="document-send-symbolic",
+    tile_summary="Run on selected items in your file manager.",
+    tile_description="Select files or folders in Dolphin or Files and run the workflow from its menu.",
+    header=_desktop_header,
+)
+
+
+APPLICATION = TypeSupport(
+    type=WorkflowType.APPLICATION,
+    title="Application",
+    icon_name="application-x-executable-symbolic",
+    tile_summary="Open a workflow from your app launcher.",
+    tile_description="Launch the workflow from your app menu or open files with it.",
+    header=_desktop_header,
+)
+
+
+TYPES: list[TypeSupport] = [
+    MANUAL,
+    SCHEDULED,
+    EVENT,
+    FOLDER_ACTION,
+    QUICK_ACTION,
+    APPLICATION,
+]
 
 
 def support_for(workflow_type: WorkflowType) -> TypeSupport | None:

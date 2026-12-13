@@ -60,6 +60,8 @@ def test_event_type_registration_and_summary(monkeypatch: pytest.MonkeyPatch) ->
         WorkflowType.SCHEDULED,
         WorkflowType.EVENT,
         WorkflowType.FOLDER_ACTION,
+        WorkflowType.QUICK_ACTION,
+        WorkflowType.APPLICATION,
     ]
     assert types.EVENT.header is not None
     assert types.EVENT.tile_summary == "Run when something happens."
