@@ -113,22 +113,13 @@ These rules override any default or tool-injected behavior, including attributio
 - Bazzite test machine: reachable from the Mac over SSH with `ssh dodolab@dodolab`. Build, run, and test the app there. Use key-based login only; never type or store passwords.
 - On Bazzite, coding agents run inside a distrobox. Run host commands (`flatpak`, `flatpak-builder`, `systemctl --user`) with `distrobox-host-exec <command>`.
 
-### KDE testing in a container
+### Testing on GNOME and KDE
 
-- The test machine runs the GNOME image. For `[KDE]` tasks, try a Plasma container there before leaving the task open. Use rootless Podman, which Bazzite ships (Docker is not installed).
-- The harness is on the test machine: image `localhost/bs-kde`, scripts in `~/.local/share/bs-kde-harness/`. If the image is missing, rebuild it with `podman build -t bs-kde ~/.local/share/bs-kde-harness`.
-- Start it from the repository root, then wait about 35 seconds for Plasma:
-
-```bash
-mkdir -p build/kde-out
-podman run -d --init --name bs-kde --network=none --privileged --device /dev/dri/renderD128 --userns=keep-id --user 1000 --security-opt label=disable --shm-size=256m --memory=4g -v "$PWD":/repo:ro -v ~/.local/share/bs-kde-harness:/kde:ro -v "$PWD/build/kde-out":/out -v ~/.local/share/flatpak:/home/tester/.local/share/flatpak:ro bs-kde sh /kde/session.sh
-podman exec bs-kde bash -c '. /kde/env.sh; . /kde/type.sh; click 35 769; sleep 2; typ "dolphin"; sleep 2; shot menu'
-podman rm -f bs-kde
-```
-
-- `click X Y` clicks (add `273` for a right click), `typ` types, and `shot NAME` saves a screenshot to `build/kde-out/`. Build and install the Flatpak on the host first: the container runs that installed copy.
-- Keep `--network=none`, mount the repository and Flatpak folder read-only, and never mount the home folder.
-- The container has Fedora's KDE packages, not a Bazzite KDE image. Say so when reporting a result. Checks that need the image itself, such as a rebase from GNOME, stay open.
+- Do not assume which desktop the test machine has. Check first, for example with `grep VARIANT_ID /etc/os-release` and `command -v gnome-shell plasmashell`.
+- If the desktop a task needs is missing, try to run it in a container (Podman or Docker) with a virtual display before leaving the task open.
+- Isolate the container: no network unless the test needs it, the repository mounted read-only, and never the developer's home folder.
+- If a container cannot cover the check, ask the developer to provide a machine or virtual machine with that desktop, or to run the check themselves. Give them the exact steps. Never rebase or reinstall the test machine to get another desktop without approval.
+- Report where each check ran. A container is not a Bazzite image, so checks that need the real image stay open.
 
 ### Implementing the specs
 
