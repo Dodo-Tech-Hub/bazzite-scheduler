@@ -70,7 +70,7 @@ Needs a KDE image of Bazzite (Risks in plan). Repeat the Dolphin rows of B1 with
 | Step | Expected |
 |------|----------|
 | Kind image files: right-click a PDF, and a mixed selection of an image and a PDF | entry hidden in both (US1.3) [verify] per-item match |
-| Remove the executable bit from the service menu file by hand, reopen the menu | entry hidden (confirms the rule in research D1); restart the app: bit restored |
+| Remove the executable bit from the service menu file by hand, reopen the menu, choose the entry | Dolphin refuses with “You are not authorized to execute this file.” (research D1); restart the app: bit restored, entry runs |
 | Workflow name `Save & Run` | menu shows "Save & Run" [verify] accelerator handling |
 | Notification buttons with the run process ended (Show Details) and while running (Stop) | both work [verify] research D8 |
 | Drop PDF files on a panel launcher of a PDF Application | run with those files (US3.3) |

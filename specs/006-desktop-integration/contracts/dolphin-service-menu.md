@@ -3,7 +3,7 @@
 One file per trusted Quick Action with Dolphin selected. Decisions: [research.md](../research.md) D1, D4, D5.
 
 - Path: `<host data>/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`
-- Mode: `0700` (KIO shows user service menus only when executable)
+- Mode: `0700` (KIO refuses to run user service menus that are not executable)
 - Encoding: UTF-8, `\n` line ends, final newline
 
 ## Template
@@ -30,7 +30,7 @@ Exec=flatpak run --command=bazzite-scheduler io.github.dodotechhub.bazziteschedu
 |-------------|-------|
 | `{workflow_id}` | Workflow UUID v4; rendering fails (programming error) if it does not match the 001 pattern. |
 | `{mime_dolphin}` | Dolphin column of the kind table (research D5), for example `image/*;`. Kind `nothing` is never rendered. |
-| `{name}` | Workflow name: control characters removed, trimmed, cut to 100 characters, `\` → `\\`, leading space → `\s`; `&` → `&&` if KDE treats it as an accelerator (research D4, [verify]). |
+| `{name}` | Workflow name: control characters removed, trimmed, cut to 100 characters, `\` → `\\`, leading space → `\s`; `&` stays as it is, because Dolphin shows it as typed (research D12). |
 | `{icon}` | `io.github.dodotechhub.bazzitescheduler` when `icon` is `""`; the themed name; or the absolute path of the copied icon file, with `\` → `\\`. |
 
 ## Example (kind `images`, name `Resize "Photos"`)

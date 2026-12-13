@@ -126,11 +126,11 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T057 [US1] [Bazzite] In Files select all 1,000 files of `~/bs-test/many` and check one run with 1,000 items (SC-007).
 - [x] T058 [US1] [Bazzite] Run the script on a file of a network share opened in Files and check the local-files-only notification and that no run record is written (edge case "Remote and virtual locations").
 - [x] T059 [US1] [Bazzite] Run `desktop-file-validate` on the generated Dolphin entry on the test machine and check it reports no error other than KDE-specific keys (contract dolphin-service-menu.md).
-- [ ] T060 [US1] [KDE] On a KDE image, check the entry shows in Dolphin for a matching selection within 5 seconds, runs with trigger `Quick Action (Dolphin)`, and delivers the hostile names unchanged (US1.1, SC-001, SC-003).
-- [ ] T061 [US1] [KDE] On a KDE image with kind image files, right-click a PDF and a mixed image and PDF selection and check the entry is hidden in both (US1.3, research D1 verify).
-- [ ] T062 [US1] [KDE] On a KDE image, open a network location in Dolphin and check the entry is hidden for non-local items (`X-KDE-Protocols=file`).
-- [ ] T063 [US1] [KDE] On a KDE image, check that KIO accepts the marker comment line before `[Desktop Entry]` and still lists the entry (001 research R24 verify); if not, stop and ask the owner.
-- [ ] T064 [US1] [KDE] On a KDE image, save a Quick Action named `Save & Run` and check the Dolphin menu shows it as typed; if `&` is taken as an accelerator, double it in the Dolphin `Name` in `src/bazzite_scheduler/triggers/desktop_entries.py` (research D4 verify).
+- [x] T060 [US1] [KDE] On a KDE image, check the entry shows in Dolphin for a matching selection within 5 seconds, runs with trigger `Quick Action (Dolphin)`, and delivers the hostile names unchanged (US1.1, SC-001, SC-003).
+- [x] T061 [US1] [KDE] On a KDE image with kind image files, right-click a PDF and a mixed image and PDF selection and check the entry is hidden in both (US1.3, research D1 verify).
+- [x] T062 [US1] [KDE] On a KDE image, open a network location in Dolphin and check the entry is hidden for non-local items (`X-KDE-Protocols=file`).
+- [x] T063 [US1] [KDE] On a KDE image, check that KIO accepts the marker comment line before `[Desktop Entry]` and still lists the entry (001 research R24 verify); if not, stop and ask the owner.
+- [x] T064 [US1] [KDE] On a KDE image, save a Quick Action named `Save & Run` and check the Dolphin menu shows it as typed; if `&` is taken as an accelerator, double it in the Dolphin `Name` in `src/bazzite_scheduler/triggers/desktop_entries.py` (research D4 verify).
 
 **Checkpoint**: User Story 1 works and is testable on its own (MVP).
 
@@ -166,8 +166,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T078 [US2] [Bazzite] Switch Show progress window on and check the window shows name, current action, counts, and Stop, and closes itself on success (US2.5).
 - [x] T079 [US2] [Bazzite] Run the Quick Action with nothing selected (GNOME Files 51 offers no Scripts menu on the folder background, so run the generated script without arguments) and with a text file on an image-only Quick Action, and check the "Nothing was selected" and "works only on image files" notifications and `failed` records (US1.4, FR-032, FR-033).
 - [x] T080 [US2] [Bazzite] Check a successful desktop-started run shows no notification of its own and the record lists the trigger and items (US2.4, US2.6).
-- [ ] T081 [US2] [KDE] On a KDE image check Stop works while the run process lives and Show Details works after it has exited (research D8 verify).
-- [ ] T082 [US2] [KDE] Only if Show Details fails on KDE, keep the desktop-run process alive for 60 seconds after a failure so it handles the button, in `src/bazzite_scheduler/ui/desktop_run.py`, with a `ponytail:` comment (research D8 fallback).
+- [x] T081 [US2] [KDE] On a KDE image check Stop works while the run process lives and Show Details works after it has exited (research D8 verify).
+- [x] T082 [US2] [KDE] Only if Show Details fails on KDE, keep the desktop-run process alive for 60 seconds after a failure so it handles the button, in `src/bazzite_scheduler/ui/desktop_run.py`, with a `ponytail:` comment (research D8 fallback). Not needed: Show Details works on Plasma after the run process has exited.
 
 ---
 
@@ -204,8 +204,8 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T097 [US3] Only if the wildcard check fails, replace the media wildcards in the launcher column of the kind table in `src/bazzite_scheduler/triggers/desktop_entries.py` with a fixed list of common types per kind, with a `ponytail:` comment (research D5 fallback).
 - [x] T098 [US3] [Bazzite] Pin the Application to the dash, rename the workflow, save, and check the pin still launches and shows the new name (US3.5).
 - [x] T099 [US3] [Bazzite] Check whether the GNOME dash accepts files dropped on the launcher and write the result in the Assumptions note of `specs/006-desktop-integration/research.md` (US3.3).
-- [ ] T100 [US3] [KDE] On a KDE image check the Application shows in the start menu within 10 seconds without a refresh command, and in Dolphin "Open With" for a PDF (SC-002, research D6 verify).
-- [ ] T101 [US3] [KDE] On a KDE image drop PDF files on a panel launcher of a PDF Application and check a run starts with those files (US3.3).
+- [x] T100 [US3] [KDE] On a KDE image check the Application shows in the start menu within 10 seconds without a refresh command, and in Dolphin "Open With" for a PDF (SC-002, research D6 verify).
+- [x] T101 [US3] [KDE] On a KDE image drop PDF files on a panel launcher of a PDF Application and check a run starts with those files (US3.3).
 
 ---
 
@@ -236,7 +236,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T112 [US4] [Bazzite] Save two Quick Actions with the same name and check Files shows "Resize Photos (2)" and the editor header shows that menu name (edge case "Same name for two workflows").
 - [x] T113 [US4] [Bazzite] Put a foreign file, then a symbolic link, at an entry path and check the app leaves both untouched and the header shows the problem (edge cases; see Notes on the spec wording).
 - [x] T114 [US4] [Bazzite] Make an entry folder read-only, save, and check the workflow is saved, the header shows "Not added to ..." with Try Again, and Try Again works after the folder is writable (FR-027).
-- [ ] T115 [US4] [KDE] On a KDE image check rename, kind change, type change, and delete update the Dolphin entry with no leftovers.
+- [x] T115 [US4] [KDE] On a KDE image check rename, kind change, type change, and delete update the Dolphin entry with no leftovers.
 
 ---
 
@@ -286,7 +286,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 
 - [x] T129 [US6] [Bazzite] Delete an entry by hand, add a marked stray entry, restart the app, and check the entry is back and the stray is removed (US6.1, US6.2).
 - [x] T130 [US6] [Bazzite] Use Preferences, "Remove all desktop entries", and check no marked file is left and the other app's entries in the same folders are unchanged (US6.4, SC-009).
-- [ ] T131 [US6] [KDE] On a KDE image remove the executable bit of the service menu file, check the entry is hidden, restart the app, and check the bit is restored (research D1 verify).
+- [x] T131 [US6] [KDE] On a KDE image remove the executable bit of the service menu file, check Dolphin refuses to run the entry, restart the app, and check the bit is restored (research D1 verify).
 - [ ] T132 [US6] [KDE] Save on a GNOME image, rebase to a KDE image, and check the Quick Action works in Dolphin without saving again (FR-013).
 
 ---
@@ -299,7 +299,7 @@ The marker is the shared owned-file line of R24, not an `X-Bazzite` key, notific
 - [x] T134 Run `tests/unit/test_architecture.py` and confirm no `gi` import in `triggers/` or `ui/model/`, and that only `host/bridge.py` starts `update-desktop-database` (001 research R23).
 - [x] T135 Review `src/bazzite_scheduler/triggers/desktop_entries.py`, `src/bazzite_scheduler/triggers/desktop_sync.py`, `src/bazzite_scheduler/triggers/desktop_input.py`, and `src/bazzite_scheduler/ui/desktop_run.py` with the vendored security audit skill in guidance mode (`AGENTS.md`), focused on injection through names and links, and summarize confirmed findings in the PR.
 - [x] T136 Add a section to `README.md` telling people to use "Remove all desktop entries" before uninstalling, because Flatpak has no uninstall hook (spec edge case).
-- [ ] T137 Record every **[verify]** result of research D1, D4, D5, D6, D8, R24 in `specs/006-desktop-integration/research.md`.
+- [x] T137 Record every **[verify]** result of research D1, D4, D5, D6, D8, R24 in `specs/006-desktop-integration/research.md`.
 - [ ] T138 Run quickstart part A on macOS and report the level "tested".
   Quickstart Part A passed in Cloud with 549 trigger tests. The full Cloud suite passed with 1,945 tests and 53 skips. macOS and live Bazzite checks remain open.
 - [ ] T139 [Bazzite] Time a person who knows the editor turning an existing workflow into a Quick Action and running it from Files, and check it is under 1 minute (SC-008).
@@ -387,3 +387,8 @@ Bazzite verification on 2026-12-13 used GNOME 51 Broadway and temporary entry fo
 - [x] T144 Use the same file kind labels for the picker, header, review, and selection errors. Fail the run before any action if the Quick Action input check raises (FR-004, FR-032).
 - [x] T145 Recover percent signs from encoded local Nautilus URIs, reject ambiguous input, and check that the Files menu preserves all 22 selected paths in one run (FR-050, SC-003).
 - [x] T146 Reject non-local Files selections even when GVFS supplies a path. Verify remote and mixed selections with regression tests and a WebDAV share (T058).
+- [x] T147 Keep the type picker inside a short window, so Cancel and Create stay reachable at 1280×800 with six types (003 FR-013).
+- [x] T148 Create a workflow on a real double-click on a type tile. The button claimed the second press, so the click gesture never saw it (003 FR-013).
+- [x] T149 Withdraw the run's notification when Show Details opens its record, because Plasma keeps it on screen over the log (FR-036).
+
+The `[KDE]` tasks marked done on 2026-12-13 ran in a Fedora 45 container with Plasma 6.8.4, not on a Bazzite KDE image. T132 and the KDE half of T140 still need that image. See research D12.

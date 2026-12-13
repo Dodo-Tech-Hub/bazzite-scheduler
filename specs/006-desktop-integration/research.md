@@ -2,12 +2,12 @@
 
 Phase 0 output of `speckit-plan`. Each decision lists what was chosen, why, and what was rejected. Facts marked **[probed]** were checked on 2026-12-04 on the Bazzite test machine (`ssh dodolab@dodolab`, image `bazzite-gnome-45.20261125`, GNOME Shell 51.1, Nautilus 51.1, Flatpak 1.18.4, xdg-desktop-portal 1.22.1 with the `gnome` and `gtk` backends, desktop-file-utils 0.28, libnotify 0.8.9) or read from the upstream source named; facts marked **[verify]** must be checked during implementation (quickstart part B). Architecture, layout, and tooling come from `specs/001-workflow-core/research.md` and are not changed here.
 
-The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO are not installed, so every KDE fact below is from KDE documentation and the format used by other apps, and is **[verify]** on a KDE image.
+The test machine runs the **GNOME image** **[probed]**: Plasma, Dolphin, and KIO are not installed, so every KDE fact below is from KDE documentation and the format used by other apps, and is **[verify]** on a KDE image. The results from a Plasma 6.8 container are at the end of D12.
 
 ## D1. Dolphin service menu: format and location
 
 - **Decision**: one file per Quick Action at `~/.local/share/kio/servicemenus/bazzite-scheduler-<workflow-id>.desktop`, mode `0700` (owner read, write, execute). Content: a `[Desktop Entry]` group with `Type=Service`, `Name`, `X-KDE-ServiceTypes=KonqPopupMenu/Plugin`, `MimeType=<from the kind table>`, `X-KDE-Protocols=file`, `Actions=run`, preceded by the shared marker line (001 research R24); and one `[Desktop Action run]` group with `Name`, `Icon`, and `Exec`. Template: [contracts/dolphin-service-menu.md](contracts/dolphin-service-menu.md).
-- **Executable bit**: required. Since KDE Frameworks 5.85, KIO shows a service menu from a user folder only when the file is executable (a guard against menus dropped by downloads); Plasma 6 (KF6) keeps this rule. Another app on the test machine writes its service menus as `-rwx------` **[probed]**. Mode `0700` meets the rule and keeps the owner-only rule of 001 (research R9).
+- **Executable bit**: required. KIO on KF 6.33 still shows a service menu from a user folder when the file is not executable, but refuses to run it with “You are not authorized to execute this file.” Another app on the test machine writes its service menus as `-rwx------` **[probed]**. Mode `0700` meets the rule and keeps the owner-only rule of 001 (research R9).
 - **Location**: `~/.local/share/kio/servicemenus/` is the KF6 user folder for service menus (KF5 also read `~/.local/share/kservices5/ServiceMenus/`, which Plasma 6 no longer reads). The folder exists on the test machine even on GNOME, created by another app **[probed]**. KIO reads the folder when the menu opens, so no cache rebuild is needed (SC-001) **[verify]**.
 - **Filtering**: `MimeType` filters by kind (Dolphin shows the action only when every selected item matches) and `X-KDE-Protocols=file` hides it for non-local items (FR-010, edge case "Remote and virtual locations") **[verify]** that the match is checked for every item of a mixed selection.
 - **`X-KDE-ServiceTypes`**: KF6 no longer needs it, but older and current examples keep it and KF6 ignores it; keeping it costs one line and avoids a dependency on the exact KF6 minor version **[verify]**.
@@ -182,3 +182,19 @@ The generated Files script ran against the rebuilt user Flatpak with temporary a
 
 - T079. On an image-only Quick Action, the script without arguments sent “Nothing was selected.” and recorded `failed` / `nothing_selected`. A text file, and a PNG selected together with a text file, each sent “works only on image files” and recorded `failed` / `input_not_accepted`. No action ran in these three cases. A PNG with a space in its name succeeded without a notification. The folder background cannot start a Quick Action in GNOME Files 51, because it offers no Scripts menu there.
 - The rebuilt Flatpak exports the corrected app icon unchanged.
+
+### Plasma container checks (2026-12-13)
+
+These checks ran on the Bazzite GNOME host in a rootless Podman container without network access: Fedora 45 packages with Plasma 6.8.4, Dolphin 26.12.0 and KF 6.33. KWin used a virtual 1280×800 output and the host's render node. A fake-input client made real clicks, drags and key presses. The host's user Flatpak installation was mounted read-only, so from the notification checks on, the installed app ran behind KDE's own portal. The first menu checks (D1, D4) used the generated entries with a stand-in `flatpak` command that started the source runner. This is not a Bazzite KDE image.
+
+- D1 (T060, T061). Entries appeared in and left the menu while Dolphin stayed open. An image-only action was shown for images, and hidden for a PDF and for an image selected together with a PDF. When more than three actions match, Dolphin moves them into an Actions submenu. With the installed app, 17 unusual names, including `%F`, `%%.png` and a newline, arrived unchanged in one run with trigger Quick Action (Dolphin).
+- D1 (T062). The entries were hidden for the same files opened over SFTP.
+- D1 (T131). Without the executable bit the entry was still shown, but Dolphin refused to run it. Starting the app restored mode 0700.
+- D1. Dolphin also listed an entry without `X-KDE-ServiceTypes`, so the key is not needed on this version. It stays for older ones.
+- R24 (T063). Dolphin listed and ran entries with the marker line before `[Desktop Entry]`.
+- D4 (T064). `Save & Run` and `Save&Run` were both shown as typed. `&` is not doubled.
+- D5, D6 (T100). A new Application was found in the start menu within 5.4 seconds of its entry file being written, and ran with no items. The PDF Application was offered for a PDF and not for a PNG.
+- T101. Two PDF files dropped on the pinned launcher started one run with both paths.
+- D8 (T081, T082). Stop ended a 30 second run and recorded `stopped`. Show Details started the editor after the run process had exited and opened the matching record, so the fallback is not needed. Plasma kept the failure notification open over the log, so the app now withdraws it (T149).
+- T115. In the editor, a rename, a kind change, a change to Application and a delete each updated the entries with no leftovers.
+- The Change Type dialog was taller than the 1280×800 screen, with its buttons out of reach, and a double-click on a tile did nothing. Both are fixed (T147, T148).
